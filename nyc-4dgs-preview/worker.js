@@ -21,6 +21,7 @@ self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);
  if(!['GET','HEAD'].includes(req.method)||u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
  const key=decodeURIComponent(u.pathname.slice(base.pathname.length));
+ if(key==='street-scan.svg')return;
  if(!/\.(?:png|jpe?g|webp|rsb|bin|gsb|faces|cert|gz|glb|wasm|ply|svg|ico|ktx2)$/i.test(key))return;
  event.respondWith((async()=>{
   const rec=(await assets())[key];if(!rec)return fetch(req);

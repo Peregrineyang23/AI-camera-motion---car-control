@@ -12,3 +12,6 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line);b
 #language{color:#edf5ef;border:1px solid #778d80;border-radius:6px;padding:4px 10px;font-size:13px}
 .top-inner nav{margin-left:auto}
 @media(max-width:610px){.top-inner{display:grid;grid-template-columns:1fr auto;gap:0 6px}.top-inner nav{grid-column:1/-1;grid-row:2;margin:0}.card-head .seg button{white-space:normal;line-height:1.2}.orbit-bar{gap:6px}}
+
+#loadState .first-visit-scan,#sourcePane .first-visit-scan{width:min(82%,320px);height:auto;pointer-events:none}
+#sourcePane .first-visit-scan{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);background:#18352ff2;border-radius:12px}

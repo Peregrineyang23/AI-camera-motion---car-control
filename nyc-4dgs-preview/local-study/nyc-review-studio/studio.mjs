@@ -1,3 +1,4 @@
+import {showFirstVisitScan,finishFirstVisit} from '../../first-visit.mjs';
 import {Panorama} from './panorama.mjs';
 import {focusOpeningSignal} from './chase-focus.mjs';
 import {sampleSurveyMount} from './survey-mount.mjs';
@@ -115,10 +116,18 @@ async function play(){
     await Promise.all(activeVideos().map(v=>v.play()));
   }catch(e){if(generation===serial&&playing){pause();warn('播放未能开始，请再次点击播放。')}}
 }
+function updateSourceScan(){
+  const pane=$('sourcePane');
+  if(layout!=='source'||source.error){pane.querySelector('.first-visit-scan')?.remove();return}
+  if(source.readyState>=2)finishFirstVisit();
+  else showFirstVisitScan(pane);
+}
+source.addEventListener('loadeddata',updateSourceScan);
+source.addEventListener('error',updateSourceScan);
 function setLayout(next,write=true){
   if(next!=='scene')clearSignal();
   pause();layout=next;stage.classList.toggle('split',next==='split');
-  syncSource();syncHoodCamera();
+  syncSource();syncHoodCamera();updateSourceScan();
   $('sourcePane').hidden=next==='scene';$('scenePane').hidden=next==='source';
   $('sourceChoice').hidden=!native()||next!=='source';
   const split=next==='split';
@@ -143,6 +152,7 @@ function nativeState(text,retry=false){
   loadText=text;loadRetry=retry;
   const box=$('loadState');box.replaceChildren();box.hidden=!text;
   if(!text)return;
+  if(!retry&&text==='正在载入原生场景…')showFirstVisitScan(box);
   const message=document.createElement('span');message.textContent=tr(text);box.append(message);
   if(retry){const b=document.createElement('button');b.textContent=tr('重新载入');b.onclick=()=>select(selected,t);box.append(b)}
 }
@@ -250,7 +260,7 @@ function inspectNative(){
   if(app!==nativeApp){
     releaseSignal?.();releaseSignal=undefined;
     releaseHood?.();releaseHood=undefined;
-    nativeApp=app;nativeApp.setPlaying(false);seekNative(t);nativeState('');
+    nativeApp=app;nativeApp.setPlaying(false);seekNative(t);nativeState('');finishFirstVisit();
     const hud=frame.contentDocument.querySelector('#host iframe')?.contentDocument?.querySelector('.hud');if(hud)hud.hidden=true;
   }
   syncHoodCamera();
