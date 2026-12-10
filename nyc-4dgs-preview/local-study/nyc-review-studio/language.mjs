@@ -1,7 +1,7 @@
 import translations from './english.mjs';
 
-const query = new URL(location.href).searchParams;
-export let english = (query.get('lang') || localStorage.getItem('pharos-preview-language')) === 'en';
+import {preferredLanguage} from '../../preferred-language.mjs';
+export let english = preferredLanguage() === 'en';
 export const tr = value => english ? translations[value] ?? value : value;
 const entries = [];
 const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
