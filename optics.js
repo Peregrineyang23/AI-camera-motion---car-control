@@ -1,0 +1,253 @@
+// A thin strip follows the camera history in screen space, so its length
+// is independent of the device's point-size limit. The same pass draws
+// nearby grains with a soft circle of confusion.
+function pharosOptics(gl,ctx,kinetic,wind){
+  const {sin,cos,min,max,sqrt,floor}=Math;
+  const sat=x=>max(0,min(1,x));
+  const fade=(a,b,v)=>{const u=sat((v-a)/(b-a));return u*u*(3-2*u)};
+  const amber=[1,.68,.285],ice=[.28,.75,1],pearl=[1,.9,.63],blue=[.58,.88,1];
+  const mesh=new Float32Array(85000*8),path=new Float32Array(kinetic.history.length/8*3);
+  let count=0,program,buffer,W,H,scale,baseX,baseY,copy,header,work;
+  function clearOfText(x,y){
+    const dx=max(0,x-copy.right,copy.x-x),dy=max(0,y-copy.bottom,copy.y-y);
+    const margin=fade(0,70*scale,max(dx,dy));
+    return (.39+.61*margin)*(.34+.66*fade(0,60*scale,min(y-header,work-y)));
+  }
+  function restore(){program=buffer=null}
+  function compile(){
+    program=gl.createProgram();
+    function shader(type,code){
+      const sh=gl.createShader(type);
+      gl.shaderSource(sh,code);gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(program,sh);gl.deleteShader(sh);
+    }
+    shader(gl.VERTEX_SHADER,`
+      attribute vec4 point;
+      attribute vec4 light;
+      uniform vec2 screen;
+      varying vec2 uv;
+      varying vec4 tint;
+      void main(){
+        gl_Position=vec4(point.xy/screen*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+        tint=light;uv=point.zw;
+      }`);
+    shader(gl.FRAGMENT_SHADER,`
+      precision mediump float;
+      varying vec2 uv;
+      varying vec4 tint;
+      void main(){
+        float f;
+        if(uv.y< -1.5){
+          float u=abs(uv.x);
+          f=.87*(1.-smoothstep(.018,.29,u))+.13*(1.-smoothstep(.0,1.,u));
+        }else{
+          float r=length(uv);
+          float soft=.47*(1.-smoothstep(.13,.52,r))+.53*exp(-5.7*r*r);
+          float sharp=.91*exp(-25.*r*r)+.09*exp(-4.2*r*r);
+          f=mix(sharp,soft,step(0.,tint.a))*(1.-smoothstep(.75,1.,r));
+        }
+        gl_FragColor=vec4(tint.rgb,.34)*abs(tint.a)*f;
+      }`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    program.point=gl.getAttribLocation(program,'point');
+    program.light=gl.getAttribLocation(program,'light');
+    program.screen=gl.getUniformLocation(program,'screen');
+    buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.byteLength,gl.DYNAMIC_DRAW);
+  }
+  function flush(){
+    if(!count)return;
+    if(!program)compile();
+    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,mesh.subarray(0,count));
+    gl.uniform2f(program.screen,W,H);
+    gl.enableVertexAttribArray(program.point);
+    gl.vertexAttribPointer(program.point,4,gl.FLOAT,false,32,0);
+    gl.enableVertexAttribArray(program.light);
+    gl.vertexAttribPointer(program.light,4,gl.FLOAT,false,32,16);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,count/8);
+  }
+  function vertex(x,y,u,v,col,alpha){
+    mesh[count++]=x;mesh[count++]=y;mesh[count++]=u;mesh[count++]=v;
+    mesh[count++]=col[0];mesh[count++]=col[1];mesh[count++]=col[2];mesh[count++]=alpha;
+  }
+  // Repeated end vertices separate strips without a draw call per particle.
+  function repeat(){
+    mesh.copyWithin(count,count-8,count);count+=8;
+  }
+  function spot(x,y,r,col,a,soft){
+    if(a<.005||x< -r||x>W+r||y< -r||y>H+r)return;
+    a*=clearOfText(x,y);
+    if(!gl){
+      const c=col===amber||col===pearl?'255,192,102':'102,205,255';
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,'rgba('+c+','+min(1,a)+')');
+      g.addColorStop(soft?.33:.16,'rgba('+c+','+min(1,a*.58)+')');
+      g.addColorStop(1,'rgba('+c+',0)');
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);return;
+    }
+    if(count+48>mesh.length)return;
+    const light=soft?a:-a;
+    vertex(x-r,y-r,-1,-1,col,light);repeat();
+    vertex(x+r,y-r,1,-1,col,light);
+    vertex(x-r,y+r,-1,1,col,light);
+    vertex(x+r,y+r,1,1,col,light);repeat();
+  }
+  function ribbon(n,width,col,alpha){
+    if(!gl){
+      for(let i=3;i<n;i+=3){
+        ctx.beginPath();ctx.moveTo(path[i-3],path[i-2]);ctx.lineTo(path[i],path[i+1]);
+        ctx.globalAlpha=alpha*path[i-1];ctx.lineWidth=width*.32;
+        ctx.strokeStyle=col===ice||col===blue?'#73ceff':'#ffcf83';ctx.stroke();
+      }
+      ctx.globalAlpha=1;return;
+    }
+    if(count+(2*n/3+2)*8>mesh.length)return;
+    for(let i=0;i<n;i+=3){
+      const a=max(0,i-3),b=min(n-3,i+3);
+      const dx=path[b]-path[a],dy=path[b+1]-path[a+1];
+      const w=width*(.54+.46*path[i+2])/max(.001,sqrt(dx*dx+dy*dy));
+      const x=path[i],y=path[i+1],light=alpha*path[i+2];
+      vertex(x-dy*w,y+dx*w,-1,-2,col,light);
+      if(!i)repeat();
+      vertex(x+dy*w,y-dx*w,1,-2,col,light);
+    }
+    repeat();
+  }
+  const parallax=(distance,d)=>min(1.36,max(0,(distance/d-1)*.41));
+  function trace(x,y,z,seed,col,power,air=false){
+    const gain=kinetic.strength;
+    if(gain<=.002||power<.004)return;
+    const h=kinetic.history;
+    // Follow the true arc, including sudden changes of direction. A length
+    // budget keeps the fastest spray from crossing the entire viewport.
+    const limit=min(W*.57,scale*(air?510:388))*(.6+.4*seed);
+    let n=0,total=0,inside=false;
+    for(let i=0;i<h.length;i+=8){
+      const depth=x*h[i]+z*h[i+1];
+      const d=h[i+6]+y*h[i+2]-depth*h[i+3];
+      if(d<55)break;
+      const k=1350*h[i+7]/d;
+      const shift=air?parallax(h[i+6],d):0;
+      let px=h[i+4]+(x*h[i+1]-z*h[i])*k+(h[i+4]-baseX)*shift;
+      let py=h[i+5]+(y*h[i+3]+depth*h[i+2])*k+(h[i+5]-baseY)*shift;
+      if(!i&&(px< -limit||px>W+limit||py< -limit||py>H+limit))return;
+      if(n){
+        const dx=px-path[n-3],dy=py-path[n-2],length=sqrt(dx*dx+dy*dy);
+        if(length<.22)continue;
+        if(total+length>limit){
+          const f=(limit-total)/length;
+          px=path[n-3]+f*dx;py=path[n-2]+f*dy;total=limit;
+        }else total+=length;
+      }
+      if(px>=-5&&px<=W+5&&py>=-5&&py<=H+5)inside=true;
+      path[n++]=px;path[n++]=py;path[n++]=total;
+      if(total>=limit)break;
+    }
+    if(n<6||total<4||!inside)return;
+    const strength=power*gain*fade(4,47*scale,total);
+    if(strength<.007)return;
+    // Round corners introduced by uneven pointer events while keeping the tip exact.
+    let prevX=path[0],prevY=path[1];
+    for(let i=3;i<n-3;i+=3){
+      const px=path[i],py=path[i+1];
+      path[i]=px*.5+(prevX+path[i+3])*.25;
+      path[i+1]=py*.5+(prevY+path[i+4])*.25;
+      prevX=px;prevY=py;
+    }
+    // Hold a readable core through the middle, then taper the last third.
+    for(let i=2;i<n;i+=3){
+      const u=path[i]/total;
+      path[i]=(1-.43*u)*(1-fade(.53,1,u))*clearOfText(path[i-2],path[i-1]);
+    }
+    ribbon(n,(air?5.5:3.65)*(.72+.66*seed)*scale,col,strength);
+    spot(path[0],path[1],(air?8:5)*scale,col,strength*1.38,false);
+  }
+  function sparks(p,cloud,sea,end,t,mobile){
+    const num=mobile?155:275;
+    for(let i=0;i<num;i++){
+      const j=floor(i*(cloud.length/12)/num)*12;
+      const x=cloud[j],y=cloud[j+1]-p.aim,z=cloud[j+2],kind=cloud[j+3];
+      const depth=x*p.s+z*p.c;
+      if(kind===1&&depth<0)continue;
+      if(kind>4&&((cloud[j+8]*p.s+cloud[j+10]*p.c)*p.flat-cloud[j+9]*p.up)<-.05)continue;
+      const grain=cloud[j+11];
+      const col=cloud[j+4]>cloud[j+6]?(grain>.45?amber:pearl):ice;
+      trace(x,y,z,grain,col,(kind===5?.16:.24)*(.5+grain));
+    }
+    const count=mobile?235:405;
+    for(let i=0;i<count;i++){
+      const j=floor(i*end/count)*8,x=sea[j],z=sea[j+2],grain=sea[j+6];
+      const depth=x*p.s+z*p.c;
+      if(depth< -150-p.up*950||depth>p.distance*.86)continue;
+      const y=Tide.wave(x,z,t,0)-p.aim;
+      const col=sea[j+4]>.65?amber:grain>.68?blue:ice;
+      trace(x,y,z,grain,col,.22+.28*grain);
+    }
+  }
+  // Two periodic volumes anchored in world space. Wrap only outside the
+  // visible radius, so an orbit, pan or dolly sweeps through the same grains.
+  let seed=2917;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function volume(span,n){
+    const grains=new Float32Array(n*5);
+    for(let i=0;i<grains.length;i+=5){
+      grains[i]=rand()*span;grains[i+1]=rand()*span;grains[i+2]=rand()*span;
+      grains[i+3]=rand();grains[i+4]=rand();
+    }
+    return {grains,span};
+  }
+  const mist=volume(2260,2710),near=volume(1160,980);
+  const wrap=(v,span)=>v-span*floor(v/span+.5);
+  function dust(p,t,{grains,span},close,visibility){
+    const camX=p.distance*p.flat*p.s,camY=-p.distance*p.up,camZ=p.distance*p.flat*p.c;
+    const far=span*.49,far2=far*far;
+    for(let i=0;i<grains.length;i+=5){
+      const seed=grains[i+3],grain=grains[i+4];
+      const x0=wrap(grains[i]-camX,span),y0=wrap(grains[i+1]-camY,span),z0=wrap(grains[i+2]-camZ,span);
+      const rr=x0*x0+y0*y0+z0*z0;
+      if(rr>far2||y0*p.up-(x0*p.s+z0*p.c)*p.flat<52)continue;
+      const air=wind.sample(.2+grain*.64,.14+seed*.67,.63+grain*.6,seed);
+      const phase=seed*87+t*(.37+.24*grain);
+      const x=x0+camX+sin(phase)*13+air.x*.134;
+      const y=y0+camY+cos(phase*1.17)*18+air.y*.15;
+      const z=z0+camZ+sin(phase*.8)*21+air.z*.12;
+      const depth=x*p.s+z*p.c;
+      const d=p.distance+y*p.up-depth*p.flat;
+      if(d<75||d>p.distance||d>far)continue;
+      const shift=parallax(p.distance,d),k=1350*p.unit/d;
+      const sx=p.cx+(x*p.c-z*p.s)*k+(p.cx-baseX)*shift;
+      const sy=p.cy+(y*p.flat+depth*p.up)*k+(p.cy-baseY)*shift;
+      const pad=kinetic.strength>0?520*scale:45;
+      if(sx< -pad||sx>W+pad||sy< -pad||sy>H+pad)continue;
+      const edge=(1-fade(.65,1,rr/far2))*(1-fade(.76,1,d/far));
+      const focus=fade(78,205,d)*(1-fade(.72,1,d/p.distance));
+      const zone=close?1:fade(300,510,d);
+      const pulse=.76+.24*sin(phase*2.34+grain*15);
+      const energy=visibility*focus*zone*edge*pulse;
+      if(energy<.005)continue;
+      const col=seed>.62?amber:seed>.48?pearl:grain>.58?blue:ice;
+      const radius=scale*min(36,(close?5400:3530)/d)*(.53+.92*grain);
+      const intensity=energy*(.55+.45*grain);
+      if(kinetic.strength>0)trace(x,y,z,grain,col,intensity*(close?.5:.8),true);
+      const blur=close?1:1-fade(410,685,d);
+      spot(sx,sy,radius,col,intensity*.96*(1-blur),false);
+      spot(sx,sy,radius,col,intensity*.5*blur,true);
+      spot(sx,sy,radius*2.1,col,intensity*.094*blur,true);
+    }
+  }
+  function draw(p,cam,t,stage,cloud,sea,end,immersion){
+    W=stage.W;H=stage.H;scale=max(.64,min(1.32,min(W,H)/780));
+    copy=stage.copy;header=stage.header;work=stage.work;
+    baseX=p.cx-cam.dx;baseY=p.cy-cam.dy;count=0;
+    if(!gl){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1}
+    if(kinetic.strength>0)sparks(p,cloud,sea,end,t,W<=700);
+    const visibility=1-.79*immersion;
+    dust(p,t,mist,false,visibility);dust(p,t,near,true,visibility);
+    if(gl)flush();else ctx.restore();
+  }
+  return {draw,restore};
+}

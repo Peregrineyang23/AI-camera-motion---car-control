@@ -52,7 +52,9 @@ const bp=()=>{
   X=W*(small?.735:.725);
   L=max(1,min(base-H*(small?.245:.207),W*(small?.59:.382),H*.45));
   Y=base-L;
-  stage={left,right,top,bottom:max(top+1,bottom),small,L,W,H};
+  const copy={x:title.left-origin.left,y:title.top-origin.top,
+    right:title.right-origin.left,bottom:title.bottom-origin.top};
+  stage={left,right,top,bottom:max(top+1,bottom),small,L,W,H,copy,header,work};
 };
 function layer(){
   const c=document.createElement('canvas');c.width=sky.width;c.height=sky.height;
@@ -114,6 +116,7 @@ const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home},kinetic=pharosKinetics();
 let select=null,sceneDirty=true;
 const pose={};
+const optics=pharosOptics(gl,ctx,kinetic,wind);
 const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
 // Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
 const shapes=['lighthouse','car','nyc'];
@@ -686,6 +689,7 @@ function draw(now=performance.now()){
     gl.uniform4f(program.light,hover===1?.27:.73,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
     drawParticles();
   }else drawCPU();
+  optics.draw(pose,cam,t,stage,clouds[form],data,waterEnd,flight?.shot.wide||0);
   letters.draw(W,H,D,t,mx,my,flight?.shot.copy??1);
   if(select){
     const q=project(...select.xyz);
@@ -948,6 +952,6 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','whee
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)recenter()});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,90)});
 field.addEventListener('webglcontextlost',e=>e.preventDefault());
-field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();resize()});
+field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();optics.restore();resize()});
 art.dataset.form=shapes[form];resize();sync();loadCar();
 })();

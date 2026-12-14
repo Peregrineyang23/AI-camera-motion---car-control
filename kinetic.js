@@ -3,6 +3,7 @@
 function pharosKinetics(){
   const {min,max,exp,hypot,sin,cos,tanh}=Math;
   const frames=[],past=new Float32Array(16);
+  const history=new Float32Array(37*8);
   let vx=0,vy=0,lastMove=0,pan=false,held=false,gain=0,cap=0;
   function clear(){
     frames.length=0;lastMove=vx=vy=gain=0;held=false;
@@ -48,27 +49,28 @@ function pharosKinetics(){
     vx*=decay;vy*=decay;
     return true;
   }
-  // Two past poses keep trails attached to the particles and allow a slight
-  // curve when the orbit changes direction. History covers only the last 76 ms.
-  function sample(ms,index){
+  // Short exposures drive the tiny highlights. The longer history is sampled
+  // at a fixed interval, independent of refresh rate, for the curved traces.
+  function sample(ms,index,out=past){
     let i=0;
     while(i+1<frames.length-1&&frames[i+1].ms<ms)i++;
     const a=frames[i],b=frames[i+1]||a;
     const f=min(1,max(0,(ms-a.ms)/max(.001,b.ms-a.ms)));
     const lerp=k=>a[k]+(b[k]-a[k])*f;
     const az=lerp('az'),el=lerp('el');
-    past[index]=sin(az);past[index+1]=cos(az);past[index+2]=sin(el);past[index+3]=cos(el);
-    past[index+4]=lerp('x');past[index+5]=lerp('y');past[index+6]=lerp('d');past[index+7]=lerp('k');
+    out[index]=sin(az);out[index+1]=cos(az);out[index+2]=sin(el);out[index+3]=cos(el);
+    out[index+4]=lerp('x');out[index+5]=lerp('y');out[index+6]=lerp('d');out[index+7]=lerp('k');
   }
   function capture(p,ms,shortEdge){
     if(!frames.length)return false;
     frames.push(snapshot(p,ms));
-    while(frames.length>2&&frames[1].ms<=ms-76)frames.shift();
+    while(frames.length>2&&frames[1].ms<=ms-396)frames.shift();
     sample(ms-38,0);sample(ms-76,8);
     const angle=hypot(p.s-past[8],p.c-past[9],p.up-past[10],p.flat-past[11]);
     const shift=hypot(p.cx-past[12],p.cy-past[13])/shortEdge;
-    const k=max(0,min(1,(angle+2.6*shift-.018)/.115));
+    const k=max(0,min(1,(angle+2.6*shift-.016)/.083));
     gain=k*k*(3-2*k);
+    if(gain>0)for(let j=0;j<history.length;j+=8)sample(ms-j/8*11,j,history);
     if(!held&&!vx&&!vy&&gain===0)clear();
     return gain>0;
   }
@@ -132,7 +134,7 @@ function pharosKinetics(){
       vec2 offset=vec2(along-tail.z*(.46+.39*pen.z),crossTrack+2.4*sin(61.*pen.z));
       float spark=(1.-smoothstep(.2,1.46,length(offset)))*smoothstep(.65,.98,pen.z)
         *smoothstep(.52,.97,tail.w)*smoothstep(7.,19.,tail.z);
-      float light=tail.w*(stroke*fade*.81+tip*.72)+spark;
+      float light=tail.w*(stroke*fade*.48+tip*.61)+spark;
       vec3 glow=mix(min(tint.rgb,vec3(1.)),vec3(.9,.96,1.),.19);
       return vec4(tint.rgb*body,body*.35)*tint.a+vec4(glow,.35)*light*min(tint.a,1.);
     }
@@ -163,5 +165,5 @@ function pharosKinetics(){
     }
   }
   return {apply,track,release,advance,clear,capture,link,send,vertex,fragment,trail,
-    get active(){return !!frames.length}};
+    history,get strength(){return gain},get active(){return !!frames.length}};
 }
