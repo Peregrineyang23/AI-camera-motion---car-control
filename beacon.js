@@ -9,6 +9,7 @@ function locale(en){
   english=en;
   document.documentElement.lang=en?'en':'zh-CN';
   for(const e of document.querySelectorAll('[data-en]'))e.textContent=e.dataset[en?'en':'zh'];
+  $('#wordmark').setAttribute('aria-label',en?'PHAROS · Scatter and reform the letters':'PHAROS · 点击散开并螺旋重组');
   lang.textContent=en?'中文':'EN';
   lang.setAttribute('aria-label',en?'切换到中文':'Switch to English');
   $('#work').setAttribute('aria-label',en?'Selected works':'精选作品');
@@ -23,7 +24,7 @@ function locale(en){
 let requested=params.get('lang');
 try{requested=requested||localStorage.getItem('pharos-site-language')}catch{}
 locale(requested?requested==='en':!navigator.language.startsWith('zh'));
-lang.onclick=()=>{locale(!english);labels();try{localStorage.setItem('pharos-site-language',english?'en':'zh')}catch{}};
+lang.onclick=()=>{locale(!english);labels();letters.measure();change();try{localStorage.setItem('pharos-site-language',english?'en':'zh')}catch{}};
 const ctx=sky.getContext('2d',{alpha:false});
 const gl=field.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,preserveDrawingBuffer:false});
 const TAU=2*Math.PI,{sin,cos,exp,max,min,abs}=Math;
@@ -99,6 +100,7 @@ const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home};
 let select=null,sceneDirty=true;
 const pose={};
+const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still);
 // Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
 const shapes=['lighthouse','car','nyc'];
 const captions=[['灯塔','汽车','纽约'],['lighthouse','car','New York']];
@@ -316,6 +318,49 @@ function compile(){
       col=mix(mix(col,finishColor.rgb,join),spark,loose);
       sz=mix(mix(sz,finishColor.w,join),.86+1.92*pow(drift.w,6.),loose);
     }
+    if(subject){
+      float alive=1.-smoothstep(.0,.31,loose);
+      float seed=norm.w;
+      float twinkle=.5+.5*sin(t*(1.42+drift.w*2.18)+seed*134.);
+      // A replenishing stream of contour samples drifts outward and fades.
+      float age=fract(seed*47.3+t*(.145+.28*drift.w));
+      float rim=1.-abs((norm.x*sw+norm.z*cw)*cp-norm.y*sp);
+      bool escape=(kind==2. && seed<.29) ||
+        (kind==1. && seed<.025) || (kind==3. && seed<.024) ||
+        (kind==5. && (seed<.018 || (rim>.59&&seed<.074))) ||
+        (kind==6. && (seed<.023 || (p.y<140.&&seed<.061)));
+      if(escape){
+        vec3 dir=normalize(vec3(p.x,(p.y-174.)*.36,p.z)+drift.xyz*.13+vec3(.001));
+        float amount=age*alive;
+        float arc=t*.74+drift.w*31.+age*5.;
+        p+=dir*amount*(23.+82.*drift.w)+amount*vec3(13.*sin(arc),-27.-47.*age,11.*cos(arc));
+        alpha*=mix(1.,(1.-smoothstep(.1,1.,age))*(.39+twinkle*.94),alive);
+        col=mix(col,mix(vec3(.38,.8,1.),vec3(1.,.74,.36),step(.35,drift.w)),alive*.88);
+        sz=mix(sz,.77+2.01*pow(twinkle,4.),alive);
+      }else if(kind<2.5){
+        // Sweep a spiral of light up the tower while motes peel away around the rails.
+        float ray=pow(.5+.5*cos(p.y*.048+atan(p.z,p.x)*1.9+t*1.82),9.);
+        col+=vec3(.36,.21,.066)*ray*alive;
+        sz+=ray*.47*alive;
+        if(kind>1.5){
+          float angle=t*.37*(.4+drift.w)*alive;
+          p.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;
+          p.y+=sin(t*.78+seed*13.)*6.*alive;
+        }
+      }else if(kind==5.){
+        // A narrow reflection travels along the hood, glazing and wheel rims.
+        float phase=fract(t*.144);
+        float shine=exp(-pow(abs(p.x+.47*p.y-.24*p.z+324.-phase*850.)/39.,2.));
+        col+=vec3(.32,.25,.13)*shine*alive;
+        sz+=(shine*.37+.14*twinkle)*alive;
+      }else if(kind==6.){
+        float lights=pow(.5+.5*cos(p.x*.13+p.y*.034+t*.71),5.);
+        float traffic=pow(.5+.5*cos(p.x*.096-t*2.74),6.);
+        if(p.z>94.&&p.y>298.&&p.y<310.){col+=vec3(.91,.53,.17)*traffic*alive;sz+=traffic*1.5*alive;}
+        else col+=vec3(.42,.255,.082)*lights*alive;
+      }
+      alpha*=1.+(.4*twinkle-.18)*alive;
+    }
     float x=p.x*cw-p.z*sw,z=p.x*sw+p.z*cw;
     float r=length(p.xz);
     if(pos.w<.5){
@@ -416,6 +461,18 @@ function drawCPU(){
       if(f>.5){kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
       power=1-.58*loose;
     }
+    if(main&&!flight){
+      const phase=src[k+11],speed=drift[j*4+3],spark=.5+.5*sin(phase*178+t*2.5);
+      power=.68+.45*spark;
+      if(phase<(kind===2?.29:.043)){
+        const age=(phase*47.3+t*(.145+.28*speed))%1;
+        x+=age*(x*.21+23*sin(phase*512+age*3));
+        y-=age*(43+42*age);
+        z+=age*z*.27;
+        sz*=1+spark*.46;
+        power*=1-age;
+      }
+    }
     const depth=x*pose.s+z*pose.c;
     if(kind===1&&depth<0||kind===0&&depth< -160-pose.up*1100)continue;
     if(kind===0)y+=(sin(x*.0077-z*.009+t*.48)+.55*sin(x*.02+z*.05+t*.7))*39;
@@ -493,6 +550,7 @@ function draw(){
   if(flight)glow(ctx,cx,cy,unit*376,cold,.37*sin(flight.p*Math.PI),.82);
   ctx.globalCompositeOperation='source-over';
   if(gl){
+    gl.useProgram(program);
     gl.viewport(0,0,field.width,field.height);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(program.view,W,H,D,unit);
     gl.uniform4f(program.origin,cx,cy,distance,t);
@@ -500,6 +558,7 @@ function draw(){
     gl.uniform4f(program.light,hover===1?.27:.73,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
     drawParticles();
   }else drawCPU();
+  letters.draw(W,H,D,t,mx,my);
   if(select){
     const q=project(...select.xyz);
     marker.hidden=q.d<60||q.x<12||q.x>W-12||q.y<15||q.y>H-15;
@@ -616,7 +675,7 @@ function resize(){
     }
     geometry();
   }
-  labels();change();draw();
+  letters.measure();labels();change();draw();
 }
 function run(now){
   raf=0;
@@ -628,7 +687,7 @@ function run(now){
   if(!paused){
     t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
-  sceneDirty=false;advance(now);
+  sceneDirty=letters.tick(now);advance(now);
   for(const k in target){
     const diff=target[k]-cam[k];
     if(still.matches||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
@@ -738,6 +797,6 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','whee
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)recenter()});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,90)});
 field.addEventListener('webglcontextlost',e=>e.preventDefault());
-field.addEventListener('webglcontextrestored',()=>{program=null;resize()});
+field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();resize()});
 art.dataset.form=shapes[form];resize();sync();loadCar();
 })();
