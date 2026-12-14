@@ -111,7 +111,7 @@ function night(){
 const art=$('.art'),lens=$('#lens'),marker=$('#marker');
 const focal=1350,pivot=155,waterY=362,clamp=(v,a,b)=>max(a,min(b,v));
 const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
-const cam={...home},target={...home};
+const cam={...home},target={...home},kinetic=pharosKinetics();
 let select=null,sceneDirty=true;
 const pose={};
 const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
@@ -159,6 +159,7 @@ function stageMix(){
 }
 async function transform(){
   if(flight||waiting)return;
+  catchCamera();
   clearTimeout(tapTimer);select=null;lastTap=null;failed=false;
   const to=(form+1)%3;
   if(to===1&&!carFile){
@@ -191,7 +192,7 @@ function drawParticles(){
       gl.vertexAttribPointer(attr[key],4,gl.FLOAT,false,stride,i*16);
     })
   }
-  wind.send(gl,program);
+  wind.send(gl,program);kinetic.send(gl,program);
   gl.uniform1f(program.tower,weight(0));
   gl.uniform1f(program.aim,pose.aim);
   gl.uniform1f(program.immersion,flight?.shot.wide||0);
@@ -339,6 +340,7 @@ function compile(){
   uniform vec4 rot;
   uniform vec4 light;
   varying vec4 tint;
+  ${kinetic.vertex}
   ${Tide.waveGL}
   ${wind.glsl}
   // Project the undisturbed source so the front crosses the same part of
@@ -353,7 +355,7 @@ function compile(){
     return air;
   }
   void main(){
-    slant=vec2(0.,1.);stretch=1.;
+    slant=vec2(0.,1.);stretch=1.;tail=vec4(0.);pen=vec3(0.);
     float t=origin.w;
     vec3 p=pos.xyz;
     float sz=color.w,alpha=1.;
@@ -511,13 +513,20 @@ function compile(){
     float depth=kind>5.5?1.-100./max(51.,d-depthBias):0.;
     gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,depth,1.);
     gl_PointSize=clamp(sz*stretch*view.z*pow(scale,.78),1.,15.*view.z);
+    if(exposure.x>0.&&d>80.&&alpha>.035){
+      float seed=subject?fract(norm.w*63.713+drift.w*39.9):fract(color.r*37.7+color.b*66.3);
+      float density=subject ? (kind==5. ? .016 : .029) : .017;
+      if(seed<density)trace(vec3(p.x,y,p.z),screen,seed/density);
+    }
     if(d<20. || alpha<.009)gl_Position=vec4(-3.,-3.,0.,1.);
   }`);
   shader(gl.FRAGMENT_SHADER,`
     precision mediump float;
     varying vec4 tint;
     ${wind.fragment}
+    ${kinetic.fragment}
     void main(){
+      if(tail.w>0.){gl_FragColor=streak();return;}
       vec2 p=brush();
       float a=(1.-smoothstep(.015,.25,dot(p,p)))*tint.a;
       gl_FragColor=vec4(tint.rgb*a,a*.35);
@@ -526,7 +535,7 @@ function compile(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  wind.link(gl,program);
+  wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
   for(const key of ['view','origin','rot','light','tower','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
@@ -577,12 +586,15 @@ function drawCPU(){
     if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
-    dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),warm?'#ffd894':'#74d3f8',power*(kind===0?.43:.8));
+    const hue=warm?'#ffd894':'#74d3f8';
+    if(kinetic.active)kinetic.trail(ctx,x,y-pose.aim,z,q,main?src[k+11]:src[k+6],hue,power);
+    dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),hue,power*(kind===0?.43:.8));
   }
   ctx.globalAlpha=1;
 }
-function draw(){
+function draw(now=performance.now()){
   camera();
+  if(kinetic.capture(pose,now,min(W,H)))sceneDirty=true;
   const p=project(0,0,0),ox=p.x,oy=p.y;
   const {cx,cy,distance,c,s,flat,up,unit}=pose;
   const parX=(cam.dx+(flight?flight.from.dx*flight.shot.start:0))*.07-s*(16+35*(flight?.shot.wide||0))+mx*3;
@@ -727,22 +739,29 @@ function labels(){
   if(failed&&!carFile)hint=english?'Click again to reload the car':'点击重试加载汽车';
   $('#gesture').textContent=hint;
 }
-function change(){
+function catchCamera(){
+  if(!kinetic.active)return;
+  // A new press catches the scene where it was actually displayed.
+  for(const key of ['yaw','pitch','dx','dy'])target[key]=cam[key];
+  kinetic.clear();sceneDirty=true;sync();
+}
+function bounds(){
   target.pitch=clamp(target.pitch,-(pose.tilt||0),1.19-(pose.tilt||0));
   const center=lerp(X,stage.small?W*.501:X,stageMix());
   target.dx=clamp(target.dx,-center+W*.11,W*.92-center);
   target.dy=clamp(target.dy,-H*.42,H*.54);
-
-  sceneDirty=true;sync();
+}
+function change(){
+  bounds();sceneDirty=true;sync();
 }
 function reset(){
-  manual=false;
+  kinetic.clear();manual=false;
   Object.assign(target,home);
   cam.yaw=Math.atan2(sin(cam.yaw),cos(cam.yaw));
   clearTimeout(tapTimer);lastTap=null;select=null;labels();change()
 }
 function zoomTo(zoom,x,y,point){
-  manual=true;
+  catchCamera();manual=true;
   const next=clamp(zoom,.55,3.4);
   let factor=next/target.zoom;
   if(point){
@@ -782,6 +801,7 @@ function focus(point){
   change();
 }
 function resize(){
+  catchCamera();
   const was=compact,oldW=W,oldH=H;bp();seed=3417;
   if(oldW)for(const v of (flight?[cam,target,flight.from]:[cam,target])){v.dx*=W/oldW;v.dy*=H/oldH}
   for(const canvas of [sky,field]){canvas.width=Math.round(W*D);canvas.height=Math.round(H*D)}
@@ -809,17 +829,19 @@ function run(now){
     wind.tick(dt);t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
   sceneDirty=letters.tick(now);advance(now);
+  if(kinetic.advance(target,dt)){bounds();sceneDirty=true}
   for(const k in target){
     const diff=target[k]-cam[k];
     if(still.matches||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
-    else {cam[k]+=diff*(1-exp(-dt*(returning?5.2:19)));sceneDirty=true}
+    else {cam[k]+=diff*(1-exp(-dt*(returning?5.2:kinetic.active?24:19)));sceneDirty=true}
   }
-  draw();sync();
+  draw(now);sync();
 }
 function sync(){if(!raf&&(!paused||sceneDirty)&&!document.hidden)raf=requestAnimationFrame(run)}
-motion.onclick=()=>{paused=!paused;locale(english);sync()};
-still.addEventListener('change',()=>{paused=still.matches;locale(english);sync()});
-document.addEventListener('visibilitychange',sync);
+motion.onclick=()=>{catchCamera();paused=!paused;locale(english);sync()};
+still.addEventListener('change',()=>{catchCamera();paused=still.matches;locale(english);sync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)catchCamera();else sync()});
+window.addEventListener('blur',catchCamera);
 window.addEventListener('pointermove',e=>{tx=e.clientX/W*2-1;ty=e.clientY/H*2-1},{passive:true});
 document.querySelectorAll('.project').forEach((link,i)=>{
   link.onpointerenter=link.onfocus=()=>hover=i+1;link.onpointerleave=link.onblur=()=>hover=0
@@ -834,7 +856,7 @@ function coords(e){
 art.oncontextmenu=e=>e.preventDefault();
 art.onpointerdown=e=>{
   if(e.button>2)return;
-  clearTimeout(tapTimer);
+  catchCamera();clearTimeout(tapTimer);
   e.preventDefault();art.focus({preventScroll:true});art.setPointerCapture(e.pointerId);
   const p=coords(e);
   pointers.set(e.pointerId,{...p,start:p,pan:e.shiftKey||e.button!==0,drag:false,primary:e.button===0});
@@ -852,10 +874,9 @@ art.onpointermove=e=>{
     const ratio=Math.hypot(x-other.x,y-other.y)/max(4,Math.hypot(v.x-other.x,v.y-other.y));
     zoomTo(target.zoom*ratio,(v.x+other.x)/2,(v.y+other.y)/2);
     target.dx+=dx/2;target.dy+=dy/2;
-  }else if(v.pan){
-    target.dx+=dx;target.dy+=dy;
-  }else{
-    target.yaw-=dx*.008;target.pitch+=dy*.006;
+  }else if(pointers.size===1){
+    if(!flight&&!still.matches)kinetic.track(v.pan,dx,dy,performance.now(),pose);
+    kinetic.apply(target,v.pan,dx,dy);
   }
   v.x=x;v.y=y;change();
 };
@@ -864,7 +885,13 @@ function release(e){
   if(!v)return;
   pointers.delete(e.pointerId);
   if(!pointers.size)art.removeAttribute('data-drag');
-  if(e.type!=='pointerup'||v.drag||!v.primary)return;
+  if(v.drag){
+    lastTap=null;
+    if(e.type==='pointerup'&&!pointers.size)kinetic.release(performance.now(),W,H);
+    else catchCamera();
+    change();return;
+  }
+  if(e.type!=='pointerup'||!v.primary)return;
   const {x,y}=coords(e),time=performance.now();
   if(Math.hypot(x-v.start.x,y-v.start.y)>5)return;
   if(flight||waiting)return;
@@ -895,7 +922,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='+'||e.key==='=')zoomBy(1.2);
   else if(e.key==='-')zoomBy(1/1.2);
   else if(e.key.startsWith('Arrow')){
-    manual=true;
+    catchCamera();manual=true;
     const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
     const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
     if(e.shiftKey){target.dx+=dx*30;target.dy+=dy*30}
