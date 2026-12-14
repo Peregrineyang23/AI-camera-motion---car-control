@@ -34,7 +34,7 @@ const signed=()=>2*rand()-1;
 let W,H,D,X,Y,L,base,compact,stored,program,buffer,data,waterEnd,towerEnd;
 let t=0,mx=0,my=0,tx=0,ty=0,raf=0,last=0,hover=0,glint=0;
 let stage,manual=false;
-const tripod=pharosDrift();
+const tripod=pharosDrift(),wind=pharosWind();
 const bp=()=>{
   const el=$('.art');W=el.clientWidth;H=el.clientHeight;
   D=min(devicePixelRatio||1,1.7);compact=W<=700;
@@ -114,7 +114,7 @@ const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home};
 let select=null,sceneDirty=true;
 const pose={};
-const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still);
+const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
 // Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
 const shapes=['lighthouse','car','nyc'];
 const captions=[['灯塔','汽车','纽约'],['lighthouse','car','New York']];
@@ -191,6 +191,7 @@ function drawParticles(){
       gl.vertexAttribPointer(attr[key],4,gl.FLOAT,false,stride,i*16);
     })
   }
+  wind.send(gl,program);
   gl.uniform1f(program.tower,weight(0));
   gl.uniform1f(program.aim,pose.aim);
   gl.uniform1f(program.immersion,flight?.shot.wide||0);
@@ -339,8 +340,20 @@ function compile(){
   uniform vec4 light;
   varying vec4 tint;
   ${Tide.waveGL}
+  ${wind.glsl}
+  // Project the undisturbed source so the front crosses the same part of
+  // the screen as the text. Rotate its displacement back into world space.
+  vec4 airAt(vec3 point,float seconds,float grain){
+    vec2 turn=vec2(point.x*rot.y-point.z*rot.x,point.x*rot.x+point.z*rot.y);
+    float d=origin.z+(point.y-aim)*rot.z-turn.y*rot.w;
+    vec2 xy=vec2(turn.x,(point.y-aim)*rot.w+turn.y*rot.z);
+    vec2 uv=(origin.xy+xy*1350.*view.w/max(80.,d))/view.xy;
+    vec4 air=breeze(uv,seconds,grain,origin.w);
+    air.xz=vec2(air.x*rot.y+air.z*rot.x,air.z*rot.y-air.x*rot.x);
+    return air;
+  }
   void main(){
-    stretch=1.;
+    slant=vec2(0.,1.);stretch=1.;
     float t=origin.w;
     vec3 p=pos.xyz;
     float sz=color.w,alpha=1.;
@@ -372,20 +385,27 @@ function compile(){
       float seed=norm.w;
       float twinkle=.5+.5*sin(t*(1.42+drift.w*2.18)+seed*134.);
       // A replenishing stream of contour samples drifts outward and fades.
-      float age=fract(seed*47.3+t*(.145+.28*drift.w));
       float rim=1.-abs((norm.x*sw+norm.z*cw)*cp-norm.y*sp);
       bool escape=(kind==2. && seed<.29) ||
         (kind==1. && seed<.025) || (kind==3. && seed<.024) ||
         (kind==5. && (seed<.018 || (rim>.59&&seed<.074))) ||
         (kind==6. && (seed<.023 || (p.y<140.&&seed<.061)));
       if(escape){
+        float life=2.04+1.35*drift.w;
+        float age=fract(seed*47.3+t/life);
+        vec4 air=airAt(p,age*life,drift.w);
         vec3 dir=normalize(vec3(p.x,(p.y-174.)*.36,p.z)+drift.xyz*.13+vec3(.001));
         float amount=age*alive;
         float arc=t*.74+drift.w*31.+age*5.;
-        p+=dir*amount*(23.+82.*drift.w)+amount*vec3(13.*sin(arc),-27.-47.*age,11.*cos(arc));
-        alpha*=mix(1.,(1.-smoothstep(.1,1.,age))*(.39+twinkle*.94),alive);
+        float feather=.46+.69*drift.w;
+        p+=dir*amount*(16.+46.*drift.w)+amount*vec3(11.*sin(arc),-21.-29.*age,12.*cos(arc));
+        p+=air.xyz*feather*alive;
+        float rush=air.w*alive;
+        alpha*=mix(1.,smoothstep(0.,.086,age)*(1.-smoothstep(.36,1.,age))*(.52+twinkle*.81),alive);
         col=mix(col,mix(vec3(.38,.8,1.),vec3(1.,.74,.36),step(.35,drift.w)),alive*.88);
-        sz=mix(sz,.77+2.01*pow(twinkle,4.),alive);
+        float fine=kind==2. ? .81 : 1.;
+        sz=mix(sz,(.9+1.85*pow(twinkle,4.)+.24*rush)*fine,alive);
+        stretch+=rush*(.19+1.62*pow(twinkle,5.));
       }else if(kind<2.5){
         // Sweep a spiral of light up the tower while motes peel away around the rails.
         float ray=pow(.5+.5*cos(p.y*.048+atan(p.z,p.x)*1.9+t*1.82),9.);
@@ -416,7 +436,28 @@ function compile(){
     float x=p.x*cw-p.z*sw,z=p.x*sw+p.z*cw;
     float r=length(p.xz);
     if(pos.w<.5){
+      // Lift a sparse, replenishing layer of spray. Resample the waves after
+      // advection, so even the fastest particles follow the moving surface.
+      float airAge=0.,airPower=0.,carry=0.;
+      if(color.b>.90&&immersion<1.){
+        float life=1.43+1.12*fract(color.r*21.73);
+        airAge=fract(color.b*61.+t/life);
+        vec4 air=airAt(p,airAge*life,color.r);
+        carry=1.-immersion;
+        airPower=air.w*carry;
+        p.xz+=air.xz*carry*(.48+.56*color.r);
+        x=p.x*cw-p.z*sw;z=p.x*sw+p.z*cw;r=length(p.xz);
+      }
       ${Tide.waterGL}
+      if(carry>0.){
+        float loft=sin(airAge*3.14159)*(.24+.76*foam);
+        p.y-=loft*airPower*(13.+55.*color.r);
+        alpha*=mix(1.,smoothstep(.0,.09,airAge)*(1.-smoothstep(.62,1.,airAge)),smoothstep(0.,.06,carry));
+        alpha+=.76*loft*airPower;
+        col=mix(col,mix(vec3(.31,.81,1.),vec3(1.,.79,.41),gold),.5*loft*airPower);
+        sz+=.62*loft*airPower;
+        stretch+=airPower*(.27+1.62*pow(color.r,4.));
+      }
     }else if(kind>4.5){
       float facing=(norm.x*sw+norm.z*cw)*cp-norm.y*sp;
       if(dot(norm.xyz,norm.xyz)>.1){
@@ -475,10 +516,9 @@ function compile(){
   shader(gl.FRAGMENT_SHADER,`
     precision mediump float;
     varying vec4 tint;
-    varying float stretch;
+    ${wind.fragment}
     void main(){
-      vec2 p=gl_PointCoord-.5;
-      p.x*=stretch;
+      vec2 p=brush();
       float a=(1.-smoothstep(.015,.25,dot(p,p)))*tint.a;
       gl_FragColor=vec4(tint.rgb*a,a*.35);
     }`);
@@ -486,6 +526,7 @@ function compile(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  wind.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
   for(const key of ['view','origin','rot','light','tower','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
@@ -505,21 +546,34 @@ function drawCPU(){
       x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha;
       if(!rising&&flight.p>.26)warm=src[k+11]>.92;
     }
+    let lift=0;
     if(main&&!flight){
       const phase=src[k+11],speed=drift[j*4+3],spark=.5+.5*sin(phase*178+t*2.5);
       power=.68+.45*spark;
       if(phase<(kind===2?.29:.043)){
-        const age=(phase*47.3+t*(.145+.28*speed))%1;
-        x+=age*(x*.21+23*sin(phase*512+age*3));
-        y-=age*(43+42*age);
-        z+=age*z*.27;
-        sz*=1+spark*.46;
-        power*=1-age;
+        const life=2.04+1.35*speed,age=(phase*47.3+t/life)%1;
+        const anchor=project(x,y,z),air=wind.sample(anchor.x/W,anchor.y/H,age*life,speed);
+        const feather=.46+.69*speed;
+        x+=age*(x*.15+19*sin(phase*512+age*3))+(air.x*pose.c+air.z*pose.s)*feather;
+        y+=air.y*feather-age*(21+29*age);
+        z+=age*z*.2+(air.z*pose.c-air.x*pose.s)*feather;
+        sz*=1+spark*.46+air.speed*.21;
+        power*=ramp(0,.086,age)*(1-ramp(.36,1,age));
       }
+    }else if(!main&&src[k+6]>.90){
+      const grain=src[k+4],life=1.43+1.12*((grain*21.73)%1);
+      const age=(src[k+6]*61+t/life)%1,anchor=project(x,y,z);
+      const air=wind.sample(anchor.x/W,anchor.y/H,age*life,grain);
+      const carry=1-(flight?.shot.wide||0);
+      x+=(air.x*pose.c+air.z*pose.s)*carry*(.48+.56*grain);
+      z+=(air.z*pose.c-air.x*pose.s)*carry*(.48+.56*grain);
+      lift=carry*air.speed*sin(Math.PI*age)*(8+37*grain);
+      power*=lerp(1,ramp(0,.09,age)*(1-ramp(.62,1,age)),ramp(0,.06,carry));
+      sz+=lift*.018;
     }
     const depth=x*pose.s+z*pose.c;
     if(kind===1&&!flight&&depth<0||kind===0&&depth< -160-pose.up*1100-(flight?.shot.wide||0)*740)continue;
-    if(kind===0)y=Tide.wave(x,z,t,flight?.p||0);
+    if(kind===0)y=Tide.wave(x,z,t,flight?.p||0)-lift;
     if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
@@ -752,7 +806,7 @@ function run(now){
   last=now;
   if(!paused){
     if(!manual&&!pointers.size)tripod.advance(dt);
-    t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
+    wind.tick(dt);t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
   sceneDirty=letters.tick(now);advance(now);
   for(const k in target){

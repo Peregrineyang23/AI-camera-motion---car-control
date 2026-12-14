@@ -1,6 +1,6 @@
 // The browser's text rasterizer supplies the glyph boundaries, never a textured quad.
 // Each speck has a 3D home, a contour normal, and a stable flight phase.
-function particleWord(gl,ctx,button,requestFrame,reduced){
+function particleWord(gl,ctx,button,requestFrame,reduced,wind){
   const TAU=Math.PI*2;
   let program,vertexBuffer,points,box,font,gap,started=-1,amount=0,seed=71,hover=0;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
@@ -74,7 +74,10 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
       uniform vec4 motion;
       uniform float visible;
       varying vec4 tint;
+      ${wind.glsl}
+      varying float stretch;
       void main(){
+        slant=vec2(0.,1.);stretch=1.;
         float unit=word.z,spacing=word.w,t=motion.x;
         float a=seed.w;
         vec3 p=home.xyz;
@@ -91,12 +94,22 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
         if(side>.5){intensity*=.51+.41*q;size*=.82;}
         if(edge>.5){col=vec3(1.,.84,.52);size*=.88;intensity*=1.22;}
         if(home.w>2.5){
-          float age=fract(t*(.14+.29*k)+r);
-          float travel=age*(.05+.41*q*q)*unit;
-          p.xy+=vec2(cos(a),sin(a))*travel+vec2(sin(8.*age+q*5.)*.066,-.24)*age*unit;
-          p.z+=unit*age*(k-.35);
-          size=(.81+1.74*q*q)*min(1.,spacing);
-          alpha*=smoothstep(.0,.09,age)*(1.-smoothstep(.14,1.,age));
+          // Only detached contour grains follow the wind. Let the clicked
+          // letter's existing scatter and recovery path take over smoothly.
+          float life=2.06+1.31*k;
+          float age=fract(t/life+r);
+          vec4 air=breeze((word.xy+home.xy)/screen.xy,age*life,k,t);
+          float ambient=1.-smoothstep(.0,.12,motion.y)*(1.-smoothstep(.84,1.,motion.y));
+          float reach=ambient*unit*(.0037+.0039*q);
+          p+=air.xyz*reach;
+          p.xy+=vec2(cos(a),sin(a))*age*(.03+.19*q*q)*unit;
+          p.y+=age*unit*(-.168+.067*sin(6.*age+q*4.));
+          p.z+=unit*age*(k-.35)*.72;
+          float rush=air.w*ambient;
+          stretch=1.+rush*(.16+1.52*q*q*q);
+          size=(.97+1.49*q*q+.36*rush)*min(1.,spacing);
+          alpha*=smoothstep(.0,.12,age)*(1.-smoothstep(.32,1.,age));
+          intensity*=1.+rush*.38;
           col=mix(vec3(1.,.82,.46),vec3(.5,.85,1.),step(.76,r));
         }
         if(motion.y>0.){
@@ -132,14 +145,15 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
         float depth=1./max(.45,1.-p.z/(unit*18.));
         vec2 uv=(word.xy+vec2(1.032*p.x,1.034*p.y)*depth)/screen.xy;
         gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,0.,1.);
-        gl_PointSize=max(1.,size*screen.z*depth);
+        gl_PointSize=max(1.,size*screen.z*depth*stretch);
         tint=vec4(col*intensity,alpha*visible);
       }`);
     shader(gl.FRAGMENT_SHADER,`
       precision mediump float;
       varying vec4 tint;
+      ${wind.fragment}
       void main(){
-        vec2 p=gl_PointCoord-.5;
+        vec2 p=brush();
         float a=tint.a*(1.-smoothstep(.063,.25,dot(p,p)));
         gl_FragColor=vec4(tint.rgb*a,a*.82);
       }`);
@@ -147,9 +161,10 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     program.home=gl.getAttribLocation(program,'home');program.seed=gl.getAttribLocation(program,'seed');
     for(const k of ['screen','word','motion','visible'])program[k]=gl.getUniformLocation(program,k);
+    wind.link(gl,program);
     vertexBuffer=gl.createBuffer();
   }
-  function fallback(t,visible){
+  function fallback(t,visible,W,H){
     ctx.save();ctx.translate(box.x,box.y);
     for(let i=0;i<points.length;i+=8){
       const side=points[i+3]===1,rand=points[i+4],k=points[i+5],q=points[i+6];
@@ -160,10 +175,17 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
       const turn=inside((f-.16)/.822,0,1);
       const angle=TAU*q+turn*turn*(3-2*turn)*(4.75+2.36*rand);
       const distance=fly*font*(.12+1.09*Math.sqrt(k)+.22*rand);
-      const age=points[i+3]===3?(t*.31+k)%1:0;
-      const x=points[i]+points[i+2]*.25+distance*Math.cos(angle)+age*Math.cos(points[i+7])*font*.32;
-      const y=points[i+1]-points[i+2]*.28+distance*Math.sin(angle)*.73-age*font*.25;
-      ctx.globalAlpha=visible*(.71+.24*Math.sin(t*2+rand*6))*(1-fly*.58)*(1-age);
+      const life=2.06+1.31*q,age=points[i+3]===3?(t/life+k)%1:0;
+      let x=points[i]+points[i+2]*.25+distance*Math.cos(angle)+age*Math.cos(points[i+7])*font*.19;
+      let y=points[i+1]-points[i+2]*.28+distance*Math.sin(angle)*.73-age*font*.18;
+      let gain=1;
+      if(age){
+        const air=wind.sample((box.x+points[i])/W,(box.y+points[i+1])/H,age*life,q);
+        const reach=font*(.0037+.0039*rand)*(1-fly);
+        x+=air.x*reach;y+=air.y*reach;
+        gain=(1+air.speed*.54)*inside(age/.12,0,1);
+      }
+      ctx.globalAlpha=inside(visible*(.71+.24*Math.sin(t*2+rand*6))*(1-fly*.58)*(1-age)*gain,0,1);
       ctx.fillStyle=side?'#d7964b':k>.41?'#fff6d5':'#f9ca86';
       ctx.fillRect(x,y,gap*1.22,gap*1.22);
     }
@@ -173,8 +195,8 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
     const visible=started>=0?1:visibility;
     if(!visible)return;
     if(!points?.length)return;
-    if(!gl){fallback(t,visible);return}
-    gl.useProgram(program);
+    if(!gl){fallback(t,visible,W,H);return}
+    gl.useProgram(program);wind.send(gl,program);
     gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);
     for(const [key,offset] of [['home',0],['seed',16]]){
       gl.enableVertexAttribArray(program[key]);gl.vertexAttribPointer(program[key],4,gl.FLOAT,false,32,offset);
