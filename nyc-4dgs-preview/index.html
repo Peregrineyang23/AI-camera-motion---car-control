@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172d28"><link rel="icon" href="data:,"><title>Fifth Avenue · 4DGS Preview</title><style>html{background:#172d28;color:#f3f4eb;font:16px/1.6 system-ui,sans-serif}main{max-width:38rem;margin:15vh auto;padding:2rem}h1{font-size:clamp(2rem,6vw,3.5rem)}a{color:#a9e0ca}main{text-align:center}.first-visit-scan{display:block;width:min(100%,320px);height:auto;margin:0 auto 12px}</style></head>
-<body><a href="../" id="phLobby" style="position:fixed;top:14px;left:18px;border:1px solid #729387;border-radius:24px;padding:7px 16px;text-decoration:none;color:white">← Home</a><main><h1>Fifth Avenue · V243</h1><p id="status" role="status">Opening the interactive street scene…</p><p><a href="./local-study/nyc-review-studio/native-fixtures/tiffany-sheet-scene/comparison.jpg">View the source and reconstruction comparison</a></p></main>
+<body><a href="../" id="phLobby" style="position:fixed;top:20px;left:4%;text-decoration:none;letter-spacing:.14em;font-weight:700;color:white" title="Home">PHAROS</a><main><h1>Fifth Avenue · V243</h1><p id="status" role="status">Opening the interactive street scene…</p><p><a href="./local-study/nyc-review-studio/native-fixtures/tiffany-sheet-scene/comparison.jpg">View the source and reconstruction comparison</a></p></main>
 <script type="module">
 import {preferredLanguage} from './preferred-language.mjs';
 import {showFirstVisitScan} from './first-visit.mjs';
@@ -9,7 +9,7 @@ const status=document.querySelector('#status');
 const chinese=preferredLanguage()==='zh';
 if(chinese){
  document.documentElement.lang='zh-CN';
- document.querySelector('#phLobby').textContent='← 返回首页';
+ document.querySelector('#phLobby').title='返回首页';
  document.title='第五大道 · 4DGS 预览';
  document.querySelector('h1').textContent='第五大道 · V243';
  status.textContent='正在打开交互街景…';

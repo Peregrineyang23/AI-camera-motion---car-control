@@ -15,14 +15,11 @@ function locale(en){
   $('#nyc').href='./nyc-4dgs-preview/?lang='+(en?'en':'zh');
   motion.classList.toggle('paused',paused);
   motion.setAttribute('aria-label',paused?(en?'Play motion':'播放动效'):(en?'Pause motion':'暂停动效'));
-  for(const b of document.querySelectorAll('[data-label]')){
-    b.title=en?b.dataset.label:b.dataset.cn;b.setAttribute('aria-label',b.title);
-  }
   $('.art').setAttribute('aria-label',en?'3D particles':'三维粒子场景');
-  $('.orbitbar').setAttribute('aria-label',en?'Camera controls':'视角控制');
+
   motion.title=motion.getAttribute('aria-label');
 }
-for(const b of document.querySelectorAll('[data-label]')) b.dataset.cn=b.getAttribute('aria-label');
+
 let requested=params.get('lang');
 try{requested=requested||localStorage.getItem('pharos-site-language')}catch{}
 locale(requested?requested==='en':!navigator.language.startsWith('zh'));
@@ -100,13 +97,95 @@ const art=$('.art'),lens=$('#lens'),marker=$('#marker');
 const focal=1350,pivot=155,waterY=362,clamp=(v,a,b)=>max(a,min(b,v));
 const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home};
-let select=null,pan=false,sceneDirty=true;
+let select=null,sceneDirty=true;
 const pose={};
+// Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
+const shapes=['lighthouse','car','nyc'];
+const captions=[['灯塔','汽车','纽约'],['lighthouse','car','New York']];
+let form=0,flight=null,tapTimer=0,waiting=false,carFile=null,fetching=null,failed=false;
+let clouds=[],drift,sculptureBuffers=[],burstBuffer;
+const lerp=(a,b,t)=>a+(b-a)*t;
+function ramp(a,b,v){const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
+function geometry(){
+  const n=towerEnd-waterEnd;
+  clouds=[PharosShapes.tower(data,waterEnd,n),carFile?PharosShapes.car(n,carFile):null,PharosShapes.city(n)];
+  drift=PharosShapes.burst(n);
+  if(!gl)return;
+  for(const v of [...sculptureBuffers,burstBuffer])if(v)gl.deleteBuffer(v);
+  sculptureBuffers=clouds.map(upload);burstBuffer=upload(drift);
+}
+function upload(vertices){
+  if(!vertices||!gl)return null;
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);return b;
+}
+function loadCar(){
+  if(fetching)return fetching;
+  fetching=fetch('./sedan.bin').then(r=>{
+    if(!r.ok)throw Error('Car particles '+r.status);
+    return r.arrayBuffer();
+  }).then(bytes=>{
+    if(bytes.byteLength!==717000)throw Error('Car particles incomplete');
+    carFile=bytes;
+    clouds[1]=PharosShapes.car(towerEnd-waterEnd,bytes);
+    sculptureBuffers[1]=upload(clouds[1]);
+  }).catch(()=>{fetching=null;failed=true});
+  return fetching;
+}
+function weight(id){
+  if(!flight)return Number(form===id);
+  if(form===id)return 1-ramp(.03,.27,flight.p);
+  return flight.to===id?ramp(.71,.98,flight.p):0;
+}
+function stageMix(){
+  return flight?lerp(Number(form!==0),Number(flight.to!==0),ramp(.09,.86,flight.p)):Number(form!==0);
+}
+async function transform(){
+  if(flight||waiting)return;
+  clearTimeout(tapTimer);select=null;lastTap=null;failed=false;
+  const to=(form+1)%3;
+  if(to===1&&!carFile){
+    waiting=true;labels();await loadCar();waiting=false;
+    if(!carFile){labels();return}
+  }
+  flight={to,p:0,start:performance.now()};art.dataset.next=shapes[to];
+  labels();change();
+}
+function advance(now){
+  if(!flight)return;
+  flight.p=still.matches?1:clamp((now-flight.start)/2100,0,1);
+  if(flight.p<1){sceneDirty=true;return}
+  form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];labels();
+}
+function drawParticles(){
+  const {attr}=program;
+  function bind(b,stride,keys){
+    gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    keys.forEach((key,i)=>{
+      gl.enableVertexAttribArray(attr[key]);
+      gl.vertexAttribPointer(attr[key],4,gl.FLOAT,false,stride,i*16);
+    })
+  }
+  gl.uniform1f(program.tower,weight(0));
+  gl.uniform1f(program.progress,flight?.p||0);
+  gl.uniform1i(program.subject,0);
+  for(const key of ['info','finishPos','finishColor','finishInfo','drift'])gl.disableVertexAttribArray(attr[key]);
+  bind(buffer,32,['pos','color']);
+  gl.drawArrays(gl.POINTS,0,waterEnd);
+  gl.drawArrays(gl.POINTS,towerEnd,data.length/8-towerEnd);
+  gl.uniform1i(program.subject,1);
+  bind(sculptureBuffers[form],48,['pos','color','info']);
+  bind(sculptureBuffers[flight?.to??form],48,['finishPos','finishColor','finishInfo']);
+  bind(burstBuffer,16,['drift']);
+  gl.drawArrays(gl.POINTS,0,towerEnd-waterEnd);
+}
 function camera(){
   const {yaw,pitch,zoom,dx,dy}=cam;
-  const unit=L/360;
+  const mix=stageMix();
+  const unit=lerp(L/360,min(L/360,W*(compact?.44:.227)/302),mix);
+  const center=lerp(X,compact?W*.515:X,mix);
   Object.assign(pose,{c:cos(yaw),s:sin(yaw),up:sin(pitch),flat:cos(pitch),unit,
-    distance:focal/zoom,cx:X+dx,cy:Y+pivot*unit+dy});
+    distance:focal/zoom,cx:center+dx,cy:Y+pivot*L/360+dy});
 }
 function project(x,y,z){
   const {c,s,up,flat,cx,cy,distance,unit}=pose;
@@ -192,6 +271,14 @@ function compile(){
   precision highp float;
   attribute vec4 pos;
   attribute vec4 color;
+  attribute vec4 info;
+  attribute vec4 finishPos;
+  attribute vec4 finishColor;
+  attribute vec4 finishInfo;
+  attribute vec4 drift;
+  uniform bool subject;
+  uniform float progress;
+  uniform float tower;
   uniform vec4 view; // width, height, device pixel ratio, world scale
   uniform vec4 origin; // screen center, distance, time
   uniform vec4 rot;
@@ -203,7 +290,7 @@ function compile(){
     float sz=color.w,alpha=1.;
     vec3 col=color.rgb;
     float sw=rot.x,cw=rot.y,sp=rot.z,cp=rot.w;
-    if(pos.w>3.5){
+    if(!subject && pos.w>3.5){
       float k=p.z;
       vec2 uv=fract(p.xy+vec2(t*(.002+k*.004)+.012*sin(p.y*11.+t*.4),-.009*t*k+.008*sin(11.*p.x+t*.57))+
         (light.zw+vec2(-sw*.18,sp*.13))*k);
@@ -211,6 +298,23 @@ function compile(){
       gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
       gl_PointSize=(.85+sz*sz*1.9)*view.z;
       return;
+    }
+    float kind=pos.w,loose=0.;
+    vec4 norm=info;
+    if(subject && progress>0.){
+      float f=clamp((progress-.14*drift.w)/.86,0.,1.);
+      float join=smoothstep(.28,.72,f);
+      loose=smoothstep(0.,.47,f)*(1.-smoothstep(.49,1.,f));
+      float angle=(f-.47)*(1.2+info.w*2.2);
+      vec3 cloud=drift.xyz;
+      cloud.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*cloud.xz;
+      cloud.y+=155.+(f-.5)*140.;
+      p=mix(mix(p,finishPos.xyz,join),cloud,loose);
+      norm=mix(info,finishInfo,join);
+      kind=f<.5?pos.w:finishPos.w;
+      vec3 spark=mix(vec3(.28,.72,1.),vec3(1.,.7,.29),step(.48,info.w));
+      col=mix(mix(col,finishColor.rgb,join),spark,loose);
+      sz=mix(mix(sz,finishColor.w,join),.86+1.92*pow(drift.w,6.),loose);
     }
     float x=p.x*cw-p.z*sw,z=p.x*sw+p.z*cw;
     float r=length(p.xz);
@@ -228,11 +332,25 @@ function compile(){
       float horizon=170.+1800.*smoothstep(.07,.79,sp);
       alpha*=smoothstep(-horizon,15.,z)*(1.-smoothstep(1570.,2230.,r));
       sz+=pow(color.r,14.)*1.37;
-    }else if(pos.w<1.5){
+    }else if(kind>4.5){
+      float facing=(norm.x*sw+norm.z*cw)*cp-norm.y*sp;
+      if(dot(norm.xyz,norm.xyz)>.1){
+        alpha*=smoothstep(-.12,.08,facing);
+        if(kind<5.5){
+          float edge=pow(1.-clamp(facing,0.,1.),2.);
+          alpha*=.86+edge*1.65;
+          col+=vec3(.5,.29,.07)*edge;
+        }
+      }
+      if(kind>5.5){
+        alpha*=.76+.24*sin(t*1.17+norm.w*147.);
+        alpha*=mix(.42,1.06,smoothstep(-86.,90.,z));
+      }
+    }else if(kind<1.5){
       float side=z/max(r,.1);
       if(side<-.08)alpha=0.;
       alpha*=.93+pow(1.-max(0.,side),2.)*.64;
-    }else if(pos.w<2.5){
+    }else if(kind<2.5){
       if(z<0. && abs(x)<r*.48)alpha=0.;
       x+=sin(t*.53+p.y*.12)*1.5;
       p.y+=cos(t*.61+z*.042)*1.85;
@@ -245,11 +363,15 @@ function compile(){
     vec2 screen=origin.xy+vec2(x,y*cp+z*sp)*scale;
     vec2 uv=screen/view.xy;
     // Reject particles hidden by the tapered tower when looking down.
-    if(pos.w<.5||pos.w>1.5){
+    if(tower>.5 && (kind<.5||kind>1.5)){
       float slope=(screen.y-origin.y)/(1350.*view.w);
       float level=155.+slope*origin.z/max(.01,cp-slope*sp);
       float core=level<44.?18.:18.+.062*level;
       if(z<0. && level> -25. && level<343. && abs(x)*origin.z<core*d)alpha=0.;
+    }
+    if(subject && loose>0.){
+      alpha=mix(alpha,.17+.47*drift.w,smoothstep(0.,.44,loose));
+      alpha*=smoothstep(85.,340.,d);
     }
     float hot=exp(-abs(uv.x-light.x)*12.)*light.y;
     if(pos.w<.5) {
@@ -273,22 +395,34 @@ function compile(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  for(const [key,offset] of [['pos',0],['color',16]]){
-    const n=gl.getAttribLocation(program,key);gl.enableVertexAttribArray(n);gl.vertexAttribPointer(n,4,gl.FLOAT,false,32,offset);
-  }
-  for(const key of ['view','origin','rot','light'])program[key]=gl.getUniformLocation(program,key);
+  program.attr={};
+  for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
+  for(const key of ['view','origin','rot','light','tower','subject','progress'])program[key]=gl.getUniformLocation(program,key);
 }
 function drawCPU(){
-  // Keep the same camera and picking model on browsers without WebGL.
+  // The CPU path uses the same sampled subjects, camera and staggered burst.
+  const from=clouds[form],to=clouds[flight?.to??form];
   for(let i=0;i<towerEnd;i+=i<waterEnd?7:2){
-    const k=i*8,x=data[k],z=data[k+2],kind=data[k+3];
+    const main=i>=waterEnd,j=i-waterEnd,k=main?j*12:i*8;
+    const src=main?from:data;
+    let x=src[k],y=src[k+1],z=src[k+2],kind=src[k+3],sz=src[k+7],power=1;
+    let warm=main?src[k+4]>src[k+6]:src[k+4]>.92;
+    if(flight&&main){
+      const f=clamp((flight.p-.14*drift[j*4+3])/.86,0,1);
+      const join=ramp(.28,.72,f),loose=ramp(0,.47,f)*(1-ramp(.49,1,f));
+      x=lerp(lerp(x,to[k],join),drift[j*4],loose);
+      y=lerp(lerp(y,to[k+1],join),155+drift[j*4+1],loose);
+      z=lerp(lerp(z,to[k+2],join),drift[j*4+2],loose);
+      if(f>.5){kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
+      power=1-.58*loose;
+    }
     const depth=x*pose.s+z*pose.c;
     if(kind===1&&depth<0||kind===0&&depth< -160-pose.up*1100)continue;
-    const y=data[k+1]+(kind===0?(sin(x*.0077-z*.009+t*.48)+.55*sin(x*.02+z*.05+t*.7))*39:0);
+    if(kind===0)y+=(sin(x*.0077-z*.009+t*.48)+.55*sin(x*.02+z*.05+t*.7))*39;
+    if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
-    const warm=kind===0?data[k+4]>.92:data[k+4]>data[k+6];
-    dot(ctx,q.x,q.y,clamp(q.scale*data[k+7],.75,6),warm?'#ffd894':'#74d3f8',kind===0?.43:.8);
+    dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),warm?'#ffd894':'#74d3f8',power*(kind===0?.43:.8));
   }
   ctx.globalAlpha=1;
 }
@@ -300,6 +434,10 @@ function draw(){
   ctx.setTransform(D,0,0,D,0,0);
   ctx.drawImage(stored,-W*.07+parX,-H*.09+parY,W*1.14,H*1.18);
   ctx.globalCompositeOperation='lighter';
+  const visibility=weight(0);
+  if(visibility>0){
+  ctx.save();
+  ctx.globalAlpha=visibility;
   // Slow lighthouse sweep. The light narrows as the rotating lens faces the viewer.
   const phase=sin(t*.46+.21+cam.yaw),flare=.88+.08*cos(t*2.)+.19*glint;
   for(const dir of [-1,1]){
@@ -320,6 +458,7 @@ function draw(){
     }
     ctx.restore();
   }
+  ctx.globalAlpha=visibility;
   ctx.globalCompositeOperation='source-over';
   ctx.beginPath();
   for(const side of [1,-1]){
@@ -336,14 +475,30 @@ function draw(){
   ctx.globalCompositeOperation='source-over';
   lens.style.transform='translate('+ox+'px,'+oy+'px)';
   lens.style.fontSize=360*p.scale+'px';
-  lens.style.opacity=min(1,flare+.09);
+  lens.style.opacity=visibility*min(1,flare+.09);
+  ctx.restore();
+  }else lens.style.opacity=0;
+  ctx.globalCompositeOperation='lighter';
+  if(weight(1)>0){
+    const k=weight(1),head=project(-133,222,196);
+    glow(ctx,cx,cy+unit*84,unit*305,cold,.4*k,.35);
+    glow(ctx,head.x,head.y,46*head.scale,ivory,k*.34);
+    glow(ctx,head.x,head.y,110*head.scale,amber,k*.44,.045);
+  }
+  if(weight(2)>0){
+    const tip=project(-32,-58,8);
+    glow(ctx,tip.x,tip.y,26*tip.scale,amber,.73*weight(2));
+    glow(ctx,cx,cy+unit*91,unit*292,amber,.18*weight(2),.49);
+  }
+  if(flight)glow(ctx,cx,cy,unit*376,cold,.37*sin(flight.p*Math.PI),.82);
+  ctx.globalCompositeOperation='source-over';
   if(gl){
     gl.viewport(0,0,field.width,field.height);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(program.view,W,H,D,unit);
     gl.uniform4f(program.origin,cx,cy,distance,t);
     gl.uniform4f(program.rot,s,c,up,flat);
     gl.uniform4f(program.light,hover===1?.27:.73,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
-    gl.drawArrays(gl.POINTS,0,data.length/8);
+    drawParticles();
   }else drawCPU();
   if(select){
     const q=project(...select.xyz);
@@ -351,10 +506,19 @@ function draw(){
     marker.classList.toggle('flip',q.x>W-135);
     marker.style.transform='translate('+q.x+'px,'+q.y+'px)';
   }else marker.hidden=true;
-  const value=Math.round(cam.zoom*100)+'%';
-  if($('#zoom').value!==value)$('#zoom').value=value;
+
 }
 function pick(x,y){
+  if(form){
+    // Test a subset of the projected point cloud, so hits follow rotation and pan.
+    const pts=clouds[form];
+    for(let i=0;i<pts.length;i+=12*23){
+      const q=project(pts[i],pts[i+1],pts[i+2]);
+      if(q.d>40&&abs(q.x-x)<max(18,q.scale*17)&&abs(q.y-y)<max(18,q.scale*17))
+        return {id:shapes[form],xyz:[0,pivot,0]};
+    }
+    if(abs(x-pose.cx)<50*pose.unit&&abs(y-pose.cy)<60*pose.unit)return {id:shapes[form],xyz:[0,pivot,0]};
+  }else{
   const lamp=project(0,0,0);
   if(Math.hypot(x-lamp.x,y-lamp.y)<max(23,lamp.scale*40))return {id:'lantern',xyz:[0,0,0]};
   for(let h=-50;h<340;h+=8){
@@ -364,6 +528,7 @@ function pick(x,y){
   const foot=project(0,355,0);
   if(((x-foot.x)/(185*foot.scale))**2+((y-foot.y)/((42+82*pose.up)*foot.scale))**2<1)
     return {id:'rocks',xyz:[0,348,0]};
+  }
   // Unproject the cursor ray onto the sea plane and convert back to world space.
   const {cx,cy,unit,distance,c,s,flat,up}=pose;
   const ny=(y-cy)/(unit*focal),dy=waterY-pivot;
@@ -374,36 +539,31 @@ function pick(x,y){
     return {id:'sea',xyz:[u*c+z*s,waterY,-u*s+z*c]};
   return null;
 }
-const names={lantern:['塔灯','Lantern'],tower:['灯塔','Lighthouse'],rocks:['礁石','Island'],sea:['海面','Ocean']};
+const names={car:['汽车','Car'],nyc:['纽约','New York'],lantern:['塔灯','Lantern'],tower:['灯塔','Lighthouse'],rocks:['礁石','Island'],sea:['海面','Ocean']};
 function labels(){
-  const touch=matchMedia('(pointer:coarse)').matches;
-  let hint;
+  const name=captions[+english][form];
+  let hint=english?'Click '+name+' or press Enter to transform. Drag to orbit, right-drag to pan, scroll to zoom.':'点击'+name+'或按回车变换造型。拖动旋转，右键平移，滚轮缩放。';
   if(select){
-    const name=names[select.id][+english];
-    marker.lastElementChild.textContent=name;
-    hint=english?name+' selected · Double-click to focus':'已选'+name+' · 双击聚焦';
-    if(touch)hint=english?name+' · Double-tap to focus':'已选'+name+' · 双击聚焦';
-  }else if(touch)hint=english?'Tap to select · Pinch to zoom · Two fingers to pan':'轻点选择 · 双指缩放或平移';
-  else if(compact)hint=english?'Click to select · Drag to '+(pan?'pan':'orbit'):'单击选择 · 拖动'+(pan?'平移':'旋转');
-  else if(pan)hint=english?'Click to select · Drag to pan · Scroll to zoom':'单击选择 · 拖动平移 · 滚轮缩放';
-  else hint=english?'Click to select · Drag to orbit · Right-drag to pan · Scroll to zoom':'单击选择 · 拖动旋转 · 右键平移 · 滚轮缩放';
+    marker.lastElementChild.textContent=names[select.id][+english];
+    hint=english?'Double-click to focus':'双击聚焦';
+  }
+  if(flight)hint=english?'Forming '+captions[1][flight.to]:'正在汇聚成'+captions[0][flight.to];
+  if(waiting)hint=english?'Loading car':'正在载入汽车';
+  if(failed&&!carFile)hint=english?'Click again to reload the car':'点击重试加载汽车';
   $('#gesture').textContent=hint;
-  $('#orbit').setAttribute('aria-pressed',!pan);
-  $('#pan').setAttribute('aria-pressed',pan);
-  art.toggleAttribute('data-pan',pan);
 }
 function change(){
   target.pitch=clamp(target.pitch,0,1.19);
-  target.dx=clamp(target.dx,-X+W*.11,W*.92-X);
+  const center=lerp(X,compact?W*.515:X,stageMix());
+  target.dx=clamp(target.dx,-center+W*.11,W*.92-center);
   target.dy=clamp(target.dy,-H*.42,H*.54);
-  $('#out').disabled=target.zoom<=.55;
-  $('#in').disabled=target.zoom>=3.4;
+
   sceneDirty=true;sync();
 }
 function reset(){
   Object.assign(target,home);
   cam.yaw=Math.atan2(sin(cam.yaw),cos(cam.yaw));
-  select=null;pan=false;labels();change()
+  clearTimeout(tapTimer);lastTap=null;select=null;labels();change()
 }
 function zoomTo(zoom,x,y,point){
   const next=clamp(zoom,.55,3.4);
@@ -413,7 +573,7 @@ function zoomTo(zoom,x,y,point){
     const depth=(px*sin(target.yaw)+pz*cos(target.yaw))*cos(target.pitch)-(py-pivot)*sin(target.pitch);
     if(depth<focal/next-140)factor=(focal/target.zoom-depth)/(focal/next-depth);
   }
-  const ox=X,oy=Y+pivot*L/360;
+  const ox=pose.cx-cam.dx,oy=Y+pivot*L/360;
   target.dx+=(x-ox-target.dx)*(1-factor);
   target.dy+=(y-oy-target.dy)*(1-factor);
   target.zoom=next;change();
@@ -432,12 +592,12 @@ function focus(point){
     target.pitch=.29;
     target.zoom=clamp(660/(Math.hypot(x,z)+100),.55,1.55);
   }else{
-    target.zoom=point.id==='tower'?1.43:2.1;
+    target.zoom=['tower','car','nyc'].includes(point.id)?1.43:2.1;
     if(point.id==='rocks')target.pitch=.5;
   }
   const depth=x*sin(target.yaw)+z*cos(target.yaw);
   const d=focal/target.zoom+(y-pivot)*sin(target.pitch)-depth*cos(target.pitch);
-  const k=focal*L/360/max(75,d);
+  const k=focal*pose.unit/max(75,d);
   target.dx=-(x*cos(target.yaw)-z*sin(target.yaw))*k;
   target.dy=-((y-pivot)*cos(target.pitch)+depth*sin(target.pitch))*k;
   change();
@@ -451,8 +611,10 @@ function resize(){
     particles();
     if(gl){
       if(!program)compile();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     }
+    geometry();
   }
   labels();change();draw();
 }
@@ -466,11 +628,11 @@ function run(now){
   if(!paused){
     t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
-  sceneDirty=false;
+  sceneDirty=false;advance(now);
   for(const k in target){
     const diff=target[k]-cam[k];
     if(still.matches||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
-    else {cam[k]+=diff*(1-exp(-dt*19));sceneDirty=true}
+    else {cam[k]+=diff*(1-exp(-dt*(returning?5.2:19)));sceneDirty=true}
   }
   draw();sync();
 }
@@ -482,11 +644,7 @@ window.addEventListener('pointermove',e=>{tx=e.clientX/W*2-1;ty=e.clientY/H*2-1}
 document.querySelectorAll('.project').forEach((link,i)=>{
   link.onpointerenter=link.onfocus=()=>hover=i+1;link.onpointerleave=link.onblur=()=>hover=0
 });
-$('#pan').onclick=()=>{pan=true;labels()};
-$('#orbit').onclick=()=>{pan=false;labels()};
-$('#in').onclick=()=>zoomBy(1.25);
-$('#out').onclick=()=>zoomBy(.8);
-$('#reset').onclick=reset;
+
 const pointers=new Map();
 let lastTap=null;
 function coords(e){
@@ -496,9 +654,10 @@ function coords(e){
 art.oncontextmenu=e=>e.preventDefault();
 art.onpointerdown=e=>{
   if(e.button>2)return;
+  clearTimeout(tapTimer);
   e.preventDefault();art.focus({preventScroll:true});art.setPointerCapture(e.pointerId);
   const p=coords(e);
-  pointers.set(e.pointerId,{...p,start:p,pan:pan||e.shiftKey||e.button!==0,drag:false,primary:e.button===0});
+  pointers.set(e.pointerId,{...p,start:p,pan:e.shiftKey||e.button!==0,drag:false,primary:e.button===0});
   if(pointers.size>1)for(const v of pointers.values())v.drag=true;
 };
 art.onpointermove=e=>{
@@ -527,10 +686,17 @@ function release(e){
   if(e.type!=='pointerup'||v.drag||!v.primary)return;
   const {x,y}=coords(e),time=performance.now();
   if(Math.hypot(x-v.start.x,y-v.start.y)>5)return;
+  if(flight||waiting)return;
   select=pick(x,y);
   if(lastTap&&time-lastTap.time<360&&Math.hypot(x-lastTap.x,y-lastTap.y)<16){
     focus(select);lastTap=null;
-  }else lastTap={x,y,time};
+  }else{
+    lastTap={x,y,time};
+    if(!e.shiftKey&&['tower','lantern','car','nyc'].includes(select?.id)){
+      select=null;
+      tapTimer=setTimeout(transform,245);
+    }
+  }
   labels();change();
 }
 art.onlostpointercapture=art.onpointerup=art.onpointercancel=release;
@@ -542,20 +708,36 @@ art.addEventListener('wheel',e=>{
 },{passive:false});
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
-  if(e.key==='Escape'||e.key==='Home')reset();
+  if((e.key==='Enter'||e.key===' ')&&e.target===art)transform();
+  else if(e.key==='Escape'||e.key==='Home')reset();
   else if(e.key==='+'||e.key==='=')zoomBy(1.2);
   else if(e.key==='-')zoomBy(1/1.2);
   else if(e.key.startsWith('Arrow')){
     const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
     const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
-    if(pan||e.shiftKey){target.dx+=dx*30;target.dy+=dy*30}
+    if(e.shiftKey){target.dx+=dx*30;target.dy+=dy*30}
     else{target.yaw+=dx*.17;target.pitch+=dy*.1}
     change();
   }else return;
   e.preventDefault();
 });
+// Return only the camera to its rest pose. Never reset the selected sculpture.
+let idleTimer,returnAt=0,returning=false;
+function recenter(){
+  if(!pointers.size&&returnAt&&performance.now()>=returnAt-2){
+    returnAt=0;returning=true;reset();
+  }
+}
+function postpone(){
+  returning=false;clearTimeout(idleTimer);
+  returnAt=performance.now()+30000;
+  idleTimer=setTimeout(recenter,30000);
+}
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown'])
+  window.addEventListener(type,postpone,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)recenter()});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,90)});
 field.addEventListener('webglcontextlost',e=>e.preventDefault());
 field.addEventListener('webglcontextrestored',()=>{program=null;resize()});
-resize();sync();
+art.dataset.form=shapes[form];resize();sync();loadCar();
 })();

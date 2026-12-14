@@ -53,21 +53,11 @@ h2{font-size:clamp(19px,1.7vw,33px);line-height:1.12;font-weight:500;letter-spac
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .art{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .art:focus-visible{outline:1px solid var(--gold);outline-offset:-3px}
-.art[data-pan]{cursor:move}.art[data-hit]{cursor:pointer}.art[data-drag]{cursor:grabbing}
+.art[data-hit]{cursor:pointer}.art[data-drag]{cursor:grabbing}
 .art:after,.art>*,.title{pointer-events:none}
 .frame{user-select:none;-webkit-user-select:none}
 header,.section-label{pointer-events:none}.tools>*{pointer-events:auto}
-.controls{position:absolute;top:calc(100% + clamp(19px,3.7vh,54px));left:0}
-.orbitbar{pointer-events:auto;display:inline-flex;align-items:center;gap:2px;padding:4px;border:1px solid #b9daf239;border-radius:28px;background:#0a1b2c99;backdrop-filter:blur(14px);box-shadow:0 4px 17px #01091224;vertical-align:middle}
-.orbitbar button{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:#d2e2ec;transition:color .2s,background .2s}
-.orbitbar button:hover{color:#fff;background:#b2dafa1c}
-.orbitbar button[aria-pressed=true]{color:#ffdb9b;background:#efc48720}
-.orbitbar button:disabled{opacity:.4;cursor:default}
-.orbitbar svg{width:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
-.orbitbar i{height:15px;width:1px;background:#a3c6d638;margin:0 4px}
-#zoom{font:500 13px/1 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;text-align:center;min-width:40px}
-#gesture{font-size:12px;letter-spacing:.07em;line-height:1.7;color:#b2c8d7;white-space:nowrap;margin-top:11px;text-shadow:0 1px 4px #030917}
-html[lang=en] #gesture{letter-spacing:.02em}
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 #marker,#lens{position:absolute;top:0;left:0;will-change:transform}
 #lens{width:1px;height:1px;mix-blend-mode:screen}
 #lens:before,#lens:after{content:"";position:absolute;inset:-.38em;background:radial-gradient(circle,#ffffef 0%,#ffec99de 6%,#ffb34155 22%,#ff961914 46%,transparent 70%)}
@@ -77,11 +67,4 @@ html[lang=en] #gesture{letter-spacing:.02em}
 #marker i:after{content:"";display:block;background:currentColor;position:absolute;inset:9px;border-radius:50%}
 #marker span{position:absolute;left:45px;top:-15px;font-size:13px;letter-spacing:.06em;background:#061522dc;border:1px solid #ffdf9c55;border-radius:18px;padding:5px 12px;white-space:nowrap}
 #marker.flip span{left:auto;right:45px}
-@media(max-height:740px){.controls{top:calc(100% + 16px)}#gesture{margin-top:6px}}
-@media(max-width:700px),(max-height:590px){
-  .controls{top:calc(100% + 14px)}.orbitbar{gap:0;padding:3px}.orbitbar i{margin:0 2px}
-  .orbitbar button{width:32px;height:32px}.orbitbar svg{width:17px}#zoom{font-size:12px;min-width:33px}
-  #gesture{font-size:11px;letter-spacing:0;margin-top:7px;white-space:normal;width:53vw;max-width:280px}
-}
-@media(max-width:370px){.orbitbar button{width:29px}.controls{left:-5px}}
-@media(max-height:530px) and (min-width:701px){.title{top:34%}.controls{top:calc(100% + 8px)}}
+.art[data-next]{cursor:progress}
