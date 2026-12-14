@@ -1,1 +1,57 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fifth Avenue, New York · V243</title><p><a href="./nyc-4dgs-preview/">Open the Fifth Avenue 4DGS scene</a></p><script>const scene=new URL('./nyc-4dgs-preview/',location.href);scene.search=location.search;scene.hash=location.hash;location.replace(scene.href)</script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030b14">
+<meta name="description" content="Pharos · SARART 互动作品集。探索 AI 空间运镜与纽约第五大道 4DGS 交互重建。">
+<title>PHAROS — SARART</title>
+<script>
+  const params=new URLSearchParams(location.search);
+  if(['layout','version','view','at','focus','representation','open','mirror'].some(k=>params.has(k))||/^#(preview|skill|methods|history)$/.test(location.hash)){
+    const target=new URL('./nyc-4dgs-preview/',location.href);
+    target.search=location.search;target.hash=location.hash;location.replace(target);
+  }
+</script>
+<link rel="icon" href="./pharos.svg">
+<link rel="stylesheet" href="./pharos.css">
+</head>
+<body>
+<div class="frame">
+  <div class="art" aria-hidden="true"><canvas id="sky"></canvas><canvas id="points"></canvas></div>
+  <header>
+    <div class="brand"><img src="./pharos.svg" width="39" height="39" alt="">SARART</div>
+    <div class="tools">
+      <button id="lang" aria-label="Switch to English">EN</button>
+      <span class="sep"></span>
+      <a class="git" href="https://github.com/Peregrineyang23?tab=repositories" target="_blank" rel="noopener" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.55v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.34-1.28-1.69-1.28-1.69-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.26-1.28-5.26-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.51-1.47.11-3.06 0 0 .97-.31 3.17 1.18a10.98 10.98 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.15c0 .31.21.66.8.55A11.5 11.5 0 0 0 12 .8Z"/></svg><span>GitHub</span>
+      </a>
+      <button id="motion" aria-label="暂停动效"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10m6-10v10" stroke="currentColor" stroke-width="2.4"/><path d="M6 4l10 6-10 6Z" fill="currentColor"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section class="title">
+      <p class="eyebrow">Interactive Portfolio</p>
+      <h1>PHAROS</h1>
+      <p class="tag" data-en="Automotive interfaces &amp; real-time 3D reconstruction">智能座舱交互与实时三维重建</p>
+    </section>
+    <nav aria-label="作品" id="work">
+      <div class="section-label"><span data-en="Selected works">精选作品</span><i></i><span class="edition">2026</span></div>
+      <div class="entries">
+        <a class="project" href="./spatial-camera/">
+          <div class="thumb"><img src="./camera.jpg" alt="" width="480" height="300"></div>
+          <div><span class="category">01 <i></i> THREE.JS</span><h2 data-en="AI Spatial Camera">AI 空间运镜</h2></div>
+          <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
+        </a>
+        <a class="project" id="nyc" href="./nyc-4dgs-preview/">
+          <div class="thumb"><img src="./avenue.webp" alt="" width="480" height="300"></div>
+          <div><span class="category">02 <i></i> NEW YORK</span><h2 data-en="Fifth Avenue 4DGS">第五大道 4DGS</h2></div>
+          <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
+        </a>
+      </div>
+    </nav>
+  </main>
+</div>
+<script src="./beacon.js"></script>
+</body></html>

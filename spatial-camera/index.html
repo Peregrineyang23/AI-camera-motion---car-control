@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>车辆控制 · 空间运镜实验室</title>
+<link rel="stylesheet" href="./style.css"><link rel="icon" href="../pharos.svg">
+</head>
+<body>
+<div id="app" data-mode="sport">
+  <header>
+    <div class="cluster"><a href="../" class="ph-home" aria-label="Pharos 作品集">← PHAROS</a><strong id="time">10:24</strong><span class="divider"></span><i data-i="sun"></i> 24°</div>
+    <div class="brand"><i data-i="car-front"></i> Model 3 <span class="divider"></span><span id="status">驻车</span></div>
+    <div class="cluster"><i data-i="bluetooth"></i><i data-i="wifi"></i><i data-i="signal"></i><span class="divider"></span><span id="battery"></span><span id="percent">68%</span></div>
+  </header>
+  <main>
+    <div id="menus">
+    <aside>
+      <h1>车辆控制</h1>
+      <nav id="nav" aria-label="车辆设置"></nav>
+      <button id="lab" class="navitem"><i data-i="sparkles"></i>运镜实验室</button>
+    </aside>
+    <section id="panel" aria-label="设置详情"></section>
+    </div>
+    <section class="stage" id="stage" aria-label="三维车辆预览">
+      <div class="scenery"><div class="mist"></div><div id="landscape"></div><div class="streaks" id="streaks"></div></div>
+      <div id="caption">
+        <div class="kicker" id="kicker"></div><h2 id="headline"></h2>
+        <div id="subline"></div>
+      </div>
+      <div id="viewport"><span id="loading">正在加载车辆…</span></div>
+      <div id="fx"></div>
+      <div class="toolbar">
+        <div class="cameraTools"><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
+        <span id="hint">拖动环视 · 滚轮缩放</span>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <button data-jump="drive"><span class="miniIcon"><i data-i="gauge"></i></span><span id="footMode"></span></button>
+    <button data-jump="ride"><span class="miniIcon"><i data-i="arrow-up-down"></i></span><span id="footRide"></span></button>
+    <button data-jump="charge"><span class="miniIcon"><i data-i="zap"></i></span><span id="footCharge"></span></button>
+    <button id="info"><i data-i="info"></i>概念演示</button>
+  </footer>
+  <dialog id="about"><h2>关于原型</h2>
+    <p>这是独立的车机交互研究。驾驶、悬架、胎压及充电均为模拟状态，不连接实车，也不代表所示车型的实际配置。</p>
+    <p>在运镜实验室输入新的设置名，观察本地文本分类器如何选择目标。拖动可随时接管镜头，点击「视角回正」重新构图。</p>
+    <p>2024 Tesla Model 3 · RBLXSupercars · CC BY 4.0。基于本地 GLB 调整材质、光照与悬架演示。使用 Three.js、meshoptimizer 和 Lucide。<a href="./credits.txt" target="_blank" rel="noopener">来源与许可</a></p>
+    <button class="primary">知道了</button>
+  </dialog>
+</div>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
