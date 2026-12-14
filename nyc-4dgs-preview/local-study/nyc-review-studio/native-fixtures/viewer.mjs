@@ -100,7 +100,7 @@ async function waitForSortedView(app){
 }
 async function choose(key){if(loading||reflectionChanging)return;disposeContactTrial();if(manifest.review_hold&&!manifest.research_open_allowed)throw Error('资产复核中，候选尚未开放');if(!manifest.scenes[key])throw Error('Unknown comparison');loading=true;controls(false);$('open').disabled=true;$('state').classList.remove('error');$('state').textContent='加载实际场景，保留当前相机与时间…';$('frameGuard').textContent='加载完整场景组合中，暂时锁定视窗输入…';lockFrame(true);if(iframe)iframe.hidden=false;let a,saved;
  try{const spec=manifest.scenes[key];if(!iframe){iframe=document.createElement('iframe');iframe.title='原生 GS 与局部静态修复混合';iframe.allow='fullscreen';$('host').append(iframe);lockFrame(true);const sparse=manifest.scenes.gaussian;const u=sparse?.nativePatchPlayer?new URL(sparse.nativePatchPlayer,new URL(sparse.url,location.origin)):new URL('/nyc-4dgs-preview/viewer/',location.origin);u.search=new URLSearchParams({scene:spec.id,t:String(entryTime()),paused:'1',cam:'chase',mode:'stitched',colour:'camera',paint:'referenceblue',clouds:'0',car:'1',ribbon:'0',ground:'0',groundFilter:'0',photo:'off',dpr:'1'});iframe.src=u;
-  if(new URLSearchParams(location.search).has('open')){
+  if(window===window.top && new URLSearchParams(location.search).has('open')){
     requestAnimationFrame(()=>$('host').scrollIntoView({block:'start',behavior:'instant'}));
   }
   const start=performance.now();while(performance.now()-start<45000){a=iframe.contentWindow.__rs;if(a?.drive&&a?.tiles)break;await sleep(120);}if(!a?.drive)throw Error('Native viewer initialization failed');await waitScene(a,spec);observeCamera(a);a.setPlaying(false);a.ctl.setMode('chase');a.seek(entryTime());

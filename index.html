@@ -14,11 +14,14 @@
   }
 </script>
 <link rel="icon" href="./pharos.svg">
-<link rel="stylesheet" href="./pharos.css">
+<link rel="stylesheet" href="./pharos.css?v=orbit1">
 </head>
 <body>
 <div class="frame">
-  <div class="art" aria-hidden="true"><canvas id="sky"></canvas><canvas id="points"></canvas></div>
+  <div class="art" tabindex="0" role="region" aria-label="三维粒子场景" aria-describedby="gesture">
+    <canvas id="sky"></canvas><canvas id="points"></canvas>
+    <div id="lens"></div><div id="marker" hidden><i></i><span></span></div>
+  </div>
   <header>
     <div class="brand"><img src="./pharos.svg" width="39" height="39" alt="">SARART</div>
     <div class="tools">
@@ -35,6 +38,19 @@
       <p class="eyebrow">Interactive Portfolio</p>
       <h1>PHAROS</h1>
       <p class="tag" data-en="Automotive interfaces &amp; real-time 3D reconstruction">智能座舱交互与实时三维重建</p>
+      <div class="controls">
+        <div class="orbitbar" role="group" aria-label="视角控制">
+          <button id="orbit" aria-pressed="true" aria-label="旋转" data-label="Orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><path d="M8 5c3.4-2.6 9.6 7 8.6 12.5M7 8c-1.2 4 3.8 12 7 12"/></svg></button>
+          <button id="pan" aria-pressed="false" aria-label="平移" data-label="Pan"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></button>
+          <i></i>
+          <button id="out" aria-label="缩小" data-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <output id="zoom">100%</output>
+          <button id="in" aria-label="放大" data-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+          <i></i>
+          <button id="reset" aria-label="复位" data-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg></button>
+        </div>
+        <p id="gesture" aria-live="polite"></p>
+      </div>
     </section>
     <nav aria-label="作品" id="work">
       <div class="section-label"><span data-en="Selected works">精选作品</span><i></i><span class="edition">2026</span></div>
@@ -53,5 +69,5 @@
     </nav>
   </main>
 </div>
-<script src="./beacon.js"></script>
+<script src="./beacon.js?v=orbit1"></script>
 </body></html>
