@@ -24,21 +24,35 @@ function locale(en){
 let requested=params.get('lang');
 try{requested=requested||localStorage.getItem('pharos-site-language')}catch{}
 locale(requested?requested==='en':!navigator.language.startsWith('zh'));
-lang.onclick=()=>{locale(!english);labels();letters.measure();change();try{localStorage.setItem('pharos-site-language',english?'en':'zh')}catch{}};
+lang.onclick=()=>{locale(!english);resize();try{localStorage.setItem('pharos-site-language',english?'en':'zh')}catch{}};
 const ctx=sky.getContext('2d',{alpha:false});
-const gl=field.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,preserveDrawingBuffer:false});
+const gl=field.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:true,preserveDrawingBuffer:false});
 const TAU=2*Math.PI,{sin,cos,exp,max,min,abs}=Math;
 let seed=42;
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const signed=()=>2*rand()-1;
 let W,H,D,X,Y,L,base,compact,stored,program,buffer,data,waterEnd,towerEnd;
 let t=0,mx=0,my=0,tx=0,ty=0,raf=0,last=0,hover=0,glint=0;
-const bp=()=>{const el=$('.art');W=el.clientWidth;H=el.clientHeight;D=min(devicePixelRatio||1,1.7);compact=W<=700;
-  const work=$('#work').getBoundingClientRect().top-$('.frame').getBoundingClientRect().top;
-  base=compact?work-H*.069:min(H*.665,work-H*.057);
-  X=W*(compact?.766:.73);
-  L=min(base-H*(compact?.245:.207),W*(compact?.59:.382),H*.45);
+let stage,manual=false;
+const tripod=pharosDrift();
+const bp=()=>{
+  const el=$('.art');W=el.clientWidth;H=el.clientHeight;
+  D=min(devicePixelRatio||1,1.7);compact=W<=700;
+  const origin=$('.frame').getBoundingClientRect();
+  const work=$('#work').getBoundingClientRect().top-origin.top;
+  const title=$('.title').getBoundingClientRect();
+  const header=$('header').getBoundingClientRect().bottom-origin.top;
+  const small=compact&&!(innerHeight<=490&&W>=innerHeight);
+  const gutter=max(10,min(W,H)*.022);
+  const bottom=min(innerHeight,work)-gutter;
+  const top=small?title.bottom-origin.top+gutter:header+gutter;
+  const left=small?gutter:max(W*.44,title.right-origin.left+gutter);
+  const right=W-gutter;
+  base=small?work-H*.069:min(H*.665,work-H*.057);
+  X=W*(small?.735:.725);
+  L=max(1,min(base-H*(small?.245:.207),W*(small?.59:.382),H*.45));
   Y=base-L;
+  stage={left,right,top,bottom:max(top+1,bottom),small,L,W,H};
 };
 function layer(){
   const c=document.createElement('canvas');c.width=sky.width;c.height=sky.height;
@@ -105,7 +119,7 @@ const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},st
 const shapes=['lighthouse','car','nyc'];
 const captions=[['灯塔','汽车','纽约'],['lighthouse','car','New York']];
 let form=0,flight=null,tapTimer=0,waiting=false,carFile=null,fetching=null,failed=false;
-let clouds=[],drift,sculptureBuffers=[],burstBuffer;
+let clouds=[],drift,sculptureBuffers=[],cityBuffer,burstBuffer;
 const lerp=(a,b,t)=>a+(b-a)*t;
 function ramp(a,b,v){const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
 function geometry(){
@@ -113,7 +127,8 @@ function geometry(){
   clouds=[PharosShapes.tower(data,waterEnd,n),carFile?PharosShapes.car(n,carFile):null,PharosShapes.city(n)];
   drift=PharosShapes.burst(n);
   if(!gl)return;
-  for(const v of [...sculptureBuffers,burstBuffer])if(v)gl.deleteBuffer(v);
+  for(const v of [...sculptureBuffers,burstBuffer,cityBuffer])if(v)gl.deleteBuffer(v);
+  cityBuffer=upload(clouds[2].walls);
   sculptureBuffers=clouds.map(upload);burstBuffer=upload(drift);
 }
 function upload(vertices){
@@ -151,6 +166,7 @@ async function transform(){
     if(!carFile){labels();return}
   }
   const from={...cam,yaw:Math.atan2(sin(cam.yaw),cos(cam.yaw))};
+  manual=false;
   flight={to,p:0,start:performance.now(),from,shot:Tide.frame(0,to)};
   Object.assign(cam,home);Object.assign(target,home);
   art.dataset.next=shapes[to];
@@ -184,28 +200,44 @@ function drawParticles(){
   bind(buffer,32,['pos','color']);
   gl.drawArrays(gl.POINTS,0,waterEnd);
   gl.drawArrays(gl.POINTS,towerEnd,data.length/8-towerEnd);
+  // Only the city needs hidden-surface removal. Draw the actual facades and
+  // roofs into depth, then keep additive blending for their visible lights.
+  const city=weight(2);
+  if(city>0){
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.colorMask(false,false,false,false);
+    gl.disableVertexAttribArray(attr.color);
+    bind(cityBuffer,16,['pos']);
+    gl.drawArrays(gl.TRIANGLES,0,clouds[2].walls.length/4);
+    gl.colorMask(true,true,true,true);
+    gl.depthMask(false);
+  }
+  gl.uniform1f(program.city,city);
   gl.uniform1i(program.subject,1);
   bind(sculptureBuffers[form],48,['pos','color','info']);
   bind(sculptureBuffers[flight?.to??form],48,['finishPos','finishColor','finishInfo']);
   bind(burstBuffer,16,['drift']);
   gl.drawArrays(gl.POINTS,0,towerEnd-waterEnd);
+  if(city>0){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
 }
 function camera(){
   const {yaw,pitch,zoom,dx,dy}=cam;
-  const amount=stageMix(),shot=flight?.shot;
-  const wide=shot?.wide||0;
-  const defaultUnit=lerp(L/360,min(L/360,W*(compact?.44:.227)/302),amount);
-  const defaultCenter=lerp(X,compact?W*.515:X,amount);
-  // Carry any user framing into the opening, then converge on the water.
-  // Mouse or touch input during the shot remains additive.
+  const shot=flight?.shot,wide=shot?.wide||0;
+  const current=tripod.frame(form,clouds[form].hull,stage,focal,pivot);
+  const next=flight?tripod.frame(flight.to,clouds[flight.to].hull,stage,focal,pivot):current;
+  // Dissolve the live composition into the splash shot, then pick up the
+  // new subject's orbit. Manual input is relative to this frozen composition.
+  const blend=k=>lerp(current[k],next[k],shot?.mix||0);
   const start=shot?.start||0,first=flight?.from||home;
-  const az=yaw+start*first.yaw+(shot?.yaw||0);
-  const el=clamp(pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,0,1.24);
+  const pan=blend('yaw')*(1-wide),tilt=(blend('pitch')-home.pitch)*(1-wide);
+  const az=pan+yaw+start*first.yaw+(shot?.yaw||0);
+  const el=clamp(tilt+pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,0,1.24);
   const dolly=clamp((zoom+start*(first.zoom-1))*(shot?.zoom||1),.55,3.4);
-  const unit=lerp(defaultUnit,min(H*.0012,W*(compact?.00139:.00104)),wide);
-  const center=lerp(defaultCenter,W*.5,wide);
-  const line=lerp(Y+pivot*L/360,H*(compact?.486:(shot?.track||.415)),wide);
-  Object.assign(pose,{c:cos(az),s:sin(az),up:sin(el),flat:cos(el),unit,az,aim:shot?.aim??pivot,
+  const unit=lerp(blend('unit'),min(H*.0012,W*(compact?.00139:.00104)),wide);
+  const center=lerp(blend('cx'),W*.5,wide);
+  const line=lerp(blend('cy'),H*(compact?.486:(shot?.track||.415)),wide);
+  Object.assign(pose,{c:cos(az),s:sin(az),up:sin(el),flat:cos(el),unit,az,pan,tilt,aim:shot?.aim??pivot,
     distance:focal/dolly,cx:center+dx+first.dx*start,cy:line+dy+first.dy*start});
 }
 function project(x,y,z){
@@ -300,6 +332,7 @@ function compile(){
   uniform bool subject;
   uniform float progress;
   uniform float tower;
+  uniform float city;
   uniform vec4 view; // width, height, device pixel ratio, world scale
   uniform vec4 origin; // screen center, distance, time
   uniform vec4 rot;
@@ -313,6 +346,15 @@ function compile(){
     float sz=color.w,alpha=1.;
     vec3 col=color.rgb;
     float sw=rot.x,cw=rot.y,sp=rot.z,cp=rot.w;
+    if(pos.w<-.5){
+      vec2 turn=vec2(p.x*cw-p.z*sw,p.x*sw+p.z*cw);
+      float d=origin.z+(p.y-aim)*sp-turn.y*cp;
+      vec2 xy=vec2(turn.x,(p.y-aim)*cp+turn.y*sp);
+      vec2 clip=(origin.xy*d+1350.*view.w*xy)*2./view.xy-d;
+      gl_Position=vec4(clip.x,-clip.y,d-100.,d);
+      tint=vec4(0.);
+      return;
+    }
     if(!subject && pos.w>3.5){
       float k=p.z;
       vec2 uv=fract(p.xy+vec2(t*(.002+k*.004)+.012*sin(p.y*11.+t*.4),-.009*t*k+.008*sin(11.*p.x+t*.57))+
@@ -363,7 +405,10 @@ function compile(){
       }else if(kind==6.){
         float lights=pow(.5+.5*cos(p.x*.13+p.y*.034+t*.71),5.);
         float traffic=pow(.5+.5*cos(p.x*.096-t*2.74),6.);
-        if(p.z>94.&&p.y>298.&&p.y<310.){col+=vec3(.91,.53,.17)*traffic*alive;sz+=traffic*1.5*alive;}
+        if(abs(p.z+.44*p.x-190.)<13.&&p.y>298.&&p.y<310.){
+          float cars=traffic*alive*(1.-smoothstep(132.,197.,abs(p.x-25.)));
+          col+=vec3(.73,.45,.16)*cars;sz+=cars;
+        }
         else col+=vec3(.42,.255,.082)*lights*alive;
       }
       alpha*=1.+(.4*twinkle-.18)*alive;
@@ -384,7 +429,8 @@ function compile(){
       }
       if(kind>5.5){
         alpha*=.76+.24*sin(t*1.17+norm.w*147.);
-        alpha*=mix(.42,1.06,smoothstep(-86.,90.,z));
+        alpha*=mix(.52,1.12,smoothstep(-210.,124.,z));
+        col=mix(col*vec3(.53,.83,1.26),col,smoothstep(-230.,70.,z));
       }
     }else if(kind<1.5){
       float side=z/max(r,.1);
@@ -419,7 +465,10 @@ function compile(){
       alpha*=mix(smoothstep(.54,.72,uv.y),1.,max(immersion,smoothstep(.42,.62,uv.x)));
     }
     tint=vec4(col+vec3(.48,.19,.025)*hot,alpha*(1.+.65*hot));
-    gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,0.,1.);
+    // Allow for the particle radius. The mask recedes during the splash.
+    float depthBias=4.+(1.-city)*690.;
+    float depth=kind>5.5?1.-100./max(51.,d-depthBias):0.;
+    gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,depth,1.);
     gl_PointSize=clamp(sz*stretch*view.z*pow(scale,.78),1.,15.*view.z);
     if(d<20. || alpha<.009)gl_Position=vec4(-3.,-3.,0.,1.);
   }`);
@@ -439,7 +488,7 @@ function compile(){
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['view','origin','rot','light','tower','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
+  for(const key of ['view','origin','rot','light','tower','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
 }
 function drawCPU(){
   // The CPU path uses the same sampled subjects, camera and staggered burst.
@@ -625,24 +674,27 @@ function labels(){
   $('#gesture').textContent=hint;
 }
 function change(){
-  target.pitch=clamp(target.pitch,0,1.19);
-  const center=lerp(X,compact?W*.515:X,stageMix());
+  target.pitch=clamp(target.pitch,-(pose.tilt||0),1.19-(pose.tilt||0));
+  const center=lerp(X,stage.small?W*.501:X,stageMix());
   target.dx=clamp(target.dx,-center+W*.11,W*.92-center);
   target.dy=clamp(target.dy,-H*.42,H*.54);
 
   sceneDirty=true;sync();
 }
 function reset(){
+  manual=false;
   Object.assign(target,home);
   cam.yaw=Math.atan2(sin(cam.yaw),cos(cam.yaw));
   clearTimeout(tapTimer);lastTap=null;select=null;labels();change()
 }
 function zoomTo(zoom,x,y,point){
+  manual=true;
   const next=clamp(zoom,.55,3.4);
   let factor=next/target.zoom;
   if(point){
     const [px,py,pz]=point.xyz;
-    const depth=(px*sin(target.yaw)+pz*cos(target.yaw))*cos(target.pitch)-(py-pivot)*sin(target.pitch);
+    const az=target.yaw+pose.pan,el=target.pitch+pose.tilt;
+    const depth=(px*sin(az)+pz*cos(az))*cos(el)-(py-pivot)*sin(el);
     if(depth<focal/next-140)factor=(focal/target.zoom-depth)/(focal/next-depth);
   }
   const ox=pose.cx-cam.dx,oy=pose.cy-cam.dy;
@@ -659,19 +711,20 @@ function focus(point){
   const [x,y,z]=point.xyz;
   if(point.id==='sea'){
     // Bring the selected patch in front of the lens before moving closer.
-    const bearing=Math.atan2(x,z);
+    const bearing=Math.atan2(x,z)-pose.pan;
     target.yaw=cam.yaw+Math.atan2(sin(bearing-cam.yaw),cos(bearing-cam.yaw));
-    target.pitch=.29;
+    target.pitch=.29-pose.tilt;
     target.zoom=clamp(660/(Math.hypot(x,z)+100),.55,1.55);
   }else{
     target.zoom=['tower','car','nyc'].includes(point.id)?1.43:2.1;
-    if(point.id==='rocks')target.pitch=.5;
+    if(point.id==='rocks')target.pitch=.5-pose.tilt;
   }
-  const depth=x*sin(target.yaw)+z*cos(target.yaw);
-  const d=focal/target.zoom+(y-pivot)*sin(target.pitch)-depth*cos(target.pitch);
+  const az=target.yaw+pose.pan,el=target.pitch+pose.tilt;
+  const depth=x*sin(az)+z*cos(az);
+  const d=focal/target.zoom+(y-pivot)*sin(el)-depth*cos(el);
   const k=focal*pose.unit/max(75,d);
-  target.dx=-(x*cos(target.yaw)-z*sin(target.yaw))*k;
-  target.dy=-((y-pivot)*cos(target.pitch)+depth*sin(target.pitch))*k;
+  target.dx=-(x*cos(az)-z*sin(az))*k;
+  target.dy=-((y-pivot)*cos(el)+depth*sin(el))*k;
   change();
 }
 function resize(){
@@ -698,6 +751,7 @@ function run(now){
   const dt=clamp((now-last)/1000,.005,.07);
   last=now;
   if(!paused){
+    if(!manual&&!pointers.size)tripod.advance(dt);
     t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
   sceneDirty=letters.tick(now);advance(now);
@@ -737,7 +791,7 @@ art.onpointermove=e=>{
   if(!v&&!flight){art.toggleAttribute('data-hit',!!pick(x,y));return}
   if(!v)return;
   if(!v.drag&&Math.hypot(x-v.start.x,y-v.start.y)<4)return;
-  v.drag=true;art.setAttribute('data-drag','');
+  manual=true;v.drag=true;art.setAttribute('data-drag','');
   const dx=x-v.x,dy=y-v.y;
   if(pointers.size===2){
     const other=Array.from(pointers.values()).find(p=>p!==v);
@@ -761,6 +815,7 @@ function release(e){
   if(Math.hypot(x-v.start.x,y-v.start.y)>5)return;
   if(flight||waiting)return;
   select=pick(x,y);
+  if(select)manual=true;
   if(lastTap&&time-lastTap.time<360&&Math.hypot(x-lastTap.x,y-lastTap.y)<16){
     focus(select);lastTap=null;
   }else{
@@ -786,6 +841,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='+'||e.key==='=')zoomBy(1.2);
   else if(e.key==='-')zoomBy(1/1.2);
   else if(e.key.startsWith('Arrow')){
+    manual=true;
     const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
     const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
     if(e.shiftKey){target.dx+=dx*30;target.dy+=dy*30}

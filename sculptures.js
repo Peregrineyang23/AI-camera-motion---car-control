@@ -5,6 +5,24 @@ const PharosShapes=(()=>{
   let seed;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const ice=[.34,.75,1],frost=[.71,.92,1],gold=[1,.64,.23],warm=[1,.87,.58];
+  // Bound solid particles before the surrounding sparks are added. Small cells
+  // keep the skyline and the car framed tightly as their silhouettes turn.
+  function envelope(points,count){
+    const cells=new Map(),corners=[];
+    for(let i=0;i<count*12;i+=12){
+      if(points[i+3]===2||points[i+3]===3)continue;
+      const key=Math.floor(points[i]/64)*1024+Math.floor(points[i+1]/64)*32+Math.floor(points[i+2]/64);
+      const cell=cells.get(key);
+      if(!cell)cells.set(key,[points[i],points[i+1],points[i+2],points[i],points[i+1],points[i+2]]);
+      else for(let a=0;a<3;a++){
+        cell[a]=min(cell[a],points[i+a]);
+        cell[a+3]=max(cell[a+3],points[i+a]);
+      }
+    }
+    for(const c of cells.values())for(const x of [0,3])for(const y of [1,4])for(const z of [2,5])
+      corners.push(c[x],c[y],c[z]);
+    return new Float32Array(corners);
+  }
   function array(count){
     const a=new Float32Array(count*12);
     let n=0;
@@ -18,6 +36,7 @@ const PharosShapes=(()=>{
     function finish(kind){
       // Sparse sparks share the silhouette, but stay separate from its surface.
       const top=n;
+      a.hull=envelope(a,top);
       while(n<count){
         const k=Math.floor(random()*top)*12,r=5+random()**3*59,b=random()*TAU;
         add(a[k]+cos(b)*r,a[k+1]+(random()-.6)*r*1.5,a[k+2]+sin(b)*r,kind,
@@ -62,87 +81,131 @@ const PharosShapes=(()=>{
         p(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,color,strength*(.7+random()*.55),size);
       }
     }
-    // Facades, vertical ribs, setbacks and individually lit window bays.
+    // A stepped riverfront opens to the right. The skyline extends several
+    // blocks inland, with side streets between the three landmark clusters.
+    const walls=[];
+    function face(a,b,c,d){
+      for(const v of [a,b,c,c,d,a])walls.push(...v,-1);
+    }
     function block(x,z,base,top,w,d,style=0,taper=1){
-      const hero=style>0,trim=style===1?warm:style===2?ice:frost;
-      const height=base-top;
+      const hero=style>0,far=z< -145&&!hero,near=z>54&&!hero;
+      const trim=style===1?warm:style===2||far?ice:near?gold:frost;
+      const height=base-top,brightness=hero?1:far?.52:near?.9:.77;
+      const crown=[];
       for(const [nx,nz] of [[0,1],[1,0],[0,-1],[-1,0]]){
         const half=(nx?w:d)/2,span=nx?d:w;
-        const columns=max(2,Math.round(span/(hero?3.7:4.6))),floors=max(1,Math.round(height/(hero?4.7:5.7)));
+        const columns=max(2,Math.round(span/(hero?3.55:far?6.8:5.1)));
+        const floors=max(1,Math.round(height/(hero?4.5:far?8:6)));
         function pt(u,v){
           const k=1-(1-taper)*v;
           return [x+(nx*half+nz*(u-.5)*span)*k,base-height*v,z+(nz*half-nx*(u-.5)*span)*k];
         }
-        line(pt(0,1),pt(1,1),trim,hero?.9:.53,1.7);
-        line(pt(0,0),pt(0,1),trim,hero?.79:.4,1.65,1.5);
-        if(style===2)line(pt(0,0),pt(1,1),frost,.63,1.75);
+        face(pt(0,0),pt(0,1),pt(1,1),pt(1,0));crown.push(pt(0,1));
+        const edge=brightness*(nx?.61:1);
+        line(pt(0,1),pt(1,1),trim,edge*1.07,1.55,1.84);
+        line(pt(0,0),pt(0,1),trim,brightness*(hero?.81:.68),far?3:1.8,1.57);
+        if(style===2)line(pt(0,0),pt(1,1),frost,.71,1.72);
+        if(near)line(pt(0,.88),pt(1,.88),ice,.65,1.8);
         for(let j=0;j<columns;j++){
-          const accent=random()<.19;
-          if(hero&&style!==2&&j%2===0)line(pt((j+.08)/columns,0),pt((j+.08)/columns,1),gold,.38,2,1.38);
+          const accent=random()<.18;
+          if(hero&&style!==2&&j%2===0)line(pt((j+.08)/columns,0),pt((j+.08)/columns,1),gold,.46,2,1.4);
           for(let h=0;h<floors;h++){
             const lit=random(),a=pt((j+.5)/columns,(h+.5)/floors);
-            const brightness=(lit>.71?.98:.23+random()*.28)*(hero?1:.83);
-            const color=lit>.81||accent?gold:style===1?warm:ice;
-            p(...a,color,brightness,1.5+random()*.7,nx,nz);
-            if(lit>.63)p(a[0],a[1]+1.11,a[2],color,brightness*.84,1.25,nx,nz);
+            const power=(lit>.66?1.29:.27+random()*.29)*edge;
+            const color=far?ice:(lit>.79||accent)&&!nx?gold:style===1&&!nx?warm:ice;
+            p(...a,color,power,1.57+random()*.82,nx,nz);
+            if(lit>.68&&!far)p(a[0],a[1]+1.32,a[2],color,power*.88,1.36,nx,nz);
           }
         }
       }
+      face(...crown);
+      // Rooftop lights make the silhouettes readable in high-angle views.
+      if(!hero&&!far){
+        for(let j=0;j<w*d/33;j++)p(x+(random()-.5)*w,top,z+(random()-.5)*d,ice,.54,1.46);
+        line([x-w*.29,top,z],[x-w*.29,top-6,z],trim,.94,1.6);
+      }
     }
-    // Empire State Building
+    // Empire State Building and illuminated mast.
     block(-32,8,ground,198,83,49,1);
     for(const [bottom,top,w,d] of [[198,165,66,42],[165,71,49,39],[71,56,44,33],[56,44,35,27],[44,32,27,21],[32,23,19,16],[23,9,11,10]])
       block(-32,8,bottom,top,w,d,1);
     for(const x of [-34,-32,-30])line([x,9,8],[x,-22,8],warm,1.2,1.15);
     line([-32,-22,8],[-32,-58,8],gold,1.3,1.15,1.9);
     p(-32,-58,8,warm,1.8,4.4);
-    // One World Trade Center and the tiered Chrysler crown.
-    block(-162,-23,ground,73,58,47,2,.61);
-    block(-162,-23,73,68,37,29,2);
-    line([-162,68,-23],[-162,8,-23],frost,1,1.27);
-    block(80,-34,ground,132,48,41,1);
+    // West and east landmarks sit on different streets, clear of the central spine.
+    block(-134,-121,ground,66,64,58,2,.59);
+    block(-134,-121,66,60,39,35,2);
+    line([-134,60,-121],[-134,1,-121],frost,1.17,1.17);
+    block(109,-43,ground,132,48,41,1);
     for(let h=0;h<7;h++){
       const r=24-h*3,top=112-h*9;
       for(let j=0;j<96;j++){
         const a=j*TAU/96;
-        p(80+r*cos(a),top+abs(cos(a*2))*15,-34+r*sin(a),h%2?warm:frost,.94,1.6);
-        p(80+r*cos(a),top+abs(cos(a*2))*15+3,-34+r*sin(a),ice,.65,1.35);
+        p(109+r*cos(a),top+abs(cos(a*2))*15,-43+r*sin(a),h%2?warm:frost,.94,1.6);
+        p(109+r*cos(a),top+abs(cos(a*2))*15+3,-43+r*sin(a),ice,.65,1.35);
       }
     }
-    line([80,61,-34],[80,16,-34],warm,1.18,1.24);
-    for(const [x,z,y,w,d] of [[-97,-68,129,41,40],[17,-81,98,25,29],[147,-65,139,39,33],[193,-40,184,40,39],[-222,-40,207,39,33],[42,5,158,28,26],[120,7,185,26,32],[-92,24,172,37,39],[-211,12,233,38,30],[179,8,213,42,43],[227,-4,242,36,24]])
-      block(x,z,ground,y,w,d);
-    for(let i=0;i<16;i++){
-      const x=-236+i*31;
-      const y=ground-31-random()*80;
-      block(x,57+random()*14,ground,y,20+random()*10,19);
+    line([109,61,-43],[109,6,-43],warm,1.18,1.24);
+    const districts=[
+      [[-183,-205,181,36,31],[-129,-229,146,28,33],[-64,-182,100,31,41],[-17,-236,171,33,28],
+       [43,-195,131,39,42],[106,-219,74,29,33],[169,-177,109,41,45],[221,-203,158,35,38],[245,-132,199,27,32]],
+      [[-221,-77,212,36,34],[-187,-7,171,33,43],[-85,-62,141,40,36],[19,-98,95,34,37],
+       [67,-78,182,24,29],[179,-95,132,45,48],[219,-36,199,32,31],[154,-14,165,27,32]],
+      [[-223,53,243,40,43],[-151,12,196,27,38],[-104,41,134,33,43],[45,6,158,36,32],
+       [89,24,202,24,29],[135,27,246,38,34],[191,19,211,33,32]],
+      [[-183,105,276,53,39],[-131,95,225,36,37],[-75,102,263,46,51],[-24,75,181,32,42],
+       [16,84,236,25,38],[61,75,274,38,36],[111,70,247,44,29]]
+    ];
+    for(const row of districts)for(const [x,z,top,w,d] of row){
+      if(z>0&&top<260){
+        block(x,z,ground,top+21,w,d);
+        block(x,z,top+21,top,w*.73,d*.74);
+      }else block(x,z,ground,top,w,d);
     }
-    // Suspension bridge in the foreground, with twin stone towers and hanging cables.
-    for(const z of [101,117]){
-      for(const x of [63,183]){
-        for(const side of [-1,1]){
-          const xp=x+side*6;
-          line([xp,ground,z],[xp,243,z],warm,.93,1.32);
-          line([xp+1,ground,z],[xp+1,243,z],ice,.76,1.32);
-          line([xp,266,z],[x,257,z],gold,.97,1.2);
+    // Street lights converge toward the back. A break in the quay leaves
+    // a band of open water behind the suspension bridge.
+    for(const x of [-164,-52,28,74,168]){
+      for(const side of [-2,2])line([x+side,ground,-188],[x+side,ground,101-x*.19],gold,.87,2.1,1.85);
+    }
+    for(let x=-236;x<=239;x++){
+      const z=109-x*.233,fade=min(1,(240-abs(x))/47);
+      p(x,ground,z,gold,.91*fade,1.5);
+      p(x,ground+7,z,ice,.76*fade,1.4);
+      if(x%13===0&&abs(x)<219)line([x,ground,z],[x,ground-8,z],warm,.9,1.12);
+    }
+    // The near pier projects below the far one. Both towers and the entire
+    // cable sweep follow the diagonal deck, including the moving traffic.
+    for(const side of [-9,9]){
+      const deck=(x,y)=>[x+side*.40,y,190-x*.44+side*.91];
+      for(const x of [-75,116]){
+        for(const k of [-1,1]){
+          const xp=x+k*8;
+          line(deck(xp,353),deck(xp,228),warm,.9,1.29);
+          line(deck(xp+1,353),deck(xp+1,228),ice,.77,1.36);
+          line(deck(xp,269),deck(x,255),gold,1.25,1.2);
         }
-        line([x-7,243,z],[x+7,243,z],warm,1.12,1.1);
-        line([x-7,248,z],[x+7,248,z],warm,.95,1.1);
+        for(const y of [228,235,246,307,344])line(deck(x-10,y),deck(x+10,y),warm,1.16,1.25);
       }
-      for(let x=-5;x<258;x++){
-        const near=x<63?63-x:x>183?x-183:min(x-63,183-x);
-        const y=245+43*(1-(1-min(1,near/60))**2);
-        p(x,y,z,warm,1.1,1.53);
-        if(x%6===0)line([x,y,z],[x,302,z],gold,.67,1.65,1.22);
-        p(x,302,z,gold,.99,1.73);
-        p(x,306,z,ice,.81,1.62);
+      for(let x=-188;x<245;x++){
+        const near=min(abs(x+75),abs(x-116));
+        const y=230+59*(1-(1-min(1,near/96))**2);
+        const fade=min(1,(x+188)/75,(245-x)/74);
+        p(...deck(x,y),warm,.94*fade,1.71);
+        if(x%6===0)line(deck(x,y),deck(x,302),gold,.77*fade,1.61,1.33);
+        p(...deck(x,302),gold,.81*fade,1.72);
+        p(...deck(x,306),ice,.67*fade,1.41);
       }
     }
-    for(let j=0;j<4400;j++){
-      const x=(random()-.5)*515,z=(random()-.5)*213;
-      p(x,ground+random()*5,z,random()<.34?warm:ice,random()*.8,1.46);
+    // Foreshortened pools of reflected light anchor the piers in the river.
+    for(const x of [-75,116]){
+      for(let j=0;j<460;j++){
+        const radius=11+random()**2*41,a=random()*TAU;
+        p(x+radius*cos(a),357+random()*4,190-x*.44+radius*sin(a),j%4?ice:gold,random()*.83,1.54);
+      }
     }
-    return finish(6);
+    const points=finish(6);
+    points.walls=new Float32Array(walls);
+    return points;
   }
   function tower(data,first,count){
     seed=3261;
@@ -151,6 +214,7 @@ const PharosShapes=(()=>{
       for(let j=0;j<8;j++)points[i*12+j]=data[(i+first)*8+j];
       points[i*12+11]=random();
     }
+    points.hull=envelope(points,count);
     return points;
   }
   function burst(count){

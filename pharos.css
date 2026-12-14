@@ -21,7 +21,7 @@ header{justify-content:space-between;padding:clamp(22px,4.6vh,56px) var(--gutter
 .eyebrow,.section-label,.category,.edition{font:500 clamp(10px,.83vw,14px)/1.4 "Segoe UI",Arial,sans-serif;letter-spacing:.21em;text-transform:uppercase}
 .eyebrow{gap:16px;color:var(--gold);letter-spacing:.32em}
 .eyebrow:before{content:"";width:43px;height:1px;background:var(--gold)}
-h1{font:400 clamp(82px,min(10.7vw,18vh),203px)/1.07 "Times New Roman",serif;letter-spacing:.028em;margin:.13em 0 .13em -.035em;filter:drop-shadow(0 4px 21px #01081040);background:linear-gradient(171deg,#fff 20%,#f5f0df 80%,#e6ce9f);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1{font:400 clamp(58px,min(8.2vw,13.8vh),156px)/1.07 "Times New Roman",serif;letter-spacing:.028em;margin:.18em 0 .18em -.035em;filter:drop-shadow(0 4px 21px #01081040);background:linear-gradient(171deg,#fff 20%,#f5f0df 80%,#e6ce9f);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tag{font-size:clamp(15px,1.29vw,23px);letter-spacing:.165em;color:#c1d0dc;font-weight:400}
 html[lang=en] .tag{letter-spacing:.035em;font-weight:300;font-size:clamp(14px,1.2vw,21px)}
 #work{position:absolute;bottom:clamp(26px,5.9vh,80px);left:var(--gutter);right:var(--gutter)}
@@ -39,17 +39,31 @@ h2{font-size:clamp(19px,1.7vw,33px);line-height:1.12;font-weight:500;letter-spac
 .project:is(:hover,:focus-visible){transform:translateY(-4px);background-color:#23506552;border-color:#eec48099}
 .project:is(:hover,:focus-visible) img{transform:scale(1.075)}
 .project:is(:hover,:focus-visible) .arrow{color:#07131d;background:var(--gold)}
-@media(max-aspect-ratio:1/1){.title{top:35%}h1{font-size:11vw}.tag{font-size:14px}html[lang=en] .tag{max-width:38vw;line-height:1.6}}
+@media(max-aspect-ratio:1/1){.title{top:35%}h1{font-size:8.5vw}.tag{font-size:14px}html[lang=en] .tag{max-width:38vw;line-height:1.6}}
 @media(max-width:850px){.project{gap:12px}.arrow{margin-right:0}.category{letter-spacing:.1em}h2{font-size:17px}}
 @media(max-width:700px){
   .frame{min-height:690px}header{padding-top:20px}.tools{gap:12px}.brand{font-size:14px;gap:8px}.brand img{width:31px}.git span{display:none}#motion{width:35px;height:35px;margin-left:0}
   .entries{grid-template-columns:1fr;gap:10px}.thumb{width:clamp(79px,22vw,112px)}.project{padding:11px;gap:16px;border-radius:11px}.category{font-size:9px}
   h2{font-size:clamp(16px,4.35vw,21px);margin-top:7px}.arrow{width:33px;margin-right:2px}
   #work{bottom:max(24px,env(safe-area-inset-bottom))}.section-label{margin-bottom:13px;font-size:11px}
-  .title{top:25%}.eyebrow{font-size:8px;letter-spacing:.25em;gap:9px}.eyebrow:before{width:22px}h1{font-size:12.1vw;margin:.2em 0 .18em -.035em}
+  .title{top:25%}.eyebrow{font-size:8px;letter-spacing:.25em;gap:9px}.eyebrow:before{width:22px}h1{font-size:9.6vw;margin:.2em 0 .18em -.035em}
   .tag,html[lang=en] .tag{font-size:clamp(11px,2.9vw,14px);letter-spacing:.07em;max-width:55vw}
 }
-@media(max-height:650px) and (min-width:701px){.frame{min-height:480px}.title{top:39%}h1{font-size:min(10vw,16vh)}.thumb{max-width:16vh}.section-label{margin-bottom:10px}#work{bottom:22px}.project{padding:10px}}
+@media(max-height:650px) and (min-width:701px){.frame{min-height:480px}.title{top:39%}h1{font-size:min(7.8vw,12.3vh)}.thumb{max-width:16vh}.section-label{margin-bottom:10px}#work{bottom:22px}.project{padding:10px}}
+@media(max-height:720px) and (max-width:700px){
+  .frame{min-height:540px}header{padding-top:12px}.title{top:23%}h1{font-size:min(9.6vw,7vh)}
+  #work{bottom:14px}.thumb{max-width:12vh}.project{padding:8px}.entries{gap:8px}
+}
+@media(max-height:490px) and (min-aspect-ratio:1/1){
+  .frame{min-height:300px}header{padding-top:9px}.title{top:min(39%,42svh)}
+  h1{font-size:min(8.2vw,12.3svh)}.tag,html[lang=en] .tag{font-size:11px;max-width:39vw}
+  #work{bottom:clamp(8px,4svh,20px)}.thumb{display:none}.entries{grid-template-columns:1fr 1fr}.arrow{width:28px}
+  h2{font-size:14px;margin-top:3px}.project{padding:6px 10px}.section-label{margin-bottom:7px}
+}
+@media(max-width:365px) and (orientation:portrait){
+  .tools{gap:8px}.project{gap:9px}.thumb{width:19vw}.arrow{width:28px;margin:0 0 0 auto}
+  h2{font-size:14px}.category{font-size:8px;gap:6px}.category i{width:13px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .art{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .art:focus-visible{outline:1px solid var(--gold);outline-offset:-3px}
