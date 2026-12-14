@@ -136,11 +136,11 @@ function loadCar(){
 }
 function weight(id){
   if(!flight)return Number(form===id);
-  if(form===id)return 1-ramp(.03,.27,flight.p);
-  return flight.to===id?ramp(.71,.98,flight.p):0;
+  if(form===id)return 1-ramp(.052,.159,flight.p);
+  return flight.to===id?ramp(.774,.98,flight.p):0;
 }
 function stageMix(){
-  return flight?lerp(Number(form!==0),Number(flight.to!==0),ramp(.09,.86,flight.p)):Number(form!==0);
+  return flight?lerp(Number(form!==0),Number(flight.to!==0),flight.shot.mix):Number(form!==0);
 }
 async function transform(){
   if(flight||waiting)return;
@@ -150,12 +150,19 @@ async function transform(){
     waiting=true;labels();await loadCar();waiting=false;
     if(!carFile){labels();return}
   }
-  flight={to,p:0,start:performance.now()};art.dataset.next=shapes[to];
+  const from={...cam,yaw:Math.atan2(sin(cam.yaw),cos(cam.yaw))};
+  flight={to,p:0,start:performance.now(),from,shot:Tide.frame(0,to)};
+  Object.assign(cam,home);Object.assign(target,home);
+  art.dataset.next=shapes[to];
   labels();change();
 }
 function advance(now){
   if(!flight)return;
-  flight.p=still.matches?1:clamp((now-flight.start)/2100,0,1);
+  flight.p=still.matches?1:clamp((now-flight.start)/Tide.duration,0,1);
+  flight.shot=Tide.frame(flight.p,flight.to);
+  const copy=flight.shot.copy;
+  $('.title').style.opacity=copy;
+  $('#wordmark').style.pointerEvents=copy>.8?'auto':'none';
   if(flight.p<1){sceneDirty=true;return}
   form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];labels();
 }
@@ -169,6 +176,8 @@ function drawParticles(){
     })
   }
   gl.uniform1f(program.tower,weight(0));
+  gl.uniform1f(program.aim,pose.aim);
+  gl.uniform1f(program.immersion,flight?.shot.wide||0);
   gl.uniform1f(program.progress,flight?.p||0);
   gl.uniform1i(program.subject,0);
   for(const key of ['info','finishPos','finishColor','finishInfo','drift'])gl.disableVertexAttribArray(attr[key]);
@@ -183,18 +192,28 @@ function drawParticles(){
 }
 function camera(){
   const {yaw,pitch,zoom,dx,dy}=cam;
-  const mix=stageMix();
-  const unit=lerp(L/360,min(L/360,W*(compact?.44:.227)/302),mix);
-  const center=lerp(X,compact?W*.515:X,mix);
-  Object.assign(pose,{c:cos(yaw),s:sin(yaw),up:sin(pitch),flat:cos(pitch),unit,
-    distance:focal/zoom,cx:center+dx,cy:Y+pivot*L/360+dy});
+  const amount=stageMix(),shot=flight?.shot;
+  const wide=shot?.wide||0;
+  const defaultUnit=lerp(L/360,min(L/360,W*(compact?.44:.227)/302),amount);
+  const defaultCenter=lerp(X,compact?W*.515:X,amount);
+  // Carry any user framing into the opening, then converge on the water.
+  // Mouse or touch input during the shot remains additive.
+  const start=shot?.start||0,first=flight?.from||home;
+  const az=yaw+start*first.yaw+(shot?.yaw||0);
+  const el=clamp(pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,0,1.24);
+  const dolly=clamp((zoom+start*(first.zoom-1))*(shot?.zoom||1),.55,3.4);
+  const unit=lerp(defaultUnit,min(H*.0012,W*(compact?.00139:.00104)),wide);
+  const center=lerp(defaultCenter,W*.5,wide);
+  const line=lerp(Y+pivot*L/360,H*(compact?.486:(shot?.track||.415)),wide);
+  Object.assign(pose,{c:cos(az),s:sin(az),up:sin(el),flat:cos(el),unit,az,aim:shot?.aim??pivot,
+    distance:focal/dolly,cx:center+dx+first.dx*start,cy:line+dy+first.dy*start});
 }
 function project(x,y,z){
   const {c,s,up,flat,cx,cy,distance,unit}=pose;
   const across=x*c-z*s,depth=x*s+z*c;
-  const d=distance+(y-pivot)*up-depth*flat;
+  const d=distance+(y-pose.aim)*up-depth*flat;
   const scale=focal*unit/max(1,d);
-  return {x:cx+across*scale,y:cy+((y-pivot)*flat+depth*up)*scale,scale,d};
+  return {x:cx+across*scale,y:cy+((y-pose.aim)*flat+depth*up)*scale,scale,d};
 }
 const profile=[[-59,0],[-49,2],[-47,7],[-42,9],[-39,12],[-32,18],[-26,24],[-23,24],[-21,29],[-19,28],[-17,20],[16,20],[18,27],[22,27],[24,33],[28,33],[31,27],[41,21],[47,21],[50,25],[53,25],[56,22],[129,25],[131,28],[135,28],[137,25],[212,30],[214,33],[219,33],[221,30],[299,38],[301,42],[307,42],[309,39],[342,44],[345,53],[351,53],[353,57],[365,61]];
 function radius(y){
@@ -286,7 +305,9 @@ function compile(){
   uniform vec4 rot;
   uniform vec4 light;
   varying vec4 tint;
+  ${Tide.waveGL}
   void main(){
+    stretch=1.;
     float t=origin.w;
     vec3 p=pos.xyz;
     float sz=color.w,alpha=1.;
@@ -303,22 +324,8 @@ function compile(){
     }
     float kind=pos.w,loose=0.;
     vec4 norm=info;
-    if(subject && progress>0.){
-      float f=clamp((progress-.14*drift.w)/.86,0.,1.);
-      float join=smoothstep(.28,.72,f);
-      loose=smoothstep(0.,.47,f)*(1.-smoothstep(.49,1.,f));
-      float angle=(f-.47)*(1.2+info.w*2.2);
-      vec3 cloud=drift.xyz;
-      cloud.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*cloud.xz;
-      cloud.y+=155.+(f-.5)*140.;
-      p=mix(mix(p,finishPos.xyz,join),cloud,loose);
-      norm=mix(info,finishInfo,join);
-      kind=f<.5?pos.w:finishPos.w;
-      vec3 spark=mix(vec3(.28,.72,1.),vec3(1.,.7,.29),step(.48,info.w));
-      col=mix(mix(col,finishColor.rgb,join),spark,loose);
-      sz=mix(mix(sz,finishColor.w,join),.86+1.92*pow(drift.w,6.),loose);
-    }
-    if(subject){
+    ${Tide.dropGL}
+    if(subject && loose<.32){
       float alive=1.-smoothstep(.0,.31,loose);
       float seed=norm.w;
       float twinkle=.5+.5*sin(t*(1.42+drift.w*2.18)+seed*134.);
@@ -364,19 +371,7 @@ function compile(){
     float x=p.x*cw-p.z*sw,z=p.x*sw+p.z*cw;
     float r=length(p.xz);
     if(pos.w<.5){
-      float phase=p.x*.0077-p.z*.009+t*.48;
-      float ridge=sin(phase)+.65*sin(phase*1.87-p.z*.004+t*.23)+.33*cos(phase*3.47+t*.65);
-      float rip=sin(.034*p.x+p.z*.044-t*.8)+.6*sin(.064*p.x-.038*p.z+t*1.3);
-      float swell=smoothstep(90.,730.,r);
-      float foam=smoothstep(.15,1.,-.65*ridge+.22*rip);
-      float spray=pow(color.b,16.)*(.2+.8*foam);
-      p.y+=(ridge*.87+rip*.15)*(4.+swell*52.)-swell*(23.+25.*sin(.008*p.x+.35*t)+spray*68.);
-      float gold=step(.956-.56*exp(-abs(x)/(46.+.27*r)),color.r+.11*foam);
-      col=mix(mix(vec3(.14,.51,.74),vec3(.38,.85,1.),foam),vec3(1.,.64,.23),gold);
-      alpha=(.19+1.64*color.g+.31*foam)*(.27+.73*color.r)*(.64+foam*.91+spray*.54);
-      float horizon=170.+1800.*smoothstep(.07,.79,sp);
-      alpha*=smoothstep(-horizon,15.,z)*(1.-smoothstep(1570.,2230.,r));
-      sz+=pow(color.r,14.)*1.37;
+      ${Tide.waterGL}
     }else if(kind>4.5){
       float facing=(norm.x*sw+norm.z*cw)*cp-norm.y*sp;
       if(dot(norm.xyz,norm.xyz)>.1){
@@ -402,7 +397,7 @@ function compile(){
     }else{
       alpha*=smoothstep(-115.,42.,z+sp*150.);
     }
-    float y=p.y-155.;
+    float y=p.y-aim;
     float d=origin.z+y*sp-z*cp;
     float scale=1350.*view.w/max(d,1.);
     vec2 screen=origin.xy+vec2(x,y*cp+z*sp)*scale;
@@ -410,29 +405,31 @@ function compile(){
     // Reject particles hidden by the tapered tower when looking down.
     if(tower>.5 && (kind<.5||kind>1.5)){
       float slope=(screen.y-origin.y)/(1350.*view.w);
-      float level=155.+slope*origin.z/max(.01,cp-slope*sp);
+      float level=aim+slope*origin.z/max(.01,cp-slope*sp);
       float core=level<44.?18.:18.+.062*level;
       if(z<0. && level> -25. && level<343. && abs(x)*origin.z<core*d)alpha=0.;
     }
     if(subject && loose>0.){
-      alpha=mix(alpha,.17+.47*drift.w,smoothstep(0.,.44,loose));
+      alpha=mix(alpha,power,inFlight);
       alpha*=smoothstep(85.,340.,d);
     }
     float hot=exp(-abs(uv.x-light.x)*12.)*light.y;
     if(pos.w<.5) {
       alpha*=smoothstep(95.,350.,d);
-      alpha*=mix(smoothstep(.54,.72,uv.y),1.,smoothstep(.42,.62,uv.x));
+      alpha*=mix(smoothstep(.54,.72,uv.y),1.,max(immersion,smoothstep(.42,.62,uv.x)));
     }
     tint=vec4(col+vec3(.48,.19,.025)*hot,alpha*(1.+.65*hot));
     gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,0.,1.);
-    gl_PointSize=clamp(sz*view.z*pow(scale,.78),1.,9.*view.z);
+    gl_PointSize=clamp(sz*stretch*view.z*pow(scale,.78),1.,15.*view.z);
     if(d<20. || alpha<.009)gl_Position=vec4(-3.,-3.,0.,1.);
   }`);
   shader(gl.FRAGMENT_SHADER,`
     precision mediump float;
     varying vec4 tint;
+    varying float stretch;
     void main(){
       vec2 p=gl_PointCoord-.5;
+      p.x*=stretch;
       float a=(1.-smoothstep(.015,.25,dot(p,p)))*tint.a;
       gl_FragColor=vec4(tint.rgb*a,a*.35);
     }`);
@@ -442,24 +439,22 @@ function compile(){
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['view','origin','rot','light','tower','subject','progress'])program[key]=gl.getUniformLocation(program,key);
+  for(const key of ['view','origin','rot','light','tower','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
 }
 function drawCPU(){
   // The CPU path uses the same sampled subjects, camera and staggered burst.
-  const from=clouds[form],to=clouds[flight?.to??form];
+  const from=clouds[form],to=clouds[flight?.to??form],wet={};
   for(let i=0;i<towerEnd;i+=i<waterEnd?7:2){
     const main=i>=waterEnd,j=i-waterEnd,k=main?j*12:i*8;
     const src=main?from:data;
     let x=src[k],y=src[k+1],z=src[k+2],kind=src[k+3],sz=src[k+7],power=1;
     let warm=main?src[k+4]>src[k+6]:src[k+4]>.92;
     if(flight&&main){
-      const f=clamp((flight.p-.14*drift[j*4+3])/.86,0,1);
-      const join=ramp(.28,.72,f),loose=ramp(0,.47,f)*(1-ramp(.49,1,f));
-      x=lerp(lerp(x,to[k],join),drift[j*4],loose);
-      y=lerp(lerp(y,to[k+1],join),155+drift[j*4+1],loose);
-      z=lerp(lerp(z,to[k+2],join),drift[j*4+2],loose);
-      if(f>.5){kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
-      power=1-.58*loose;
+      const rising=flight.p>=.535;
+      if(rising){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
+      if(!Tide.move(flight.p,t,x,y,z,drift[j*4],drift[j*4+2],(rising?to:src)[k+11],drift[j*4+3],sz,wet))continue;
+      x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha;
+      if(!rising&&flight.p>.26)warm=src[k+11]>.92;
     }
     if(main&&!flight){
       const phase=src[k+11],speed=drift[j*4+3],spark=.5+.5*sin(phase*178+t*2.5);
@@ -474,8 +469,8 @@ function drawCPU(){
       }
     }
     const depth=x*pose.s+z*pose.c;
-    if(kind===1&&depth<0||kind===0&&depth< -160-pose.up*1100)continue;
-    if(kind===0)y+=(sin(x*.0077-z*.009+t*.48)+.55*sin(x*.02+z*.05+t*.7))*39;
+    if(kind===1&&!flight&&depth<0||kind===0&&depth< -160-pose.up*1100-(flight?.shot.wide||0)*740)continue;
+    if(kind===0)y=Tide.wave(x,z,t,flight?.p||0);
     if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
@@ -487,7 +482,8 @@ function draw(){
   camera();
   const p=project(0,0,0),ox=p.x,oy=p.y;
   const {cx,cy,distance,c,s,flat,up,unit}=pose;
-  const parX=cam.dx*.07-s*16+mx*3,parY=cam.dy*.075+(up-.085)*26+my*3;
+  const parX=(cam.dx+(flight?flight.from.dx*flight.shot.start:0))*.07-s*(16+35*(flight?.shot.wide||0))+mx*3;
+  const parY=(cam.dy+(flight?flight.from.dy*flight.shot.start:0))*.075+(up-.085)*26+my*3-(flight?.shot.wide||0)*H*.065;
   ctx.setTransform(D,0,0,D,0,0);
   ctx.drawImage(stored,-W*.07+parX,-H*.09+parY,W*1.14,H*1.18);
   ctx.globalCompositeOperation='lighter';
@@ -496,7 +492,7 @@ function draw(){
   ctx.save();
   ctx.globalAlpha=visibility;
   // Slow lighthouse sweep. The light narrows as the rotating lens faces the viewer.
-  const phase=sin(t*.46+.21+cam.yaw),flare=.88+.08*cos(t*2.)+.19*glint;
+  const phase=sin(t*.46+.21+pose.az),flare=.88+.08*cos(t*2.)+.19*glint;
   for(const dir of [-1,1]){
     const extent=max(20,dir===1?W-ox+10:ox*1.08);
     ctx.save();ctx.translate(ox,oy);ctx.rotate(dir===1?-.14+.17*phase+.1*my+.26*up:Math.PI+.095+.108*phase-.09*my-.21*up);
@@ -511,7 +507,7 @@ function draw(){
     }
     for(let i=0;i<510;i++){
       const x=extent*((i*.6180339+t*.014)%1),y=x*.13*sin(i*13.472+sin(i)*2+t*.091);
-      dot(ctx,x,y,.63+((i*.34)%1)*1.1,'#ffcf7f',(.09+.15*cos(i*311+t*.71)**2)*(1-x/extent)*(dir>0?1:.5));
+      dot(ctx,x,y,.63+((i*.34)%1)*1.1,'#ffcf7f',visibility*(.09+.15*cos(i*311+t*.71)**2)*(1-x/extent)*(dir>0?1:.5));
     }
     ctx.restore();
   }
@@ -547,7 +543,24 @@ function draw(){
     glow(ctx,tip.x,tip.y,26*tip.scale,amber,.73*weight(2));
     glow(ctx,cx,cy+unit*91,unit*292,amber,.18*weight(2),.49);
   }
-  if(flight)glow(ctx,cx,cy,unit*376,cold,.37*sin(flight.p*Math.PI),.82);
+  if(flight){
+    const shot=flight.shot,focus=project(0,waterY,0),k=focus.scale;
+    const light=shot.splash*.73+shot.lift*.62;
+    const across=focus.x,level=focus.y;
+    glow(ctx,across,level,k*420,cold,.28*shot.wide,.42);
+    glow(ctx,across,level-32*k,k*250,cold,.54*light,.41);
+    glow(ctx,across,level,k*169,amber,.36*light,.39);
+    glow(ctx,across,level,k*143,ivory,.4*shot.impact,.16);
+    glow(ctx,across,level,k*316,ivory,.42*light,.018);
+    // Soft, short-lived reflected glints along the wave crest.
+    for(let i=0;i<19;i++){
+      const a=flight.p*12.7+i*4.43;
+      const q=project(135*cos(a*.31+i*7),waterY-4+sin(a)*9,70*sin(i*36));
+      const flash=light*max(0,sin(a*2.3))**6;
+      if(flash>.02)glow(ctx,q.x,q.y,q.scale*(8+i%5*4),i%3?ivory:cold,.39*flash,.47);
+    }
+  }
+
   ctx.globalCompositeOperation='source-over';
   if(gl){
     gl.useProgram(program);
@@ -558,7 +571,7 @@ function draw(){
     gl.uniform4f(program.light,hover===1?.27:.73,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
     drawParticles();
   }else drawCPU();
-  letters.draw(W,H,D,t,mx,my);
+  letters.draw(W,H,D,t,mx,my,flight?.shot.copy??1);
   if(select){
     const q=project(...select.xyz);
     marker.hidden=q.d<60||q.x<12||q.x>W-12||q.y<15||q.y>H-15;
@@ -632,7 +645,7 @@ function zoomTo(zoom,x,y,point){
     const depth=(px*sin(target.yaw)+pz*cos(target.yaw))*cos(target.pitch)-(py-pivot)*sin(target.pitch);
     if(depth<focal/next-140)factor=(focal/target.zoom-depth)/(focal/next-depth);
   }
-  const ox=pose.cx-cam.dx,oy=Y+pivot*L/360;
+  const ox=pose.cx-cam.dx,oy=pose.cy-cam.dy;
   target.dx+=(x-ox-target.dx)*(1-factor);
   target.dy+=(y-oy-target.dy)*(1-factor);
   target.zoom=next;change();
@@ -663,7 +676,7 @@ function focus(point){
 }
 function resize(){
   const was=compact,oldW=W,oldH=H;bp();seed=3417;
-  if(oldW)for(const v of [cam,target]){v.dx*=W/oldW;v.dy*=H/oldH}
+  if(oldW)for(const v of (flight?[cam,target,flight.from]:[cam,target])){v.dx*=W/oldW;v.dy*=H/oldH}
   for(const canvas of [sky,field]){canvas.width=Math.round(W*D);canvas.height=Math.round(H*D)}
   stored=night();
   if(!data||was!==compact||gl&&!program){
@@ -721,7 +734,8 @@ art.onpointerdown=e=>{
 };
 art.onpointermove=e=>{
   const {x,y}=coords(e),v=pointers.get(e.pointerId);
-  if(!v){art.toggleAttribute('data-hit',!!pick(x,y));return}
+  if(!v&&!flight){art.toggleAttribute('data-hit',!!pick(x,y));return}
+  if(!v)return;
   if(!v.drag&&Math.hypot(x-v.start.x,y-v.start.y)<4)return;
   v.drag=true;art.setAttribute('data-drag','');
   const dx=x-v.x,dy=y-v.y;
@@ -763,7 +777,7 @@ art.addEventListener('wheel',e=>{
   if(e.ctrlKey&&!e.deltaY)return;
   e.preventDefault();
   const {x,y}=coords(e);
-  zoomTo(target.zoom*exp(-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?H:1)*.00135,-.42,.42)),x,y,pick(x,y));
+  zoomTo(target.zoom*exp(-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?H:1)*.00135,-.42,.42)),x,y,flight?null:pick(x,y));
 },{passive:false});
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;

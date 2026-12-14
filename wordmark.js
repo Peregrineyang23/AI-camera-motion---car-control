@@ -72,6 +72,7 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
       uniform vec4 screen;
       uniform vec4 word;
       uniform vec4 motion;
+      uniform float visible;
       varying vec4 tint;
       void main(){
         float unit=word.z,spacing=word.w,t=motion.x;
@@ -99,30 +100,26 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
           col=mix(vec3(1.,.82,.46),vec3(.5,.85,1.),step(.76,r));
         }
         if(motion.y>0.){
-          // A short outward impulse, free drift, then a double spiral tightening in depth.
-          float f=clamp((motion.y-.115*q)/.885,0.,1.);
-          float blast=1.-pow(1.-clamp(f/.31,0.,1.),3.);
-          float drift=smoothstep(.1,.56,f);
-          float returning=smoothstep(.645,1.,f);
-          float loose=blast*(1.-returning);
-          float direction=k*6.28318;
-          float distance=unit*(.11+.92*r+.55*q+.35*drift);
-          vec3 blown=vec3(p.xy*1.13,p.z)+vec3(cos(direction),sin(direction),sin(r*39.))*distance;
-          blown.xy+=unit*vec2(.22*sin(k*16.+drift*4.),-.39)*drift;
-          float spin=smoothstep(.30,.95,motion.y);
-          float phase=9.8*q+3.14159*step(.5,r)-9.6*spin+(k-.5)*.31;
-          float radius=(.033+1.96*q+.075*(r-.5))*unit;
-          vec3 vortex=vec3(radius*cos(phase),radius*sin(phase)*.71,
-                      radius*sin(phase)*.45+(r-.5)*.29*unit);
-          float tail=8.*spin;
-          vec3 swirl=vec3(cos(tail+direction),sin(tail+direction),sin(tail*1.3+a))*(.061+.24*returning)*unit;
-          vec3 dest=mix(blown,vortex+swirl,smoothstep(.286,.51,f));
-          p=mix(p,dest,loose);
-          float twirl=returning*(1.-returning)*2.6;
-          p.xy=mat2(cos(twirl),sin(twirl),-sin(twirl),cos(twirl))*p.xy;
+          // The moving frame belongs to each letter stroke. No shared attraction point.
+          float f=clamp((motion.y-.095*q)/.905,0.,1.);
+          float impulse=1.-pow(max(0.,1.-f/.33),3.);
+          float returnStart=.31+.21*fract(q*13.73+r*.53);
+          float recover=smoothstep(returnStart,.865+.135*r,f);
+          float loose=impulse*(1.-recover);
+          float turn=smoothstep(.16,.982,f);
+          float angle=k*6.28318+turn*(4.75+2.36*q)+.24*sin(f*4.+9.*q);
+          float radius=unit*(.12+1.09*sqrt(r)+.22*q);
+          float flutter=sin(p.x/unit*2.15+f*5.1+p.y*.013);
+          vec3 delta=vec3(cos(angle),sin(angle)*.73,sin(angle+.98+k*3.)*.71)*radius;
+          // Rotate a little of the original offset as well, to carry neighbouring strokes together.
+          float roll=turn*3.86;
+          vec2 flow=vec2(p.x*.29,p.y*.63);
+          delta.xy+=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*flow;
+          delta.xy+=unit*vec2(.19*sin(f*6.+k*12.)+.23*flutter,-.19+.13*flutter);
+          p+=loose*delta;
           float haze=smoothstep(.04,.66,loose);
-          size=mix(size,(.9+2.03*pow(k,4.))*min(1.,spacing),haze);
-          alpha*=1.-haze*(.41+.4*r);
+          size=mix(size,(.97+1.81*pow(k,4.)+1.26*pow(q,21.))*min(1.,spacing),haze);
+          alpha*=1.-haze*(.34+.36*r);
           col=mix(col,mix(vec3(.31,.76,1.),vec3(1.,.72,.32),step(.29,k)),haze);
           intensity+=.37*haze;
         }
@@ -136,7 +133,7 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
         vec2 uv=(word.xy+vec2(1.032*p.x,1.034*p.y)*depth)/screen.xy;
         gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,0.,1.);
         gl_PointSize=max(1.,size*screen.z*depth);
-        tint=vec4(col*intensity,alpha);
+        tint=vec4(col*intensity,alpha*visible);
       }`);
     shader(gl.FRAGMENT_SHADER,`
       precision mediump float;
@@ -149,33 +146,34 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     program.home=gl.getAttribLocation(program,'home');program.seed=gl.getAttribLocation(program,'seed');
-    for(const k of ['screen','word','motion'])program[k]=gl.getUniformLocation(program,k);
+    for(const k of ['screen','word','motion','visible'])program[k]=gl.getUniformLocation(program,k);
     vertexBuffer=gl.createBuffer();
   }
-  function fallback(t){
+  function fallback(t,visible){
     ctx.save();ctx.translate(box.x,box.y);
     for(let i=0;i<points.length;i+=8){
       const side=points[i+3]===1,rand=points[i+4],k=points[i+5],q=points[i+6];
-      const f=inside((amount-.115*rand)/.885,0,1);
-      const fly=Math.sin(f*Math.PI);
-      const angle=TAU*q+Math.max(0,f-.39)*11;
-      const distance=fly*font*(.22+1.23*k);
+      const f=inside((amount-.095*rand)/.905,0,1);
+      const start=.31+.21*((rand*13.73+k*.53)%1);
+      const recover=inside((f-start)/(.865+.135*k-start),0,1);
+      const fly=(1-Math.max(0,1-f/.33)**3)*(1-recover*recover*(3-2*recover));
+      const turn=inside((f-.16)/.822,0,1);
+      const angle=TAU*q+turn*turn*(3-2*turn)*(4.75+2.36*rand);
+      const distance=fly*font*(.12+1.09*Math.sqrt(k)+.22*rand);
       const age=points[i+3]===3?(t*.31+k)%1:0;
-      const vortex=inside((f-.28)*4.8,0,1)*inside((1-f)*3.2,0,1);
-      const spin=9.8*rand+Math.PI*Number(k>.5)-8.6*amount;
-      const px=points[i]+points[i+2]*.25+distance*Math.cos(angle)+age*Math.cos(points[i+7])*font*.32;
-      const py=points[i+1]-points[i+2]*.28+distance*Math.sin(angle)-age*font*.25;
-      const x=px*(1-vortex)+vortex*Math.cos(spin)*rand*1.96*font;
-      const y=py*(1-vortex)+vortex*Math.sin(spin)*rand*1.18*font;
-      ctx.globalAlpha=(.71+.24*Math.sin(t*2+rand*6))*(1-fly*.58)*(1-age);
+      const x=points[i]+points[i+2]*.25+distance*Math.cos(angle)+age*Math.cos(points[i+7])*font*.32;
+      const y=points[i+1]-points[i+2]*.28+distance*Math.sin(angle)*.73-age*font*.25;
+      ctx.globalAlpha=visible*(.71+.24*Math.sin(t*2+rand*6))*(1-fly*.58)*(1-age);
       ctx.fillStyle=side?'#d7964b':k>.41?'#fff6d5':'#f9ca86';
       ctx.fillRect(x,y,gap*1.22,gap*1.22);
     }
     ctx.restore();
   }
-  function draw(W,H,D,t,mx,my){
+  function draw(W,H,D,t,mx,my,visibility=1){
+    const visible=started>=0?1:visibility;
+    if(!visible)return;
     if(!points?.length)return;
-    if(!gl){fallback(t);return}
+    if(!gl){fallback(t,visible);return}
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);
     for(const [key,offset] of [['home',0],['seed',16]]){
@@ -184,6 +182,7 @@ function particleWord(gl,ctx,button,requestFrame,reduced){
     gl.uniform4f(program.screen,W,H,D,mx);
     gl.uniform4f(program.word,box.x,box.y,font,gap);
     gl.uniform4f(program.motion,t,amount,my,hover);
+    gl.uniform1f(program.visible,visible);
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.POINTS,0,points.length/8);
     gl.blendFunc(gl.ONE,gl.ONE);
