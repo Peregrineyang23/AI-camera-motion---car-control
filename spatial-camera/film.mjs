@@ -394,6 +394,8 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighti
  return {start,finish,draw};
 }
 const symbols={
+ pause:'M6 5h4v14H6z M14 5h4v14h-4z',
+ play:'M7 4.8a.9.9 0 0 1 1.37-.77l11.2 7.2a.92.92 0 0 1 0 1.54l-11.2 7.2A.9.9 0 0 1 7 19.2z',
  back:'M20 12H4m7-7-7 7 7 7',sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',
  quiet:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6'
 
@@ -405,14 +407,17 @@ export function createFilm(engine){
  const root=document.createElement('div');
  root.className='guidance';root.hidden=true;
  root.innerHTML=`
-   <div class="film-label"><div class="film-tag"></div><h2></h2><div class="film-readout"></div></div>
+   <div class="film-label"><h2></h2><div class="film-readout"></div></div>
    <div class="film-words"></div>
    <div class="film-tools">
+     <button type="button" class="film-playback"></button>
+     <div class="film-tag"></div>
      <button class="film-mute" aria-label="静音">${icon('sound')}</button>
      <button class="film-back">${icon('back')}返回车控</button>
    </div>`;
  stage.append(root);
  const el=name=>root.querySelector('.film-'+name);
+ const playback=el('playback');
  const ui=[...app.querySelectorAll('header,footer,#menus,.toolbar,#caption,#fx')];
  let rig,ctx,pcm,fetching,live=false,active=false,muted=false,mixBus,position=0,epoch=0;
  let last=-1,width=0,height=0,state,filmFrame,home,entry,returning,session=0;
@@ -432,8 +437,6 @@ export function createFilm(engine){
    if(!look){
      const resume=live||launching;
      stop();
-     // Keep the last displayed frame, including any partially unfolded studio.
-     position=filmFrame.time;
      const q=filmFrame.pose;
      const goal={yaw:q.yaw,pitch:q.pitch,r:q.r,cx:q.cx,cy:q.cy,focus:1};
      look={resume,origin:q,goal,view:{...goal},last:now(),changed:true};
@@ -546,7 +549,9 @@ export function createFilm(engine){
    ][id];
    el('words').textContent=local<4?line[2]:line[3];
    el('words').style.opacity=String(smooth(.16,.48,local%4)*(1-smooth(3.76,4,local%4))*caption);
-   el('label').style.opacity=String(caption*smooth(.1,.56,amount)*smooth(0,.44,local)*(1-smooth(7.72,8,local)));
+   const fade=caption*smooth(.1,.56,amount)*smooth(0,.44,local)*(1-smooth(7.72,8,local));
+   el('label').style.opacity=String(fade);
+   el('tag').style.opacity=look?'1':String(fade);
    root.style.setProperty('--road',amount);
  }
  function show(t){
@@ -560,15 +565,26 @@ export function createFilm(engine){
    }else draw(t,target,1,1,1);
  }
  function current(){return live?min(length,mixBus?mixBus.time():position+now()-epoch):position}
+ function setPlaying(playing){
+   live=playing;
+   const label=playing?'暂停':'播放';
+   playback.setAttribute('aria-label',label);
+   playback.title=label;
+   playback.innerHTML=icon(playing?'pause':'play');
+   root.toggleAttribute('data-paused',!playing&&!returning);
+ }
  function stop(){
-   position=current();live=false;mixBus?.stop();mixBus=null;
+   // Resume audio and animation at the exact frame still visible on screen.
+   position=filmFrame?.time??current();
+   mixBus?.stop();mixBus=null;
+   setPlaying(false);
  }
  function play(){
    if(!active||live||returning||look)return;
    if(position>=length)position=0;
    ctx?.resume().catch(()=>{});
    if(ctx?.state==='running')mixBus=soundtrack(ctx,pcm,position,muted);
-   epoch=now();live=true;
+   epoch=now();setPlaying(true);
  }
  function seek(t){
    if(!active||returning)return;
@@ -592,7 +608,7 @@ export function createFilm(engine){
    const speed=live?[11*min(1,t/1.6),9,23+.9*(t-16),16,16-1.7*(t-32),0,0,0,0][from.id]:0;
    const duration=(1.3+.34*arc)*Math.sqrt(from.unfold);
    returning={start:now(),duration,from,speed};
-   position=t;live=false;mixBus?.mute(true);
+   position=t;setPlaying(false);playback.disabled=true;mixBus?.mute(true);
    const bus=mixBus;mixBus=null;if(bus)setTimeout(()=>bus.stop(),175);
  }
  function open(options){
@@ -600,6 +616,7 @@ export function createFilm(engine){
    const ticket=++session;
    home=engine.capture();home.inert=new Map(ui.map(node=>[node,node.inert]));
    active=launching=true;state=options;position=width=height=0;filmFrame=null;
+   playback.disabled=false;root.removeAttribute('data-paused');
    try{
      try{ctx??=new AudioContext()}catch{}
      const sound=ctx?.resume().catch(()=>{});
@@ -615,6 +632,7 @@ export function createFilm(engine){
        if(ticket!==session||returning)return;
        launching=false;
        if(!document.hidden)play();
+       else stop();
        if(!pcm||ctx?.state!=='running'){
          root.dataset.silent='true';
          ready.then(()=>{
@@ -649,6 +667,7 @@ export function createFilm(engine){
    else if(live)stop();
    else play();
  }
+ playback.onclick=toggle;
  el('back').onclick=close;
  el('mute').onclick=()=>{
    activity();

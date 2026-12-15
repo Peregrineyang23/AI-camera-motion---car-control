@@ -1,6 +1,6 @@
 import {lightVehicle} from './lighting.mjs?v=hdr1';
 import * as T from './vendor.mjs';
-import {createFilm} from './film.mjs?v=look1';
+import {createFilm} from './film.mjs?v=play1';
 import { GLTFLoader } from './vendor.mjs';
 import { MeshoptDecoder } from './vendor.mjs';
 import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs';
