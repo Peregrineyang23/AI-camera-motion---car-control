@@ -205,10 +205,14 @@ export function makeWorld(scene){
  }
  // Project the moving strip lights onto both glass and clearcoat. The
  // reflected direction is world-relative, so the streaks follow camera cuts.
+ draw.lights=[hemi,key,edge,lamp];
+ U.onRoad={value:0};
+ draw.strength=U.onRoad;
  draw.reflect=material=>{
    material.onBeforeCompile=program=>{
      Object.assign(program.uniforms,U);
-     program.fragmentShader='uniform float mode,dist,time; uniform vec3 sun;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+     program.fragmentShader='uniform float mode,dist,time,onRoad; uniform vec3 sun;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 studioLight=outgoingLight;
        vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec3 point=cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition);
        float band=exp(-abs(R.z-.19)*27.);
@@ -227,9 +231,11 @@ export function makeWorld(scene){
        }else{
          outgoingLight+=vec3(.32,.46,.55)*(.3*band+.14*pow(.5+.5*cos(R.x*27.+dist*.51),16.));
        }
+       outgoingLight=mix(studioLight,outgoingLight,onRoad);
        #include <opaque_fragment>
      `);
    };
+   material.needsUpdate=true;
  };
  return draw;
 }

@@ -1,4 +1,4 @@
-import {initScene} from './scene.mjs?v=journey1';
+import {initScene} from './scene.mjs?v=orbit1';
 import {train,names,wheelKeys} from './director.mjs';
 import {CarFront,Sun,Bluetooth,Wifi,Signal,Sparkles,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,ScanEye,Check,Maximize2,Minimize2} from './vendor.mjs';
 const icons={CarFront,Sun,Bluetooth,Wifi,Signal,Sparkles,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,ScanEye,Check,Maximize2,Minimize2};
@@ -136,7 +136,6 @@ $('app').addEventListener('click',e=>{
   }
   halt();
   if(b.id==='tour'){
-    if($('menus').inert)expand(false);
     car?.film.open({limit:s.limit,hour:s.hour??22,paint:paints[s.paint]});return;
   }
   if(b.id==='expand'){expand(!$('menus').inert);return}

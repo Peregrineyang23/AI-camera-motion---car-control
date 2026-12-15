@@ -1,5 +1,5 @@
 import * as T from './vendor.mjs';
-import {createFilm} from './film.mjs?v=journey1';
+import {createFilm} from './film.mjs?v=orbit1';
 import { GLTFLoader } from './vendor.mjs';
 import { MeshoptDecoder } from './vendor.mjs';
 import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs';
@@ -91,16 +91,16 @@ export async function initScene(el,data,onProgress){
   // Metre-scale floor markings continue under the glass. The camera can see the same
   // ground from every angle, including the portion to the left of the control panel.
   const floor=new T.Mesh(new T.PlaneGeometry(95,95),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{hue:{value:new T.Color(0xf9fdff)}},
+    transparent:true,depthWrite:false,uniforms:{hue:{value:new T.Color(0xf9fdff)},strength:{value:1}},
     vertexShader:`varying vec2 xy;
     void main(){xy=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 xy;uniform vec3 hue;
+    fragmentShader:`varying vec2 xy;uniform vec3 hue;uniform float strength;
     float line(float d,float w){float a=fwidth(d);return 1.-smoothstep(w,w+max(.002,a),abs(d));}
     void main(){
       float r=length(xy*vec2(.76,1.));
       float ring=.38*line(r-2.66,.009)+.22*line(r-2.77,.005)+.12*line(r-4.1,.015);
       float wash=.16*(1.-smoothstep(1.2,3.95,r));
-      gl_FragColor=vec4(hue,ring+wash);
+      gl_FragColor=vec4(hue,strength*(ring+wash));
       #include <colorspace_fragment>
     }`
   }));
@@ -150,11 +150,20 @@ export async function initScene(el,data,onProgress){
     renderer.setSize(w,h,false);offset=edge();shifting=null;composition(offset);
     motion(dest,first);first=false;
   }
-  const film=createFilm({renderer,model,environment:scene.environment,wheels,arch,groundShadow,
-    restore(){
+  // Keep the live camera, projection, suspension and any interrupted control motion.
+  const film=createFilm({renderer,model,cam,scene,floor,wheels,arch,lamps,
+    capture(){
       pointers.clear();
+      return {pose:{...current},view:{...cam.view},start:performance.now()};
+    },
+    restore({view,start}){
+      const elapsed=performance.now()-start;
+      from+=elapsed;changeTime+=elapsed;
+      if(shifting)shifting.start+=elapsed;
+      cam.view={...view};cam.aspect=view.fullWidth/view.fullHeight;
       renderer.setSize(el.clientWidth,el.clientHeight,false);
-      if(el.clientWidth!==cam.view.width||el.clientHeight!==cam.view.height)resize();
+      setCamera(cam,current);
+      if(el.clientWidth!==view.width||el.clientHeight!==view.height)resize();
       dirty=true;
     }
   });
@@ -166,7 +175,7 @@ export async function initScene(el,data,onProgress){
   }
   const dist=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
   el.onpointerdown=e=>{
-    if(e.target!==renderer.domElement)return;
+    if(film.active||e.target!==renderer.domElement)return;
     el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pointers.size===2)pinch=dist();
   };
@@ -190,7 +199,12 @@ export async function initScene(el,data,onProgress){
     const v=pt.clone().project(cam);return {x:(1+v.x)*.5*el.clientWidth,y:(1-v.y)*.5*el.clientHeight};
   }
   function draw(now){
-    if(film.active){film.tick();requestAnimationFrame(draw);return}
+    if(film.active){
+      film.tick();
+      // Restoring the drawing buffer clears it. Paint the controls in this
+      // very frame when the return orbit finishes, including after a resize.
+      if(film.active){requestAnimationFrame(draw);return}
+    }
     if(shifting){
       const t=clamp((now-shifting.start)/480,0,1);
       offset=shifting.left+(shifting.goal-shifting.left)*t*t*(3-2*t);
