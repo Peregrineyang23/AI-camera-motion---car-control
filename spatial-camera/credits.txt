@@ -5,7 +5,7 @@
   "title": "2024 Tesla Model 3"
 }
 Adapted in the browser with separate HDR light probes, offline geometry visibility baking, material changes, simulated suspension and camera movement. The battery pack and charger are illustrative.
-The original Mandarin narration was synthesized locally using Kokoro-82M-v1.1-zh via sherpa-onnx. The score is generated in Web Audio.
+The English narration was synthesized locally using Kokoro-82M-v1.1-zh via sherpa-onnx. The score is generated in Web Audio.
 The MIT License
 
 Copyright © 2010-2025 three.js authors

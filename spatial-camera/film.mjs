@@ -419,7 +419,7 @@ export function createFilm(engine){
  const now=()=>performance.now()/1000;
  function load(){
    if(!ctx)return Promise.resolve(null);
-   if(!fetching)fetching=fetch('./guide.mp3?v=hdr1').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
+   if(!fetching)fetching=fetch('./guide.mp3?v=en1').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
      .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b).catch(()=>{fetching=null;return null});
    return fetching;
  }
