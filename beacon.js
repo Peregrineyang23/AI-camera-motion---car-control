@@ -821,8 +821,14 @@ function run(now){
     wind.tick(dt);t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
   sceneDirty=letters.tick(now);advance(now);
-  if(kinetic.advance(target,dt)){bounds();sceneDirty=true}
+  const glide=kinetic.advance(now);
+  if(glide?.remaining)sceneDirty=true;
   for(const k in target){
+    if(glide&&k in glide.from){
+      // Applying the usual follow lag here would extend the stop time.
+      cam[k]=lerp(target[k],glide.from[k],glide.remaining);
+      continue;
+    }
     const diff=target[k]-cam[k];
     if(still.matches||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
     else {cam[k]+=diff*(1-exp(-dt*(returning?5.2:kinetic.active?24:19)));sceneDirty=true}
@@ -851,7 +857,7 @@ art.onpointerdown=e=>{
   catchCamera();clearTimeout(tapTimer);
   e.preventDefault();art.focus({preventScroll:true});art.setPointerCapture(e.pointerId);
   const p=coords(e);
-  pointers.set(e.pointerId,{...p,start:p,pan:e.shiftKey||e.button!==0,drag:false,primary:e.button===0});
+  pointers.set(e.pointerId,{...p,start:p,pressed:performance.now(),pan:e.shiftKey||e.button!==0,drag:false,primary:e.button===0});
   if(pointers.size>1)for(const v of pointers.values())v.drag=true;
 };
 art.onpointermove=e=>{
@@ -867,7 +873,7 @@ art.onpointermove=e=>{
     zoomTo(target.zoom*ratio,(v.x+other.x)/2,(v.y+other.y)/2);
     target.dx+=dx/2;target.dy+=dy/2;
   }else if(pointers.size===1){
-    if(!flight&&!still.matches)kinetic.track(v.pan,dx,dy,performance.now(),pose);
+    if(!flight&&!still.matches)kinetic.track(v.pan,dx,dy,performance.now(),pose,v.pressed);
     kinetic.apply(target,v.pan,dx,dy);
   }
   v.x=x;v.y=y;change();
@@ -879,7 +885,7 @@ function release(e){
   if(!pointers.size)art.removeAttribute('data-drag');
   if(v.drag){
     lastTap=null;
-    if(e.type==='pointerup'&&!pointers.size)kinetic.release(performance.now(),W,H);
+    if(e.type==='pointerup'&&!pointers.size)kinetic.release(performance.now(),W,H,cam,target);
     else catchCamera();
     change();return;
   }

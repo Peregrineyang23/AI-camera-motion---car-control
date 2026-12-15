@@ -4,9 +4,9 @@ function pharosKinetics(){
   const {min,max,exp,hypot,sin,cos,tanh}=Math;
   const frames=[],past=new Float32Array(16);
   const history=new Float32Array(37*8);
-  let vx=0,vy=0,lastMove=0,pan=false,held=false,gain=0,cap=0;
+  let vx=0,vy=0,lastMove=0,pan=false,held=false,gain=0,cap=0,glide=null;
   function clear(){
-    frames.length=0;lastMove=vx=vy=gain=0;held=false;
+    frames.length=0;lastMove=vx=vy=gain=0;held=false;glide=null;
   }
   function apply(to,isPan,x,y){
     if(isPan){to.dx+=x;to.dy+=y}
@@ -15,39 +15,48 @@ function pharosKinetics(){
   function snapshot(p,ms){
     return {ms,az:p.az,el:Math.asin(p.up),x:p.cx,y:p.cy,d:p.distance,k:p.unit};
   }
-  function track(isPan,dx,dy,ms,pose){
+  function track(isPan,dx,dy,ms,pose,pressed){
     if(!held){
       clear();pan=isPan;held=true;
       frames.push(snapshot(pose,ms-16));
     }
     // An exponential filter over the last few input samples rejects a noisy
     // final event while remaining independent of mouse polling frequency.
-    const dt=lastMove?max(.001,(ms-lastMove)*.001):.016;
-    const weight=1-exp(-dt/.046);
+    const dt=lastMove?max(.001,(ms-lastMove)*.001):max(.008,(ms-pressed)*.001);
+    const weight=lastMove?1-exp(-dt/.046):1;
     if(dx*vx+dy*vy<0&&hypot(dx,dy)>1.5){vx*=.16;vy*=.16}
     vx+=(dx/min(dt,.065)-vx)*weight;
     vy+=(dy/min(dt,.065)-vy)*weight;
     lastMove=ms;
   }
-  function release(ms,w,h){
+  function release(ms,w,h,cam,target){
     if(!held)return;
     held=false;
     // A deliberate stop before lifting the pointer must not launch a glide.
-    const recent=max(0,min(1,(106-(ms-lastMove))/88));
-    const speed=hypot(vx,vy);
+    const recent=max(0,min(1,(116-(ms-lastMove))/80));
+    const raw=hypot(vx,vy),speed=raw*recent*recent;
+    if(!speed)return;
+    // Measure before limiting travel so orbit and pan have the same timing.
+    // From 80 to 1200 CSS px/s, interpolate from 0.5 to 2 seconds.
+    const duration=500+1500*max(0,min(1,(speed-80)/(1200-80)));
+    const from=pan?{dx:cam.dx,dy:cam.dy}:{yaw:cam.yaw,pitch:cam.pitch};
+    glide={start:ms,duration,from,remaining:1};
     const limit=pan?min(1100,min(w,h)*1.26):610;
-    const factor=.9*recent*recent*limit*tanh(speed/limit)/max(.001,speed);
-    vx*=factor;vy*=factor;
+    const launch=.9*limit*tanh(speed/limit);
+    // The easing curve starts with slope 3.5. The caller clamps the endpoint
+    // once, so a short pan near an edge still eases all the way to the limit.
+    const factor=launch*(duration/1000)/(3.5*raw);
+    apply(target,pan,vx*factor,vy*factor);
   }
-  function advance(to,dt){
-    if(held||!frames.length)return false;
-    if(hypot(vx,vy)<2.4){vx=vy=0;return false}
-    // Exact integral of exponential friction, including the displacement
-    // during the current frame. The camera follows this target with its own lag.
-    const drag=pan?6.1:5.35,decay=exp(-dt*drag);
-    apply(to,pan,vx*(1-decay)/drag,vy*(1-decay)/drag);
-    vx*=decay;vy*=decay;
-    return true;
+  function advance(ms){
+    if(!glide)return null;
+    const frame=glide;
+    const u=max(0,min(1,(ms-frame.start)/frame.duration));
+    // Evaluate from the displayed release pose at absolute frame time.
+    // Both displacement and velocity reach zero at the chosen deadline.
+    frame.remaining=(1-u)**2/(1+1.5*u);
+    if(u===1)glide=null;
+    return frame;
   }
   // Short exposures drive the tiny highlights. The longer history is sampled
   // at a fixed interval, independent of refresh rate, for the curved traces.
@@ -71,7 +80,7 @@ function pharosKinetics(){
     const k=max(0,min(1,(angle+2.6*shift-.016)/.083));
     gain=k*k*(3-2*k);
     if(gain>0)for(let j=0;j<history.length;j+=8)sample(ms-j/8*11,j,history);
-    if(!held&&!vx&&!vy&&gain===0)clear();
+    if(!held&&!glide&&gain===0)clear();
     return gain>0;
   }
   function link(gl,p){
