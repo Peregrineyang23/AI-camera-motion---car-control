@@ -1,7 +1,7 @@
 // A thin strip follows the camera history in screen space, so its length
 // is independent of the device's point-size limit. The same pass draws
 // nearby grains with a soft circle of confusion.
-function pharosOptics(gl,ctx,kinetic,wind){
+function pharosOptics(gl,ctx,kinetic,wind,lantern){
   const {sin,cos,min,max,sqrt,floor}=Math;
   const sat=x=>max(0,min(1,x));
   const fade=(a,b,v)=>{const u=sat((v-a)/(b-a));return u*u*(3-2*u)};
@@ -231,7 +231,9 @@ function pharosOptics(gl,ctx,kinetic,wind){
       if(energy<.005)continue;
       const col=seed>.62?amber:seed>.48?pearl:grain>.58?blue:ice;
       const radius=scale*min(36,(close?5400:3530)/d)*(.53+.92*grain);
+      const lit=lantern.illumination(x,y+p.aim,z);
       const intensity=energy*(.55+.45*grain);
+      if(lit>.01)spot(sx,sy,radius*1.3,pearl,intensity*lit*.87,true);
       if(kinetic.strength>0)trace(x,y,z,grain,col,intensity*(close?.5:.8),true);
       const blur=close?1:1-fade(410,685,d);
       spot(sx,sy,radius,col,intensity*.96*(1-blur),false);

@@ -9,6 +9,8 @@ Two interactive projects share this GitHub Pages site.
 
 Click **PHAROS** in the upper left to return from either prototype, including the immersive vehicle view and the full-screen street preview.
 
+The lighthouse sweeps a horizontal beam through a full turn every 18 seconds. The light catches airborne particles as it moves. When it crosses the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.
+
 The home camera glides along a new random path on each visit. The lighthouse, car and skyline each have their own orbit, elevation and distance range. Each frame projects the solid parts of the active sculpture into the space between the title, header and project cards. The skyline has four staggered districts, a diagonal suspension bridge and a WebGL depth pass to keep nearby walls from showing lights behind them.
 
 The PHAROS title is an independent 3D particle sculpture. Click the letters to scatter the points. Each point curls back toward its own stroke. A shared wind field carries loose sparks off the letter edges, sculptures and wave crests. Each gust varies in direction, strength and acceleration. It travels across the scene, so the three layers respond at slightly different times. The main letter strokes stay anchored. Sea spray follows the waves as it drifts.

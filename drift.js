@@ -34,7 +34,7 @@ function pharosDrift(random=Math.random){
     const {left,right,top,bottom,W,H,small,L}=stage;
     const [orbit,crane,dolly,pan,lift]=move;
     const yaw=[0,.035,-.39][id]+orbit*[.78,.44,.32][id];
-    const pitch=[.115,.104,.308][id]+crane*[.097,.101,.144][id];
+    const pitch=[.176,.104,.308][id]+crane*[.067,.101,.144][id];
     const c=cos(yaw),s=sin(yaw),up=sin(pitch),flat=cos(pitch);
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
     // Project the extrema of the occupied cells, excluding loose spray and sparks.

@@ -116,7 +116,8 @@ const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home},kinetic=pharosKinetics();
 let select=null,sceneDirty=true;
 const pose={};
-const optics=pharosOptics(gl,ctx,kinetic,wind);
+const lantern=pharosLantern(ctx,lens,project);
+const optics=pharosOptics(gl,ctx,kinetic,wind,lantern);
 const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
 // Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
 const shapes=['lighthouse','car','nyc'];
@@ -197,6 +198,7 @@ function drawParticles(){
   }
   wind.send(gl,program);kinetic.send(gl,program);
   gl.uniform1f(program.tower,weight(0));
+  gl.uniform4f(program.lamp,lantern.x,lantern.z,lantern.glare,lantern.core);
   gl.uniform1f(program.aim,pose.aim);
   gl.uniform1f(program.immersion,flight?.shot.wide||0);
   gl.uniform1f(program.progress,flight?.p||0);
@@ -337,6 +339,7 @@ function compile(){
   uniform bool subject;
   uniform float progress;
   uniform float tower;
+  uniform vec4 lamp;
   uniform float city;
   uniform vec4 view; // width, height, device pixel ratio, world scale
   uniform vec4 origin; // screen center, distance, time
@@ -482,6 +485,12 @@ function compile(){
       float side=z/max(r,.1);
       if(side<-.08)alpha=0.;
       alpha*=.93+pow(1.-max(0.,side),2.)*.64;
+      if(p.y<55.){
+        float lit=pow(clamp(dot(p.xz,lamp.xy)/max(r,.1),0.,1.),5.);
+        float glass=1.-smoothstep(14.,21.,abs(p.y));
+        alpha*=mix(.46+.28*lit,.19+lit*.9,glass);
+        col+=vec3(.57,.33,.12)*lit;
+      }
     }else if(kind<2.5){
       if(z<0. && abs(x)<r*.48)alpha=0.;
       x+=sin(t*.53+p.y*.12)*1.5;
@@ -508,6 +517,13 @@ function compile(){
     float hot=exp(-abs(uv.x-light.x)*12.)*light.y;
     if(pos.w<.5) {
       alpha*=smoothstep(95.,350.,d);
+      if(lamp.z>.001){
+        float flicker=.5+.5*sin(p.z*.19+t*2.7+color.r*31.);
+        float stripe=exp(-abs(screen.x-origin.x)/((19.+54.*flicker)*view.w));
+        float glint=stripe*flicker*(.41*lamp.z+.69*lamp.w);
+        col+=vec3(1.,.54,.14)*glint;
+        alpha*=1.+glint;
+      }
       alpha*=mix(smoothstep(.54,.72,uv.y),1.,max(immersion,smoothstep(.42,.62,uv.x)));
     }
     tint=vec4(col+vec3(.48,.19,.025)*hot,alpha*(1.+.65*hot));
@@ -541,7 +557,7 @@ function compile(){
   wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['view','origin','rot','light','tower','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
+  for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
 }
 function drawCPU(){
   // The CPU path uses the same sampled subjects, camera and staggered burst.
@@ -585,6 +601,10 @@ function drawCPU(){
     }
     const depth=x*pose.s+z*pose.c;
     if(kind===1&&!flight&&depth<0||kind===0&&depth< -160-pose.up*1100-(flight?.shot.wide||0)*740)continue;
+    if(kind===1&&!flight&&y<55){
+      const lit=max(0,(x*lantern.x+z*lantern.z)/max(.1,Math.hypot(x,z)))**5;
+      power*=lerp(.19+lit*.9,.46+.28*lit,ramp(14,21,abs(y)));
+    }
     if(kind===0)y=Tide.wave(x,z,t,flight?.p||0)-lift;
     if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
@@ -598,7 +618,6 @@ function drawCPU(){
 function draw(now=performance.now()){
   camera();
   if(kinetic.capture(pose,now,min(W,H)))sceneDirty=true;
-  const p=project(0,0,0),ox=p.x,oy=p.y;
   const {cx,cy,distance,c,s,flat,up,unit}=pose;
   const parX=(cam.dx+(flight?flight.from.dx*flight.shot.start:0))*.07-s*(16+35*(flight?.shot.wide||0))+mx*3;
   const parY=(cam.dy+(flight?flight.from.dy*flight.shot.start:0))*.075+(up-.085)*26+my*3-(flight?.shot.wide||0)*H*.065;
@@ -606,49 +625,18 @@ function draw(now=performance.now()){
   ctx.drawImage(stored,-W*.07+parX,-H*.09+parY,W*1.14,H*1.18);
   ctx.globalCompositeOperation='lighter';
   const visibility=weight(0);
+  lantern.update(t,pose,stage,visibility);
   if(visibility>0){
-  ctx.save();
-  ctx.globalAlpha=visibility;
-  // Slow lighthouse sweep. The light narrows as the rotating lens faces the viewer.
-  const phase=sin(t*.46+.21+pose.az),flare=.88+.08*cos(t*2.)+.19*glint;
-  for(const dir of [-1,1]){
-    const extent=max(20,dir===1?W-ox+10:ox*1.08);
-    ctx.save();ctx.translate(ox,oy);ctx.rotate(dir===1?-.14+.17*phase+.1*my+.26*up:Math.PI+.095+.108*phase-.09*my-.21*up);
-    for(let i=0;i<8;i++){
-      const angle=(.022+i*.021)*(dir>0?1.28:.72);
-      const length=extent*1.1;
-      const grd=ctx.createLinearGradient(0,0,length,0),factor=(dir>0?.092:.042)*flare;
-      grd.addColorStop(0,'rgba(255,191,85,'+factor+')');
-      grd.addColorStop(.54,'rgba(255,191,90,'+factor*(dir>0?.64:.29)+')');
-      grd.addColorStop(1,'rgba(244,195,107,'+factor*(dir>0?.23:0)+')');
-      ctx.fillStyle=grd;ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(length,-length*angle);ctx.lineTo(length,length*angle);ctx.lineTo(0,2);ctx.fill();
+    lantern.beam(t);
+    ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=visibility;ctx.beginPath();
+    for(const side of [1,-1]){
+      for(const [y,r] of side===1?profile:profile.slice().reverse()){
+        const q=project(side*r*c,y,-side*r*s);ctx.lineTo(q.x,q.y);
+      }
     }
-    for(let i=0;i<510;i++){
-      const x=extent*((i*.6180339+t*.014)%1),y=x*.13*sin(i*13.472+sin(i)*2+t*.091);
-      dot(ctx,x,y,.63+((i*.34)%1)*1.1,'#ffcf7f',visibility*(.09+.15*cos(i*311+t*.71)**2)*(1-x/extent)*(dir>0?1:.5));
-    }
-    ctx.restore();
+    ctx.fillStyle='#04111de8';ctx.fill();ctx.restore();
+    lantern.flare();
   }
-  ctx.globalAlpha=visibility;
-  ctx.globalCompositeOperation='source-over';
-  ctx.beginPath();
-  for(const side of [1,-1]){
-    for(const [y,r] of side===1?profile:profile.slice().reverse()){
-      const q=project(side*r*c,y,-side*r*s);
-      ctx.lineTo(q.x,q.y);
-    }
-  }
-  ctx.fillStyle='#04111de8';ctx.fill();
-  ctx.globalCompositeOperation='lighter';
-  glow(ctx,ox,oy,195*p.scale,amber,.31*flare);
-  glow(ctx,ox,oy,78*p.scale,amber,.59*flare);
-  glow(ctx,ox,oy,3*p.scale,ivory,.62,32);
-  ctx.globalCompositeOperation='source-over';
-  lens.style.transform='translate('+ox+'px,'+oy+'px)';
-  lens.style.fontSize=360*p.scale+'px';
-  lens.style.opacity=visibility*min(1,flare+.09);
-  ctx.restore();
-  }else lens.style.opacity=0;
   ctx.globalCompositeOperation='lighter';
   if(weight(1)>0){
     const k=weight(1),head=project(-133,222,196);
