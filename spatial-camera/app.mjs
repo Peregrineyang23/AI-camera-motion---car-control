@@ -1,4 +1,4 @@
-import {initScene} from './scene.mjs';
+import {initScene} from './scene.mjs?v=journey1';
 import {train,names,wheelKeys} from './director.mjs';
 import {CarFront,Sun,Bluetooth,Wifi,Signal,Sparkles,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,ScanEye,Check,Maximize2,Minimize2} from './vendor.mjs';
 const icons={CarFront,Sun,Bluetooth,Wifi,Signal,Sparkles,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,ScanEye,Check,Maximize2,Minimize2};
@@ -135,6 +135,10 @@ $('app').addEventListener('click',e=>{
     next();timer=setInterval(next,3420);b.innerHTML=icon('Pause')+'停止';return;
   }
   halt();
+  if(b.id==='tour'){
+    if($('menus').inert)expand(false);
+    car?.film.open({limit:s.limit,hour:s.hour??22,paint:paints[s.paint]});return;
+  }
   if(b.id==='expand'){expand(!$('menus').inert);return}
   if(d.jump)jump(d.jump);
   else if(d.key){
@@ -192,6 +196,6 @@ $('streaks').innerHTML='<svg viewBox="0 0 1000 700" preserveAspectRatio="none"><
 }).join('')+'</svg>';
 drawPanel();
 initScene($('viewport'),'./model3.glb',frame).then(api=>{
-  car=api;$('loading').remove();update();window.__spatial={car,predict:t=>predict(t),state:()=>({...s,result})};
+  car=api;$('loading').remove();$('tour').disabled=false;update();window.__spatial={car,predict:t=>predict(t),state:()=>({...s,result})};
 }).catch(err=>{$('loading').textContent='车模加载失败，请用支持 WebGL 2 的浏览器重试。';console.error(err)});
 

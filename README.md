@@ -7,6 +7,8 @@ Two interactive projects share this GitHub Pages site.
 - [AI Spatial Camera](https://sarart.top/spatial-camera/) explores camera movement in an automotive interface. The local text classifier resolves Chinese control names to camera subjects. A geometric planner selects a view, adapts to the on-screen menu, and keeps the camera outside the vehicle envelope. All controls are simulated.
 - [Fifth Avenue 4DGS](https://sarart.top/nyc-4dgs-preview/) opens the New York street reconstruction. Its viewer, service worker and asset manifest remain scoped to that directory. Existing scene links with layout, time, camera parameters or a preview fragment still work.
 
+Choose **自动讲解** in AI Spatial Camera for a 72-second narrated drive. Eighteen camera shots move from sunrise and city streets through a tunnel to the coast and a charging bay. The transparent battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the journey in real time while Web Audio plays the synthesized Mandarin narration and generates the score. Use **返回车控** or Escape at any point to restore the controls.
+
 Click **PHAROS** in the upper left to return from either prototype, including the immersive vehicle view and the full-screen street preview.
 
 Two horizontal beams rotate together, 180° apart, completing a full turn every 18 seconds. They catch airborne particles on both sides of the lighthouse. As each beam sweeps past the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.

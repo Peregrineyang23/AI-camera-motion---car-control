@@ -1,4 +1,5 @@
 import * as T from './vendor.mjs';
+import {createFilm} from './film.mjs?v=journey1';
 import { GLTFLoader } from './vendor.mjs';
 import { MeshoptDecoder } from './vendor.mjs';
 import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs';
@@ -149,7 +150,15 @@ export async function initScene(el,data,onProgress){
     renderer.setSize(w,h,false);offset=edge();shifting=null;composition(offset);
     motion(dest,first);first=false;
   }
-  resize();const observe=new ResizeObserver(()=>{const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
+  const film=createFilm({renderer,model,environment:scene.environment,wheels,arch,groundShadow,
+    restore(){
+      pointers.clear();
+      renderer.setSize(el.clientWidth,el.clientHeight,false);
+      if(el.clientWidth!==cam.view.width||el.clientHeight!==cam.view.height)resize();
+      dirty=true;
+    }
+  });
+  resize();const observe=new ResizeObserver(()=>{if(film.active)return;const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
   observe.observe(el);observe.observe(menus);
   const pointers=new Map();let pinch=0;
   function manual(){
@@ -181,6 +190,7 @@ export async function initScene(el,data,onProgress){
     const v=pt.clone().project(cam);return {x:(1+v.x)*.5*el.clientWidth,y:(1-v.y)*.5*el.clientHeight};
   }
   function draw(now){
+    if(film.active){film.tick();requestAnimationFrame(draw);return}
     if(shifting){
       const t=clamp((now-shifting.start)/480,0,1);
       offset=shifting.left+(shifting.goal-shifting.left)*t*t*(3-2*t);
@@ -206,5 +216,5 @@ export async function initScene(el,data,onProgress){
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
-  return {style,motion,wide,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
+  return {style,motion,wide,film,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
 }
