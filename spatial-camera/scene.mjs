@@ -1,6 +1,6 @@
 import {lightVehicle} from './lighting.mjs?v=hdr1';
 import * as T from './vendor.mjs';
-import {createFilm} from './film.mjs?v=en1';
+import {createFilm} from './film.mjs?v=look1';
 import { GLTFLoader } from './vendor.mjs';
 import { MeshoptDecoder } from './vendor.mjs';
 import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs';
@@ -138,7 +138,7 @@ export async function initScene(el,data,onProgress){
     motion(dest,first);first=false;
   }
   // Keep the live camera, projection, suspension and any interrupted control motion.
-  const film=createFilm({renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,
+  const film=createFilm({renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,minRadius:ctrl.radius,
     capture(){
       pointers.clear();
       return {pose:{...current},view:{...cam.view},start:performance.now()};
