@@ -3,11 +3,11 @@ const {sin,cos,PI}=Math;
 const tau=PI*2;
 export function makeWorld(scene){
  const sun=new T.Vector3(),sky=new T.Color(),rim=new T.Color(),fog=new T.Color();
- const U={sun:{value:sun},sky:{value:sky},rim:{value:rim},mist:{value:fog},time:{value:0},dist:{value:0},mode:{value:0}};
+ const U={capturing:{value:0},sun:{value:sun},sky:{value:sky},rim:{value:rim},mist:{value:fog},time:{value:0},dist:{value:0},mode:{value:0}};
  function shader(main){
    return new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,
     vertexShader:`varying vec3 P;void main(){vec4 w=modelMatrix*vec4(position,1.);P=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`varying vec3 P;uniform vec3 sun,sky,rim,mist;uniform float time,dist,mode;
+    fragmentShader:`varying vec3 P;uniform vec3 sun,sky,rim,mist;uniform float time,dist,mode,capturing;
     float sq(float a){return a*a;}
     float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     float noise(vec2 p){
@@ -46,6 +46,15 @@ export function makeWorld(scene){
       }
     }
     if(mode>3.5)col=sky+vec3(.018,.082,.115)*exp(-abs(ray.z)*6.)*(.7+.3*sin(ray.x*7.));
+    if(capturing>0.){
+      if(mode<1.5){
+        col+=rim*(13.*pow(s,94.)+42.*pow(s,1350.));
+        col+=vec3(.75,.86,1.)*(.6*h+2.5*pow(max(0.,dot(ray,normalize(vec3(.12,.6,.65)))),9.));
+        col+=mix(vec3(1.,.64,.42),vec3(.72,.86,1.),mode)*1.36*exp(-abs(h-.19)*13.);
+      }else if(mode>3.5){
+        col+=vec3(.61,.86,1.)*(4.2*exp(-abs(h-.73)*32.)+1.9*exp(-abs(h-.54)*92.)+.4*h);
+      }
+    }
  `));
  const water=mesh(scene,new T.PlaneGeometry(530,530),shader(`
     vec2 xy=P.xy+vec2(dist*.28,0.);
@@ -109,7 +118,7 @@ export function makeWorld(scene){
     void main(){vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);w=p.xyz;
     pane=uv*vec2(length(instanceMatrix[0].xyz)+length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz))*vec2(.54,.39);
     id=instanceMatrix[3].x;gl_Position=projectionMatrix*viewMatrix*p;}`,
-   fragmentShader:`varying vec3 w;varying vec2 pane;varying float id;uniform vec3 sky,rim,mist;uniform float mode;
+   fragmentShader:`varying vec3 w;varying vec2 pane;varying float id;uniform vec3 sky,rim,mist;uniform float mode,capturing;
    void main(){
      vec2 f=fract(pane);float office=fract(sin(dot(floor(pane)+id,vec2(45.12,84.37)))*736.23);
      float light=smoothstep(.58,.92,office);
@@ -121,6 +130,7 @@ export function makeWorld(scene){
      c+=win*light*mix(vec3(.43,.65,1.),vec3(1.,.65,.28),step(.5,band))*(.12+night*.9);
      c+=vec3(.27,.87,1.)*step(.991,f.y)*step(.61,band)*night*.62;
      c=mix(c,mist,smoothstep(12.,148.,distance(w,cameraPosition))*.96);
+     c*=1.+capturing*(.7+light*win*2.8);
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
    }`});
@@ -176,11 +186,11 @@ export function makeWorld(scene){
  const key=new T.DirectionalLight(),edge=new T.DirectionalLight(),lamp=new T.PointLight(0x8bd9ff,0,14,1.5);
  scene.add(hemi,key,edge,lamp);
  const presets=[
-   [0x344872,0xffbc8d,0xff974d,.68,1.33,.75], // first light
+   [0x344872,0xffbc8d,0xff974d,.97,1.46,.86], // first light
    [0x1c6991,0x9ad9e6,0xffe7be,1.05,2.28,1.28],
-   [0x041026,0x081128,0xff4419,.27,.25,.18],
-   [0x0d1941,0x39547c,0xff8461,.42,.58,.32],
-   [0x01050d,0x051c31,0x8ceeff,.65,1,.45]
+   [0x041026,0x081128,0xff4419,.76,.25,.18],
+   [0x0d1941,0x39547c,0xff8461,.68,.58,.32],
+   [0x01050d,0x051c31,0x8ceeff,.92,1,.45]
  ];
  scene.fog=new T.Fog(0x193853,36,132);
  function draw(t,id,travel,cam){
@@ -188,9 +198,8 @@ export function makeWorld(scene){
    sky.set(p[0]);fog.set(p[1]);rim.set(p[2]);
    sun.set(...[[-.754,-.657,.137],[-.74,.6,.33],[0,0,1],[.22,-1,.14],[-1,0,.52]][mode]).normalize();
    scene.fog.color.copy(fog);scene.environmentIntensity=p[3];
-   scene.environmentRotation.set(.08*sin(t*.9),.12*sin(t*.51),t*(mode===2?1.21:.19));
    key.color.set(mode===0?0xffdec6:0xe3efff);key.position.set(5,3,7);key.intensity=p[4];
-   edge.position.copy(sun);edge.color.set(mode===4?0x7eedff:mode===2?0x69caff:p[2]);edge.intensity=mode===0?4.6:3;
+   edge.position.copy(sun);edge.color.set(mode===4?0x7eedff:mode===2?0x69caff:p[2]);edge.intensity=mode===0?3.2:2.2;
    hemi.intensity=p[5];
    lamp.position.set(5-travel%10,mode===2?2.6:-3,3.75);
    lamp.intensity=(mode===2?43:mode===3?20:mode===4?11:0)*(1-.95*(lamp.position.x/5)**4);
@@ -203,39 +212,11 @@ export function makeWorld(scene){
      for(const o of set.children)if(o.userData.period)o.position.x=-(travel%o.userData.period);
    }
  }
- // Project the moving strip lights onto both glass and clearcoat. The
- // reflected direction is world-relative, so the streaks follow camera cuts.
  draw.lights=[hemi,key,edge,lamp];
- U.onRoad={value:0};
- draw.strength=U.onRoad;
- draw.reflect=material=>{
-   material.onBeforeCompile=program=>{
-     Object.assign(program.uniforms,U);
-     program.fragmentShader='uniform float mode,dist,time,onRoad; uniform vec3 sun;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
-       vec3 studioLight=outgoingLight;
-       vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       vec3 point=cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition);
-       float band=exp(-abs(R.z-.19)*27.);
-       float road=1.-smoothstep(-.5,-.11,R.z);
-       outgoingLight*=1.-.62*road;
-       if(mode<.5){
-         outgoingLight+=vec3(1.,.41,.1)*(.15*band+1.7*pow(max(0.,dot(R,sun)),22.));
-       }else if(mode>1.5&&mode<3.5){
-         float scroll=point.x+dist+R.x*6./max(.33,length(R.yz));
-         float rib=pow(.5+.5*cos(scroll*.7854),54.);
-         float strip=exp(-abs(R.z-.83)*48.)+exp(-abs(R.z-.58)*70.);
-         outgoingLight+=vec3(.29,.73,1.)*(.49*rib+.53*strip)*smoothstep(-.1,.18,R.z);
-         outgoingLight+=vec3(1.,.16,.034)*band*.54;
-       }else if(mode>3.5){
-         outgoingLight+=vec3(.08,.32,.47)*(.55*band+.4*pow(.5+.5*cos(atan(R.y,R.x)*19.),100.));
-       }else{
-         outgoingLight+=vec3(.32,.46,.55)*(.3*band+.14*pow(.5+.5*cos(R.x*27.+dist*.51),16.));
-       }
-       outgoingLight=mix(studioLight,outgoingLight,onRoad);
-       #include <opaque_fragment>
-     `);
-   };
-   material.needsUpdate=true;
+ const panels=[ice,warm,glow].map(m=>[m,m.color.clone()]);
+ draw.capture=on=>{
+   U.capturing.value=Number(on);
+   for(const [m,c] of panels)m.color.copy(c).multiplyScalar(on?10:1);
  };
  return draw;
 }

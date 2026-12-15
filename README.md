@@ -9,6 +9,8 @@ Two interactive projects share this GitHub Pages site.
 
 Choose **自动讲解** in AI Spatial Camera for a 72-second narrated drive. The camera moves from the current vehicle view as the menus recede and the coastal road appears. Tap the scene to pause or resume. Use **返回车控** or Escape at any point to glide back to your original view and settings.
 
+The studio uses an HDR light tent. Six additional HDR probes capture the virtual locations, including tunnel strips and city windows. The renderer blends studio and location reflections during entry and return. An offline ray bake supplies ambient visibility, overhead visibility and a body height map for wheel wells and lower bodywork. The data is specific to the included model.
+
 Eighteen shots follow the car from sunrise and city streets through a tunnel to the coast and a charging bay. The transparent battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the journey on the original vehicle canvas while Web Audio plays the synthesized Mandarin narration and generates the score.
 
 Click **PHAROS** in the upper left to return from either prototype, including the immersive vehicle view and the full-screen street preview.

@@ -1,6 +1,6 @@
 import * as T from './vendor.mjs';
-import {makeWorld} from './locations.mjs?v=orbit1';
-import {soundtrack,length} from './score.mjs?v=orbit1';
+import {makeWorld} from './locations.mjs?v=hdr1';
+import {soundtrack,length} from './score.mjs?v=hdr1';
 
 const chapters=[
  [
@@ -267,7 +267,7 @@ function landscape(renderer,cam,scene){
    renderer.clearDepth();
  };
 }
-function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch}){
+function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighting:probes}){
  const exterior=new T.Scene(),rig=new T.Group();
  exterior.environment=scene.environment;
  const world=makeWorld(exterior),background=landscape(renderer,cam,exterior);
@@ -275,7 +275,7 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch}){
  const lighting=world.lights.map(l=>l.clone());
  const battery=hardware(rig);
  rig.add(...lighting);scene.add(rig);
- const parts=[],rollers=[],reflections=new Set();
+ const parts=[],rollers=[];
  const wheelArches=new Set(arch.map(o=>o.m.geometry));
  const shell=new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -300,7 +300,6 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch}){
 
    const materials=[o.material].flat();
    if(materials.some(m=>m.isMeshPhysicalMaterial)||materials.length===2||materials.some(m=>m.name==='Geoextwindow0021Mtl')){
-     for(const m of materials)if(!reflections.has(m)){reflections.add(m);world.reflect(m)}
      const ghost=o.clone();ghost.material=shell;ghost.renderOrder=12;body.add(ghost);xray.push(ghost);
    }
    if(!materials.some(m=>/Head_Lamp|Tail_Lamp/.test(m.name)))parts.push(o);
@@ -338,7 +337,7 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch}){
    rig.visible=false;cam.far=far;
    for(const [l,n] of studio)l.intensity=n;
    scene.environmentIntensity=homeIntensity;scene.environmentRotation.set(0,0,0);
-   world.strength.value=0;floor.material.uniforms.strength.value=1;
+   probes.reset();floor.material.uniforms.strength.value=1;
    lamps.Head_Lamp.emissiveIntensity=head;lamps.Head_Lamp.color.copy(color);
    lamps.Tail_Lamp.emissiveIntensity=tail;body.position.z=base;
    for(const hub of rollers)hub.rotation.y=0;
@@ -375,11 +374,9 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch}){
    }
    flare.visible=id===0&&amount>0;flare.material.opacity=.52*amount;
    flare.position.copy(cam.position).addScaledVector(new V(-.754,-.657,.137),90);
+   probes.set(exterior,world,id,amount,travel);
    world(t,id,travel,cam);
-   world.strength.value=amount;
    scene.environmentIntensity=mix(homeIntensity,exterior.environmentIntensity,amount);
-   const rot=exterior.environmentRotation;
-   scene.environmentRotation.set(rot.x*amount,rot.y*amount,Math.atan2(sin(rot.z),cos(rot.z))*amount);
    for(const [l,n] of studio)l.intensity=n*(1-amount);
    lighting.forEach((light,i)=>{
      const source=world.lights[i];
@@ -422,7 +419,7 @@ export function createFilm(engine){
  const now=()=>performance.now()/1000;
  function load(){
    if(!ctx)return Promise.resolve(null);
-   if(!fetching)fetching=fetch('./guide.mp3?v=orbit1').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
+   if(!fetching)fetching=fetch('./guide.mp3?v=hdr1').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
      .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b).catch(()=>{fetching=null;return null});
    return fetching;
  }

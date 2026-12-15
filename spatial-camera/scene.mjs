@@ -1,24 +1,10 @@
+import {lightVehicle} from './lighting.mjs?v=hdr1';
 import * as T from './vendor.mjs';
-import {createFilm} from './film.mjs?v=orbit1';
+import {createFilm} from './film.mjs?v=hdr1';
 import { GLTFLoader } from './vendor.mjs';
 import { MeshoptDecoder } from './vendor.mjs';
 import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs';
 const V=T.Vector3,box=o=>new T.Box3().setFromObject(o,true),center=o=>box(o).getCenter(new V());
-function studio(){
-  const w=512,h=256,data=new Float32Array(w*h*4);
-  const smooth=(x,c,s)=>Math.exp(-Math.pow((x-c)/s,4));
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const a=(x/w-.5)*Math.PI*2,t=y/h;
-    let l=.21+.31*smooth(t,.29,.17)+1.03*smooth(t,.83,.22);
-    l+=3.6*smooth(t,.68,.062)*(smooth(a,-1.1,1.05)+smooth(a,1.54,1.07));
-    l+=2.8*smooth(t,.57,.014)*(.15+smooth(a,.2,1.1)+smooth(a,-2.5,.52));
-    l+=2.3*smooth(t,.79,.02)*smooth(a,-1.22,1.6)+4.1*smooth(a,2.6,.095)*smooth(t,.66,.16);
-    l+=2.0*smooth(t,.536,.095)*smooth(a,-1.84,.065);
-    data.set([l*.92,l*.968,l*1.05,1],4*(x+y*w));
-  }
-  const tex=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType);
-  tex.mapping=T.EquirectangularReflectionMapping;tex.needsUpdate=true;return tex;
-}
 function groundShadow(scene,x,y,w,h,alpha,shape=2){
   const size=128,c=document.createElement('canvas');c.width=c.height=size;
   const g=c.getContext('2d'),image=g.createImageData(size,size);
@@ -36,7 +22,7 @@ export async function initScene(el,data,onProgress){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setClearColor(0,0);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(28,1,.05,80);
-  scene.environment=studio();scene.environmentIntensity=.79;
+  const baked=fetch('./visibility.bin?v=hdr1').then(r=>r.arrayBuffer());
   const light=(x,y,z,p,c)=>{
     const l=new T.DirectionalLight(c,p);l.position.set(x,y,z);scene.add(l)
   };
@@ -46,8 +32,8 @@ export async function initScene(el,data,onProgress){
   const model=(await loader.loadAsync(data)).scene;
   scene.add(model);const bounds=box(model),mid=bounds.getCenter(new V());
   model.position.set(-mid.x,-mid.y,-bounds.min.z);model.updateMatrixWorld(true);
-  const paint=new T.MeshPhysicalMaterial({color:0x517ab2,metalness:.69,roughness:.245,clearcoat:.57,clearcoatRoughness:.22,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  const glass=new T.MeshStandardMaterial({color:0x1d2d3c,metalness:.79,roughness:.165,envMapIntensity:.5});
+  const paint=new T.MeshPhysicalMaterial({color:0x517ab2,metalness:.56,roughness:.215,clearcoat:.81,clearcoatRoughness:.105,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const glass=new T.MeshStandardMaterial({color:0x1d2d3c,metalness:.68,roughness:.095,envMapIntensity:.47});
   const lamps={},wheels={},carBox=box(model),body=model.getObjectByName('body'),rest=body.position.z,arch=[];
   // The original glass primitive includes both headlights and passenger windows.
   // Split the forward triangles so the lamp emission is visible through its lens.
@@ -66,8 +52,8 @@ export async function initScene(el,data,onProgress){
       geo.addGroup(0,base.length,0);geo.addGroup(base.length,cover.length,1);o.material=[glass,lens];
     }
     else if(m.transparent)o.material=glass;
-    else if(n==='Tire1Mtl'){m.color.setScalar(.175);m.roughness=.88;m.metalness=0}
-    else if(n==='Georimblurlfsub021Mtl'){m.color.setScalar(.54);m.roughness=.26;m.metalness=.86}
+    else if(n==='Tire1Mtl'){m.color.setScalar(.069);m.roughness=.815;m.metalness=0}
+    else if(n==='Georimblurlfsub021Mtl'){m.color.setScalar(.42);m.roughness=.29;m.metalness=.81}
     else if(/cockpit|intsub|Georimblurlfsub01|Geohoodsub00021|Geodoorl2sub11/i.test(n)){
       m.map=null;m.color.setScalar(.017);m.roughness=.36;m.metalness=.25;m.emissive.set(0);
     }
@@ -105,6 +91,7 @@ export async function initScene(el,data,onProgress){
     }`
   }));
   floor.renderOrder=-10;scene.add(floor);
+  const lighting=lightVehicle(renderer,scene,model,new Uint8Array(await baked));
   const ctrl=director(carBox,wheels);
   let current={...initial},dest='drive',trip=null,from=0,dirty=true,first=true,zoomed=false;
   let savedStyle={},height=0,startHeight=0,toHeight=0,changeTime=0,lastPath;
@@ -151,7 +138,7 @@ export async function initScene(el,data,onProgress){
     motion(dest,first);first=false;
   }
   // Keep the live camera, projection, suspension and any interrupted control motion.
-  const film=createFilm({renderer,model,cam,scene,floor,wheels,arch,lamps,
+  const film=createFilm({renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,
     capture(){
       pointers.clear();
       return {pose:{...current},view:{...cam.view},start:performance.now()};
@@ -216,7 +203,7 @@ export async function initScene(el,data,onProgress){
     if(height!==toHeight){
       const u=clamp((now-changeTime)/680,0,1);
       height=u>=1?toHeight:startHeight+(toHeight-startHeight)*u*u*(3-2*u);
-      body.position.z=rest+height;
+      body.position.z=rest+height;lighting.ride(height);
       for(const {m,z,scale} of arch)m.position.z=z+height/scale;
       contact.material.opacity=1-height*2.4;dirty=true;
     }
@@ -230,5 +217,5 @@ export async function initScene(el,data,onProgress){
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
-  return {style,motion,wide,film,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
+  return {style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
 }

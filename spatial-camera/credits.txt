@@ -4,7 +4,7 @@
   "source": "https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0",
   "title": "2024 Tesla Model 3"
 }
-Adapted in the browser with custom lighting, material changes, simulated suspension and camera movement. The battery pack and charger are illustrative.
+Adapted in the browser with separate HDR light probes, offline geometry visibility baking, material changes, simulated suspension and camera movement. The battery pack and charger are illustrative.
 The original Mandarin narration was synthesized locally using Kokoro-82M-v1.1-zh via sherpa-onnx. The score is generated in Web Audio.
 The MIT License
 
