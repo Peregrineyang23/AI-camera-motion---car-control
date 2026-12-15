@@ -9,7 +9,7 @@ Two interactive projects share this GitHub Pages site.
 
 Click **PHAROS** in the upper left to return from either prototype, including the immersive vehicle view and the full-screen street preview.
 
-The lighthouse sweeps a horizontal beam through a full turn every 18 seconds. The light catches airborne particles as it moves. When it crosses the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.
+Two horizontal beams rotate together, 180° apart, completing a full turn every 18 seconds. They catch airborne particles on both sides of the lighthouse. As each beam sweeps past the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.
 
 The home camera glides along a new random path on each visit. The lighthouse, car and skyline each have their own orbit, elevation and distance range. Each frame projects the solid parts of the active sculpture into the space between the title, header and project cards. The skyline has four staggered districts, a diagonal suspension bridge and a WebGL depth pass to keep nearby walls from showing lights behind them.
 

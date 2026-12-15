@@ -1,6 +1,6 @@
-// A single horizontal beam, in the same world coordinates as the lantern.
+// Two opposed horizontal beams share one rotating axis and one lens response.
 function pharosLantern(ctx,lens,project){
-  const {sin,cos,exp,min,max,hypot,PI}=Math;
+  const {abs,sin,cos,exp,min,max,hypot,PI}=Math;
   const smooth=(a,b,x)=>{const q=min(1,max(0,(x-a)/(b-a)));return q*q*(3-2*q)};
   const period=18;
   let dx=0,dz=1,side=0,front=1,visibility=0,glare=0,core=0,close=0;
@@ -13,7 +13,8 @@ function pharosLantern(ctx,lens,project){
     if(!visibility){glare=core=0;lens.style.opacity=0;return}
     source=project(0,0,0);
     side=dx*pose.c-dz*pose.s;
-    front=dx*pose.s+dz*pose.c;
+    // Either end can point at the eye. Evaluate glare only once per pass.
+    front=abs(dx*pose.s+dz*pose.c);
     // Resolve the eye relative to the rotating light. Panning changes the
     // projection centre, while orbiting and zooming change incidence.
     const radial=pose.distance*pose.flat;
@@ -54,31 +55,37 @@ function pharosLantern(ctx,lens,project){
     ctx.globalAlpha=min(1,alpha*visibility);
     ctx.drawImage(image,x-rx,y-ry,rx*2,ry*2);
   }
-  function beam(t){
-    // Overlapping slices concentrate at the vanishing point during a pass.
-    // Compensate so the lit glass stays visible inside the glow.
-    const foreshorten=hypot(side,.1*front);
-    const power=(.7+.42*front)*(.105+.895*foreshorten);
-    ctx.save();ctx.globalCompositeOperation='lighter';
+  function shaft(direction,foreshorten,power){
     for(let z=16;z<2400;){
       const radius=9+.079*z;
-      const p=project(z*dx,0,z*dz);
+      const p=project(direction*z*dx,0,direction*z*dz);
       if(p.d<45)break;
       const r=min(max(W,H)*.72,radius*2.85*p.scale);
       // Space slices by projected width. Face-on passes need fewer, brighter
       // samples to keep additive blending smooth in an 8-bit canvas.
       const spacing=min(6,max(1,p.d/max(1,sweep)));
-      const glow=power*spacing*(.084/(1+z*.00072))*(1-smooth(1540,2400,z))*smooth(45,390,p.d);
+      // The receding shaft packs more slices into the same angular width.
+      const density=min(1,source.d/p.d);
+      const glow=power*spacing*density*(.084/(1+z*.00072))*(1-smooth(1540,2400,z))*smooth(45,390,p.d);
       stamp(haze,p.x,p.y,r,r,glow);
       stamp(hot,p.x,p.y,r*.58,r*.58,glow*.44*foreshorten);
       z+=radius*.37*spacing;
     }
+  }
+  function beam(t){
+    // Both shafts have equal output. Ease down the shared exposure as their
+    // projections overlap, so the glass stays visible through the flare.
+    const foreshorten=hypot(side,.1*front);
+    const power=.81*(.07+.93*foreshorten);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    shaft(1,foreshorten,power);
+    shaft(-1,foreshorten,power);
     // Illuminated aerosols are anchored in the air. As the cone passes, the
     // glints light up in sequence instead of orbiting with the lamp.
     ctx.fillStyle='#ffda8e';
     for(let i=0;i<2900;i++){
       const a=i*2.39996323+.017*sin(t*.37+i*11);
-      const ax=cos(a),az=sin(a),along=ax*dx+az*dz;
+      const ax=cos(a),az=sin(a),along=abs(ax*dx+az*dz);
       if(along<.958)continue;
       const z=32+1810*((i*.41421356)%1)**1.58;
       const width=10+z*.081;
@@ -128,8 +135,8 @@ function pharosLantern(ctx,lens,project){
     [hot,1.65,7,.46],[gold,1.71,8,.38],[cool,1.98,93,.17]
   ];
   function illumination(x,y,z){
-    const along=x*dx+z*dz;
-    if(!visibility||along<0)return 0;
+    if(!visibility)return 0;
+    const along=abs(x*dx+z*dz);
     const across=x*dz-z*dx,width=10+.09*along;
     return visibility*exp(-.5*(across*across+y*y)/(width*width));
   }

@@ -486,7 +486,7 @@ function compile(){
       if(side<-.08)alpha=0.;
       alpha*=.93+pow(1.-max(0.,side),2.)*.64;
       if(p.y<55.){
-        float lit=pow(clamp(dot(p.xz,lamp.xy)/max(r,.1),0.,1.),5.);
+        float lit=pow(min(1.,abs(dot(p.xz,lamp.xy))/max(r,.1)),5.);
         float glass=1.-smoothstep(14.,21.,abs(p.y));
         alpha*=mix(.46+.28*lit,.19+lit*.9,glass);
         col+=vec3(.57,.33,.12)*lit;
@@ -602,7 +602,7 @@ function drawCPU(){
     const depth=x*pose.s+z*pose.c;
     if(kind===1&&!flight&&depth<0||kind===0&&depth< -160-pose.up*1100-(flight?.shot.wide||0)*740)continue;
     if(kind===1&&!flight&&y<55){
-      const lit=max(0,(x*lantern.x+z*lantern.z)/max(.1,Math.hypot(x,z)))**5;
+      const lit=min(1,abs(x*lantern.x+z*lantern.z)/max(.1,Math.hypot(x,z)))**5;
       power*=lerp(.19+lit*.9,.46+.28*lit,ramp(14,21,abs(y)));
     }
     if(kind===0)y=Tide.wave(x,z,t,flight?.p||0)-lift;
