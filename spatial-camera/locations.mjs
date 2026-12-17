@@ -1,6 +1,11 @@
-import * as T from './vendor.mjs';
+import * as T from './vendor.mjs?v=r13a';
 const {sin,cos,PI}=Math;
 const tau=PI*2;
+export function worldLights(){
+ const hemi=new T.HemisphereLight(0xe1f7ff,0x586b8a,1);hemi.position.set(0,0,1);
+ const key=new T.DirectionalLight(),edge=new T.DirectionalLight(),lamp=new T.PointLight(0x8bd9ff,0,14,1.5);
+ return [hemi,key,edge,lamp];
+}
 export function makeWorld(scene){
  const sun=new T.Vector3(),sky=new T.Color(),rim=new T.Color(),fog=new T.Color();
  const U={capturing:{value:0},sun:{value:sun},sky:{value:sky},rim:{value:rim},mist:{value:fog},time:{value:0},dist:{value:0},mode:{value:0}};
@@ -182,8 +187,7 @@ export function makeWorld(scene){
  pointGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3));
  const grains=new T.Points(pointGeo,new T.PointsMaterial({color:0x84f9ff,transparent:true,opacity:.48,size:.014,depthWrite:false,blending:T.AdditiveBlending}));
  dock.add(grains);
- const hemi=new T.HemisphereLight(0xe1f7ff,0x586b8a,1);hemi.position.set(0,0,1);
- const key=new T.DirectionalLight(),edge=new T.DirectionalLight(),lamp=new T.PointLight(0x8bd9ff,0,14,1.5);
+ const [hemi,key,edge,lamp]=worldLights();
  scene.add(hemi,key,edge,lamp);
  const presets=[
    [0x344872,0xffbc8d,0xff974d,.97,1.46,.86], // first light

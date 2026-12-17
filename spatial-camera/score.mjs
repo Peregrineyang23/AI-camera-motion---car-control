@@ -1,6 +1,6 @@
 // A 90 BPM score. Six four-beat bars fit two eight-second chapters.
 // Create only the voices inside the look-ahead window, including on a seek.
-export const length=72;
+export const length=96;
 const beat=2/3, hz=n=>440*2**((n-69)/12);
 const chords=[
  [38,57,60,64,65],[34,53,57,60,62],[41,55,57,60,64],
@@ -10,13 +10,15 @@ const chords=[
  [34,53,57,60,62],[41,55,57,60,64],[36,55,60,62,64],
  [38,53,57,60,64],[34,53,57,60,65],[41,53,57,60,67]
 ];
-const db=[.68,.75,1,.8,.73,.58,.65,.54,.69];
+chords.splice(2,0,[36,52,55,60,64],[34,53,57,60,62],[38,53,57,60,65],[41,53,57,60,67]);
+chords.splice(8,0,[36,55,57,62,64],[34,53,57,60,62]);
+const db=[.68,.51,.63,.75,.78,1,.8,.73,.58,.65,.54,.69];
 export function score(ctx,dest){
  const notes=[];
  function note(t,n,a,d,attack=.01,pan=0,kind='sine',bend=0){
    notes.push({t,n,a,d,attack,pan,kind,bend});
  }
- for(let i=0;i<18;i++){
+ for(let i=0;i<chords.length;i++){
    const start=i*4,c=chords[i],section=i>>1,level=db[section];
    // Slow stereo swells over a deep pedal, with doubled partials.
    note(start,c[0],.097*level,5.1,.35);
@@ -28,8 +30,8 @@ export function score(ctx,dest){
    }
    for(let j=0;j<12;j++){
      const time=start+j*beat/2;
-     if(time>69)break;
-     if(j%3===0||section===2||section===3||section===6){
+     if(time>length-3)break;
+     if(j%3===0||section===5||section===3||section===6){
        const k=[2,1,3,4,2,3,1,3,4,2,3,1][j];
        const n=c[k]+(j===3||j===8?12:0),pan=Math.sin(time*.86)*.52;
        const g=level*(j%3?.026:.055);
@@ -37,21 +39,23 @@ export function score(ctx,dest){
        note(time,n+12,g*.27,.82,.008,pan);
        note(time+.5,n,g*.3,1.09,.012,-pan);
      }
-     if(time>=8&&time<39&&j%(section===2?2:4)===0){
+     if(time>=24&&time<63&&j%(section===5?2:4)===0){
        note(time,46,.093*level,.35,.008,0,'sine',-17);
        note(time,c[0],.044*level,.51,.03);
      }
-     if(section===2&&j%2)note(time,95,.012,.12,.007,-.22,'noise');
+     if(section===5&&j%2)note(time,95,.012,.12,.007,-.22,'noise');
    }
  }
  const air=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),samples=air.getChannelData(0);
  let seed=429;
  for(let i=0;i<samples.length;i++){seed=seed*16807%2147483647;samples[i]=seed/1073741824-1}
- for(const t of [8,16,20,24,32,40,48,56,64]){
+ for(const t of [8,12,16,20,24,32,40,44,48,56,64,72,80,88]){
    note(t-1,67,.053,2.28,1,-.13,'noise',12);
    note(t,32,.082,2.4,.05,0,'sine',-8);
  }
- for(const t of [43.95,54.7,61.95]){note(t,81,.032,1.15);note(t+.16,88,.026,1.48)}
+ for(const t of [67.95,78.7,85.95]){note(t,81,.032,1.15);note(t+.16,88,.026,1.48)}
+ // A call and response pans across the seats during the sound-field shot.
+ for(let i=0;i<8;i++) note(16.24+i*.46,[69,72,76,81,79,76,72,69][i],.055,1.33,.03,.86*Math.cos(i*1.36));
  notes.sort((a,b)=>a.t-b.t);
  function play(n,at,skip){
    const {pan,kind,attack,d,bend}=n;

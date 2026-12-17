@@ -15,7 +15,7 @@
 </script>
 <link rel="preload" href="./sedan.bin" as="fetch" crossorigin>
 <link rel="icon" href="./pharos.svg">
-<link rel="stylesheet" href="./pharos.css?v=drift1">
+<link rel="stylesheet" href="./pharos.css?v=orbit13">
 </head>
 <body>
 <div class="frame">
@@ -44,8 +44,11 @@
     <nav aria-label="作品" id="work">
       <div class="section-label"><span data-en="Selected works">精选作品</span><i></i><span class="edition">2026</span></div>
       <div class="entries">
-        <a class="project" href="./spatial-camera/">
-          <div class="thumb"><img src="./camera.jpg" alt="" width="480" height="300"></div>
+        <a class="project" id="camera-project" href="./spatial-camera/">
+          <div class="thumb">
+            <img src="./camera.jpg?v=orbit13" alt="" width="800" height="500">
+            <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./camera-orbit.mp4?v=orbit13"></video>
+          </div>
           <div><span class="category">01 <i></i> THREE.JS</span><h2 data-en="AI Spatial Camera">AI 空间运镜</h2></div>
           <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
         </a>
@@ -67,4 +70,5 @@
 <script src="./optics.js?v=lamp1"></script>
 <script src="./lantern.js?v=lamp2"></script>
 <script src="./beacon.js?v=coast1"></script>
+<script src="./camera-card.js?v=orbit13"></script>
 </body></html>

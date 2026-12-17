@@ -1,88 +1,14 @@
-import * as T from './vendor.mjs';
-import {makeWorld} from './locations.mjs?v=hdr1';
-import {soundtrack,length} from './score.mjs?v=hdr1';
+import * as T from './vendor.mjs?v=r13a';
+import {makeWorld,worldLights} from './locations.mjs?v=r13a';
+import {soundtrack,length} from './score.mjs?v=r13a';
 
-const chapters=[
- [
-  "晨光启程",
-  "FIRST LIGHT",
-  "清晨，第一束光掠过车身。",
-  "从出发到回家，电能去了哪里？"
- ],
- [
-  "舒适模式",
-  "CITY / COMFORT",
-  "驶入城区，切换到舒适模式。",
-  "频繁起步时，动力来得更柔和。"
- ],
- [
-  "运动模式",
-  "TUNNEL / SPORT",
-  "光影交错，切换到运动模式。",
-  "同样的踏板动作，动力响应更快。"
- ],
- [
-  "节能模式",
-  "COAST / ECO",
-  "沿着海岸，保持匀速。",
-  "节能模式让加速更温和，减少能耗。"
- ],
- [
-  "能量回收",
-  "ENERGY RECOVERY",
-  "松开加速踏板，电机开始发电。",
-  "回收强度越高，减速感越明显。"
- ],
- [
-  "即插即充",
-  "PLUG IN",
-  "抵达车位，接上左后方的充电口。",
-  "选择即插即充，电能随即流入电池。"
- ],
- [
-  "充电上限",
-  "BATTERY / LIMIT",
-  "透过车身，看底盘里的电池。",
-  "电量达到设定的上限，充电就会停止。"
- ],
- [
-  "预约充电",
-  "SCHEDULE",
-  "想晚一点开始？选择预约充电。",
-  "这里设定的是开始时间，并非充满的时间。"
- ],
- [
-  "整装待发",
-  "NEXT JOURNEY",
-  "何时开始，充到多少，都由你决定。",
-  "下一程，准备出发。"
- ]
-];
+const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["分区温控","CLIMATE / SEATS","主驾与副驾，可以分别设定温度。","清风拂面，座椅也能同时加热。"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","CITY / COMFORT","驶入城区，切换到舒适模式。","频繁起步时，动力来得更柔和。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
 const {PI,sin,cos,min,max}=Math,V=T.Vector3,rad=PI/180;
 const mix=(a,b,u)=>a+(b-a)*u;
 function smooth(a,b,t){const x=max(0,min(1,(t-a)/(b-a)));return x*x*(3-2*x)}
 // Time, bearing, elevation, radius, vertical lens angle, subject, screen offset, bank.
 // Shots join on action. Hard cuts change camera side without traversing the cabin.
-const cuts=[
- [0,   [20,0,11.4,24,0,0,.67,.09,0], [55,3,7.25,27,.06,0,.65,.06,0]],
- [5,   [76,4,7.25,26,.14,.35,.74,.04,-1],[112,4,7.64,25,-.18,.35,.69,0,0]],
- [8,   [143,9,8.3,26,0,0,.68,-.035,0],[110,3,7.2,26,0,0,.64,0,0]],
- [12,  [48,10,7.4,28,0,0,.6,.035,0],[12,4,6.44,29,.24,0,.58,.016,0]],
- [16,  [51,0,4.45,21,1.47,.78,.42,.045,-3],[79,1,4.12,24,1.22,.73,.46,.04,-1]],
- [19,  [32,-2,6.45,27,.2,0,.58,.03,-3],[5,1,5.63,28,0,0,.65,0,0]],
- [21.7,[-129,2,6.55,26,-.22,0,.62,0,1],[-164,6,9.6,23,0,0,.7,-.08,0]],
- [24,  [124,34,15.7,27,0,0,.64,-.075,0],[78,8,9.6,26,0,0,.68,.02,0]],
- [28.6,[63,6,8.9,25,.4,0,.64,.055,0],[40,2,7.15,26,0,0,.64,.06,0]],
- [32,  [152,5,7.4,25,0,0,.72,-.03,0],[116,22,6.8,27,0,0,.6,.018,0]],
- [35.8,[107,28,6.8,28,0,0,.54,.04,0],[67,45,7.8,24,0,0,.46,.04,0]],
- [40,  [122,12,8.15,26,-.51,.26,.72,.036,0],[112,8,6.32,23,-1.04,.67,.78,.045,0]],
- [43.1,[116,7,4.94,22,-2.01,.91,.93,.045,0],[99,11,5.35,22,-1.91,.78,.79,.048,0]],
- [46.75,[115,17,6.65,29,-.6,.12,.67,.05,0],[82,49,7.25,27,0,0,.56,.056,0]],
- [52,  [77,56,7.6,25,0,0,.45,.06,0],[95,73,7.96,25,0,0,.42,.055,0]],
- [56,  [116,39,7.7,27,-.19,0,.6,.063,0],[153,10,7.39,26,-.31,0,.7,.055,0]],
- [61,  [113,4,7.7,27,-.38,.15,.66,.024,0],[94,5,8.36,27,-.32,.1,.63,.025,0]],
- [64,  [55,7,7.52,26,.07,0,.68,.052,0],[22,2,8.8,24,0,0,.66,0,0]]
-];
+const cuts=[[0,[20,0,11.4,24,0,0,0.67,0.09,0],[55,3,7.25,27,0.06,0,0.65,0.06,0]],[5,[76,4,7.25,26,0.14,0.35,0.74,0.04,-1],[112,4,7.64,25,-0.18,0.35,0.69,0,0]],[8,[39,68,6.32,28,-0.06,0,0.68,0.045,1],[18,53,4.92,29,-0.14,0,0.74,0.051,0]],[11.75,[67,39,4.62,26,-0.01,0.15,0.73,0.04,-1],[38,38,4.68,26,-0.06,0.19,0.76,0.05,0]],[16,[173,77,5.37,32,-0.22,0,0.7,0.025,0],[202,66,4.78,32,-0.24,0.05,0.77,0.047,0]],[20,[148,50,4.12,28,0.24,0,0.8,0.05,1],[185,43,4.25,27,0.19,0,0.8,0.025,0]],[24,[143,9,8.3,26,0,0,0.68,-0.035,0],[110,3,7.2,26,0,0,0.64,0,0]],[28,[48,10,7.4,28,0,0,0.6,0.035,0],[12,4,6.44,29,0.24,0,0.58,0.016,0]],[32,[157,43,13,36,3.1,0,0.25,0.022,0],[174,29,11.54,36,3.1,0,0.24,0.038,0]],[36,[125,39,14.1,37,2.23,0,0.32,0.028,-1],[152,33,13,37,3.1,0,0.24,0.062,0]],[40,[51,0,4.45,21,1.47,0.78,0.42,0.045,-3],[79,1,4.12,24,1.22,0.73,0.46,0.04,-1]],[43,[32,-2,6.45,27,0.2,0,0.58,0.03,-3],[5,1,5.63,28,0,0,0.65,0,0]],[45.7,[-129,2,6.55,26,-0.22,0,0.62,0,1],[-164,6,9.6,23,0,0,0.7,-0.08,0]],[48,[124,34,15.7,27,0,0,0.64,-0.075,0],[78,8,9.6,26,0,0,0.68,0.02,0]],[52.6,[63,6,8.9,25,0.4,0,0.64,0.055,0],[40,2,7.15,26,0,0,0.64,0.06,0]],[56,[152,5,7.4,25,0,0,0.72,-0.03,0],[116,22,6.8,27,0,0,0.6,0.018,0]],[59.8,[107,28,6.8,28,0,0,0.54,0.04,0],[67,45,7.8,24,0,0,0.46,0.04,0]],[64,[122,12,8.15,26,-0.51,0.26,0.72,0.036,0],[112,8,6.32,23,-1.04,0.67,0.78,0.045,0]],[65.47999999999999,[129,6,4.42,10.2,-1.943,0.787,0.914,0.032,0],[103,5,4.55,10.75,-1.949,0.85,0.884,0.028,0]],[68.55,[119,9,5.72,19,-1.906,0.803,0.851,0.05,0],[110,14,6.45,25,-0.906,0.434,0.801,0.051,0]],[70.75,[115,17,6.65,29,-0.6,0.12,0.67,0.05,0],[82,49,7.25,27,0,0,0.56,0.056,0]],[76,[77,56,7.6,25,0,0,0.45,0.06,0],[95,73,7.96,25,0,0,0.42,0.055,0]],[80,[116,39,7.7,27,-0.19,0,0.6,0.063,0],[153,10,7.39,26,-0.31,0,0.7,0.055,0]],[84.55,[119,6,4.38,11.1,-1.935,0.84,0.91,0.035,0],[127,7,4.96,14.8,-1.86,0.78,0.85,0.05,0]],[88,[55,7,7.52,26,0.07,0,0.68,0.052,0],[22,2,8.8,24,0,0,0.66,0,0]]];
 // Store the vertical half-angle tangent and the centre of projection in
 // normalized device coordinates. This includes the off-axis HMI composition.
 function shotPose(t,w,h){
@@ -124,7 +50,7 @@ function aim(cam,q,w,h){
  cam.setViewOffset(w,h,-w*cx,-h*cy,w,h);
  cam.updateMatrixWorld();
 }
-function hardware(scene){
+function hardware(scene,mechanics,car,beacon){
  const pack=new T.Group(),station=new T.Group();
  scene.add(pack,station);
  const basic=color=>new T.MeshBasicMaterial({color});
@@ -171,18 +97,65 @@ function hardware(scene){
  }
  pack.add(cells,caps);
  const marker=rect(pack,amber,0,0,.438,.02,1.49,.019);
- const port=new V(-2.05,.91,.926),source=new V(-3.26,1.55,1.08);
  rect(station,metal,-3.37,1.55,.768,.27,.44,1.536);
  rect(station,dark,-3.214,1.55,.79,.049,.414,1.36);
  rect(station,neon,-3.27,1.77,.84,.038,.02,1.28);
  rect(station,neon,-3.183,1.55,1.34,.013,.277,.031);
- const wire=new T.CatmullRomCurve3([source,new V(-2.93,1.68,.74),new V(-2.57,1.66,.25),new V(-2.23,1.49,.37),new V(-2.07,1.31,.884),port]);
- add(station,new T.CylinderGeometry(.081,.062,.29,32),metal,-2.05,1.051,.926);
- add(station,new T.CylinderGeometry(.075,.084,.105,32),dark,-2.05,1.188,.926);
- add(station,new T.CylinderGeometry(.055,.071,.093,32),metal,-2.05,1.269,.926);
- for(const y of [.953,1.163]){
-   const ring=add(station,new T.TorusGeometry(y<1?.098:.067,.012,8,44),neon,-2.05,y,.926);ring.rotation.x=PI/2;
- }
+ // Shared by the live charge control and the guided shot. Dimensions in metres.
+// Match the inlet plane so the skirt covers the AC and DC contacts together.
+ const port=new V(-1.97,.761,.887),source=new V(-3.26,1.55,1.08);
+ const normal=new V(-.18,.924,.337).normalize();
+ const lead=new T.Group(),plug=new T.Group();station.add(lead);lead.add(plug);
+ const outlet=(()=>{
+  const black=new T.MeshStandardMaterial({color:0x17171b,metalness:.11,roughness:.49});
+  const silver=new T.MeshStandardMaterial({color:0x969597,metalness:.60,roughness:.355});
+  const right=new V(-1,-.194,0).normalize(),up=normal.clone().cross(right).normalize();
+  const frame=new T.Matrix4().makeBasis(right,up,normal);
+  const seal=new T.Shape().moveTo(-.019,.052).lineTo(.022,.052)
+   .bezierCurveTo(.04,.048,.041,.012,.023,.001).quadraticCurveTo(.019,-.002,.024,-.005)
+   .bezierCurveTo(.04,-.012,.04,-.047,.016,-.047).lineTo(-.015,-.047)
+   .bezierCurveTo(-.039,-.047,-.039,-.014,-.021,-.005).quadraticCurveTo(-.017,-.002,-.021,.001)
+   .bezierCurveTo(-.037,.012,-.037,.045,-.019,.052);
+  const backing=add(plug,new T.ExtrudeGeometry(seal,{depth:.02,bevelSize:.002,bevelThickness:.003,bevelSegments:3,curveSegments:10}),black);
+  backing.quaternion.setFromRotationMatrix(frame);
+  const pad=add(plug,new T.SphereGeometry(1,32,16),new T.MeshStandardMaterial({color:0x636265,metalness:.29,roughness:.46}));
+  pad.quaternion.copy(backing.quaternion);pad.scale.set(.031,.027,.01);
+  pad.position.copy(normal).multiplyScalar(.019).addScaledVector(up,-.019).addScaledVector(right,.0015);
+  // Smooth curved shell with a narrower satin spine and a separate elastomer boot.
+  const start=up.clone().multiplyScalar(.021).addScaledVector(normal,.012);
+  const line=new T.CatmullRomCurve3([start,start.clone().addScaledVector(normal,.029),
+    new V(.004,.070,.037),new V(.025,.097,.028),new V(.065,.130,-.003),
+    new V(.107,.161,-.045),new V(.135,.18,-.077)]);
+  const point=line.getPointAt(1),axis=line.getTangentAt(1);
+  const rings=[[0,.033,.032],[.13,.035,.031],[.26,.034,.029],[.42,.029,.023],[.56,.024,.021],[.8,.022,.0205],[1,.021,.020]];
+  const count=32,steps=32,coords=[],index=[],shades=[];
+  let cross=right.clone();
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,p=line.getPointAt(t),n=line.getTangentAt(t);
+   cross.addScaledVector(n,-n.dot(cross)).normalize();
+   const vertical=n.clone().cross(cross);
+   const b=rings.findIndex(a=>a[0]>=t&&a[0]>0),a=b-1;
+   const k=(t-rings[a][0])/(rings[b][0]-rings[a][0]);
+   const r=j=>rings[a][j]+k*(rings[b][j]-rings[a][j]);
+   for(let j=0;j<count;j++){
+    const theta=(j-8)*2*Math.PI/count;
+    const v=p.clone().addScaledVector(cross,r(1)*Math.cos(theta)).addScaledVector(vertical,r(2)*Math.sin(theta));
+    coords.push(v.x,v.y,v.z);
+    if(i===steps)continue;
+    const u=i*count+j,w=i*count+(j+1)%count;
+    (j>=10&&j<22?shades:index).push(u,w,u+count,u+count,w,w+count);
+   }
+  }
+  const shell=new T.BufferGeometry();
+  shell.setAttribute('position',new T.Float32BufferAttribute(coords,3));shell.setIndex(index.concat(shades));
+  shell.addGroup(0,index.length,0);shell.addGroup(index.length,shades.length,1);shell.computeVertexNormals();
+  add(plug,shell,[black,silver]);
+  const collar=add(plug,new T.CylinderGeometry(.0165,.0215,.033,32),black);
+  collar.position.copy(point).addScaledVector(axis,.015);collar.quaternion.setFromUnitVectors(new V(0,1,0),axis);
+  return point.clone().add(port).addScaledVector(axis,.029);
+ })();
+ const wire=new T.CatmullRomCurve3([source,new V(-3.01,1.63,.61),new V(-2.55,1.69,.135),new V(-1.91,1.52,.148),new V(-1.68,1.23,.423),outlet.clone().add(new V(.052,.035,-.069)),outlet]);
+
  const flow={coverage:{value:1},time:{value:0},power:{value:0}};
  function energy(parent,curve,thick){
    add(parent,new T.TubeGeometry(curve,92,thick,18,false),new T.ShaderMaterial({
@@ -201,19 +174,49 @@ function hardware(scene){
      }`
    }));
  }
- energy(station,wire,.038);
+ energy(lead,wire,.016);
+ const cable=lead.children.at(-1),path=cable.geometry.attributes.position,uv=cable.geometry.attributes.uv;
+ cable.frustumCulled=false;
+ const baseLine=path.array.slice(),delta=new V();
+ let lastShift='';
+ function dock(t,amount,bodyZ){
+   // Seek and pause are deterministic. The same absolute time drives both the
+   // geometry and the energy trace; disconnect before the lid starts to close.
+   const raised=smooth(41.64,42.66,t)*(1-smooth(62.05,63.38,t));
+   const seated=smooth(43.04,43.73,t)*(1-smooth(60.69,61.65,t));
+   const present=t>=42.68&&t<62.03&&amount>.75;
+   lead.visible=present;
+   const returnMix=smooth(.55,.73,amount);
+   const home=returnMix===1?0:mechanics.info().valuesUser;
+   mechanics.movie(100*raised*returnMix+home*(1-returnMix),present?seated:0);
+   if(!present)return;
+   const away=1-seated;
+   delta.copy(normal).multiplyScalar(.221*away);
+   const lift=1-smooth(42.68,43.09,t)+smooth(61.60,62.03,t);
+   delta.x+=car.position.x-.34*lift;delta.y+=car.position.y;delta.z+=bodyZ+car.position.z-.087*away-.49*lift;
+   plug.position.copy(port).add(delta);
+   const key=delta.toArray().join(',');
+   if(lastShift===key)return;
+   lastShift=key;
+   for(let j=0;j<path.count;j++){
+     const influence=smooth(.59,.959,uv.getX(j)),k=3*j;
+     path.setXYZ(j,baseLine[k]+delta.x*influence,baseLine[k+1]+delta.y*influence,baseLine[k+2]+delta.z*influence);
+   }
+   path.needsUpdate=true;
+ }
+
  const wireIn=new T.Group();pack.add(wireIn);
  energy(wireIn,new T.CatmullRomCurve3([port,new V(-1.9,.63,.65),new V(-1.75,.11,.34),new V(-1.21,0,.34)]),.022);
  const regen=new T.Group();pack.add(regen);
  for(const s of [-1,1]){
    energy(regen,new T.CatmullRomCurve3([new V(1.48,s*.79,.35),new V(1.52,s*.44,.43),new V(1.3,s*.24,.39)]),.028);
-   const stripe=add(regen,new T.TorusGeometry(.339,.012,9,52),neon,1.48,.927*s,.345);stripe.rotation.x=PI/2;
+   const stripe=add(regen,new T.TorusGeometry(.333,.012,9,52),neon,1.48,.916*s,.336);stripe.rotation.x=PI/2;
  }
  const cyan=new T.Color(0x12efc6),empty=new T.Color(0x1d4353),color=new T.Color();
- const beacon=new T.PointLight(0x37fff8,1.9,2);beacon.position.set(-2.15,1.26,1.06);station.add(beacon);
+
  const stationMaterials=new Set();
  station.traverse(o=>{if(o.isMesh)stationMaterials.add(o.material)});
- return (t,limit,fade,amount)=>{
+ return (t,limit,fade,amount,bodyZ)=>{dock(t,amount,bodyZ);
    const cover=smooth(.55,.98,amount);
    flow.coverage.value=cover;
    for(const m of stationMaterials){
@@ -225,7 +228,7 @@ function hardware(scene){
    wireIn.visible=!regen.visible;
    flow.time.value=t;
    flow.power.value=t<40?1:smooth(43.75,44.5,t)*(1-smooth(54.4,54.85,t));
-   beacon.intensity=cover*(.25+flow.power.value*(1.36+.24*sin(t*8)));
+   beacon.intensity=+station.visible*cover*(.25+flow.power.value*(1.36+.24*sin(t*8)));
    if(pack.visible){
      const soc=t<40?64+smooth(33,39,t)*4:charge;
      for(let i=0;i<100;i++){
@@ -267,15 +270,16 @@ function landscape(renderer,cam,scene){
    renderer.clearDepth();
  };
 }
-function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighting:probes}){
+function production({experience,mechanics,optics,renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighting:probes},lighting,beacon){
  const exterior=new T.Scene(),rig=new T.Group();
  exterior.environment=scene.environment;
  const world=makeWorld(exterior),background=landscape(renderer,cam,exterior);
  const studio=scene.children.filter(o=>o.isLight).map(l=>[l,l.intensity]);
- const lighting=world.lights.map(l=>l.clone());
- const battery=hardware(rig);
- rig.add(...lighting);scene.add(rig);
+ const battery=hardware(rig,mechanics,car,beacon);
+ scene.add(rig);
  const parts=[],rollers=[];
+   probes.prepare(exterior,world);
+   car.userData.wheelCheck=()=>({runningGear:rollers.map(h=>({angle:h.rotation.y,caliperRotates:h.children.some(o=>o.material?.name==='Caliper')})),stationary:Object.keys(wheels).map(id=>car.getObjectByName('wheel_'+id).children.find(o=>o.material?.name==='Caliper')?.rotation.y)});
  const wheelArches=new Set(arch.map(o=>o.m.geometry));
  const shell=new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -299,18 +303,17 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighti
    if(!o.isMesh)continue;
 
    const materials=[o.material].flat();
-   if(materials.some(m=>m.isMeshPhysicalMaterial)||materials.length===2||materials.some(m=>m.name==='Geoextwindow0021Mtl')){
+   if(materials.some(m=>m.isMeshPhysicalMaterial)||materials.length===2||materials.some(m=>['Windshield','SideGlass','RearGlass','RoofGlass'].includes(m.name))){
      const ghost=o.clone();ghost.material=shell;ghost.renderOrder=12;body.add(ghost);xray.push(ghost);
    }
    if(!materials.some(m=>/Head_Lamp|Tail_Lamp/.test(m.name)))parts.push(o);
  }
- const solids=[...new Set(parts.flatMap(o=>[o.material].flat()))].map(m=>({m,alpha:m.opacity,transparent:m.transparent,write:m.depthWrite}));
  for(const [key,c] of Object.entries(wheels)){
    const group=car.getObjectByName('wheel_'+key),hub=new T.Group();
    hub.position.copy(c);scene.add(hub);hub.updateMatrixWorld(true);
    for(const o of [...group.children]){
      if(wheelArches.has(o.geometry)){parts.push(o);continue}
-     hub.attach(o);
+     if(o.material?.name==='Caliper')continue;hub.attach(o);
    }
    rollers.push(hub);
  }
@@ -334,35 +337,37 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighti
    rig.visible=true;cam.far=480;
  }
  function finish(){
-   rig.visible=false;cam.far=far;
+   mechanics.release();rig.visible=false;cam.far=far;
    for(const [l,n] of studio)l.intensity=n;
+   for(const l of lighting)l.intensity=0;
+   beacon.intensity=0;
    scene.environmentIntensity=homeIntensity;scene.environmentRotation.set(0,0,0);
    probes.reset();floor.material.uniforms.strength.value=1;
    lamps.Head_Lamp.emissiveIntensity=head;lamps.Head_Lamp.color.copy(color);
    lamps.Tail_Lamp.emissiveIntensity=tail;body.position.z=base;
    for(const hub of rollers)hub.rotation.y=0;
-   for(const part of parts)part.visible=true;
+   for(const part of parts)part.visible=!part.userData.closed&&(part.name!=='HingeCarpet'||mechanics.info().values.fold>0);
    for(const ghost of xray)ghost.visible=false;
    opacity(0);renderer.autoClear=true;
  }
- function opacity(reveal){
-   for(const {m,alpha,transparent,write} of solids){
-     const blend=transparent||reveal>0;
-     if(m.transparent!==blend){m.transparent=blend;m.needsUpdate=true}
-     m.depthWrite=!reveal&&write;m.opacity=alpha*(1-reveal)**2;
-   }
- }
- function draw(t,state,w,h,q,amount,extra){
-   const id=min(8,Math.floor(t/8));
+ // Keep the exact same material program and light counts through all camera cuts.
+ // A continuous scan reveals the hologram and the cells without a transparent
+ // permutation of every vehicle material at the first regenerative stop.
+ function opacity(reveal){experience.scan(reveal)}
+ function draw(clock,state,w,h,q,amount,extra){
+   const chapter=min(chapters.length-1,Math.floor(clock/8));
+   // Source locations retain their original lighting and charge cue times.
+   const id=[0,0,0,1,1,2,3,4,5,6,7,8][chapter];
+   const t=clock-(chapter<3?0:chapter<5?16:24);
    aim(cam,q,w,h);
    // Accelerate from rest. Roll a little farther while decelerating on return.
    const travel=[11*(t<1.6?t*t/3.2:t-.8),t*9,t*23+.45*(t-16)**2,t*16,16*(t-32)-.85*(t-32)**2,0,0,0,0][id]+extra;
    const reveal=(smooth(33,35.5,t)*(1-smooth(38.5,40,t))+smooth(46.8,49.7,t)*(1-smooth(56.05,58.4,t)))*smooth(.4,1,amount);
    opacity(reveal);
-   for(const part of parts)part.visible=reveal<.995;
+   for(const part of parts)part.visible=reveal<.995&&!part.userData.closed&&(part.name!=='HingeCarpet'||mechanics.info().values.fold>0);
    for(const ghost of xray)ghost.visible=reveal>0;
    shell.uniforms.strength.value=reveal;shell.uniforms.cut.value=1.48*(1-reveal);
-   const angle=travel/.345;
+   const angle=travel/.336;
    for(const hub of rollers)hub.rotation.y=angle-Math.atan2(sin(angle),cos(angle))*(1-smooth(0,.35,amount));
    body.position.z=base+(id<5?.004*sin(travel*1.24)*amount:0);
    lamps.Head_Lamp.emissiveIntensity=mix(head,3,amount);
@@ -370,9 +375,9 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighti
    lamps.Tail_Lamp.emissiveIntensity=mix(tail,1.65,amount);
    for(const {lamp,front,side} of lights){
      const v=cam.position.clone().sub(lamp.position).normalize();
-     lamp.material.opacity=amount*(id===2||id===4?.92:.42)*smooth(.05,.64,v.x*(front?1:-1)+v.y*side*.41)*smooth(-.4,-.04,v.y*side);
+     lamp.material.opacity=(chapter===1||chapter===2?0:front?0:amount)*(id===2||id===4?.92:.42)*smooth(.05,.64,v.x*(front?1:-1)+v.y*side*.41)*smooth(-.4,-.04,v.y*side);
    }
-   flare.visible=id===0&&amount>0;flare.material.opacity=.52*amount;
+   flare.visible=chapter===0&&amount>0;flare.material.opacity=.52*amount;
    flare.position.copy(cam.position).addScaledVector(new V(-.754,-.657,.137),90);
    probes.set(exterior,world,id,amount,travel);
    world(t,id,travel,cam);
@@ -383,12 +388,14 @@ function production({renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighti
      light.position.copy(source.position);light.color.copy(source.color);light.intensity=source.intensity*amount;
    });
    floor.material.uniforms.strength.value=1-smooth(.03,.55,amount);
-   const soc=battery(t,state.limit,reveal,amount);
+   const soc=battery(t,state.limit,reveal,amount,body.position.z);
    try{
-     background(amount,q);
+     experience.movie(clock,amount);
+     optics.update(cam,t*1000,{mode:optics.config.auto?(id===2||id===4?3:2):optics.config.mode,tail:optics.config.auto||optics.config.tail,fog:!optics.config.auto&&optics.config.fog,turn:0,gain:id===2||id===4?.86:.47,factor:(1-reveal)*experience.lightGain()});
+      background(amount,q);
      renderer.render(scene,cam);
    }finally{renderer.autoClear=true}
-   return {id,soc,reveal,eye:cam.position.toArray(),pose:q,amount};
+   return {id:chapter,location:id,soc,reveal,eye:cam.position.toArray(),pose:q,amount};
  }
  const white=new T.Color().setScalar(.75);
  return {start,finish,draw};
@@ -402,6 +409,14 @@ const symbols={
 };
 const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="'+symbols[id]+'"/></svg>';
 export function createFilm(engine){
+ // Three.js includes the number of lights of each type in its program key.
+ // Register these once with zero intensity, outside the hideable movie rig,
+ // so entering or leaving the tour reuses the vehicle's compiled materials.
+ const lighting=worldLights(),beacon=new T.PointLight(0x37fff8,0,2);
+ beacon.position.set(-2.15,1.26,1.06);
+ const lamps=new T.Group();
+ for(const light of lighting)light.intensity=0;
+ lamps.add(...lighting,beacon);engine.scene.add(lamps);
  const {renderer}=engine,canvas=renderer.domElement,viewport=canvas.parentNode;
  const app=document.getElementById('app'),stage=document.getElementById('stage');
  const root=document.createElement('div');
@@ -418,7 +433,7 @@ export function createFilm(engine){
  stage.append(root);
  const el=name=>root.querySelector('.film-'+name);
  const playback=el('playback');
- const ui=[...app.querySelectorAll('header,footer,#menus,.toolbar,#caption,#fx')];
+ const ui=[...app.querySelectorAll('header,#menus,.toolbar,#caption,#fx')];
  let rig,ctx,pcm,fetching,live=false,active=false,muted=false,mixBus,position=0,epoch=0;
  let last=-1,width=0,height=0,state,filmFrame,home,entry,returning,session=0;
  const now=()=>performance.now()/1000;
@@ -483,7 +498,7 @@ export function createFilm(engine){
  }
  function changeView(dx,dy,pan,zoom=0){
    const q=inspect(),id=filmFrame.id;
-   const station=id>=5&&id<=7;
+   const station=id>=8&&id<=10;
    if(pan){
      q.cx=clamp(q.cx+dx/width,-.35,.35);
      q.cy=clamp(q.cy+dy/height,-.35,.35);
@@ -494,14 +509,14 @@ export function createFilm(engine){
      q.focus*=Math.exp(-Math.hypot(dx,dy)*rate*1.8);
    }
    const near=station?4.24:engine.minRadius;
-   const far=id===2?7.05:id>=5?13.6:18;
+   const far=id===5?7.05:id>=8?13.6:18;
    q.r=clamp(q.r*Math.exp(zoom),near,max(far,look.origin.r));
-   const ceiling=id===2?Math.asin(min(1,5.55/q.r)):1.42;
+   const ceiling=id===5?Math.asin(min(1,5.55/q.r)):1.42;
    q.pitch=clamp(q.pitch,-Math.asin(.52/q.r),min(1.42,ceiling));
  }
  function load(){
    if(!ctx)return Promise.resolve(null);
-   if(!fetching)fetching=fetch('./guide.mp3?v=en1').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
+   if(!fetching)fetching=fetch('./guide.mp3?v=r13a').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
      .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b).catch(()=>{fetching=null;return null});
    return fetching;
  }
@@ -542,7 +557,7 @@ export function createFilm(engine){
    }
    if(!look&&el('tag').textContent!==line[1])el('tag').textContent=line[1];
    el('readout').textContent=[
-     '循光而行  ·  纯电之旅','平顺起步','灵敏响应','温和输出',
+     '循光而行  ·  纯电之旅',local<4?'双区送风   19°  /  26°':'主驾加热   3 档',local<4?'全车均衡  →  主驾':'内饰氛围灯   ·   紫藤','平顺起步',local<4?'车道居中  ·  模拟':'跟车距离   2 → 4 档  ·  模拟','灵敏响应','温和输出',
      '动能 → 电能','左后充电口  ·  连接示意',
      (soc===state.limit?'已达上限  '+soc+'%  ·  充电停止':'电量 '+soc+'%   /   上限 '+state.limit+'%'),
      '预约启动  '+String(state.hour).padStart(2,'0')+':00',''
@@ -557,11 +572,11 @@ export function createFilm(engine){
  function show(t){
    size();
    const target=shotPose(t,width,height),origin=controlPose(home,viewport,width,height);
-   const incoming=min(1,t/entry),outgoing=smooth(69.55,length,t);
+   const incoming=min(1,t/entry),outgoing=smooth(93.55,length,t);
    if(t<entry){
      draw(t,bridge(origin,target,incoming),smooth(.1,.94,incoming),smooth(0,.38,incoming),smooth(.32,.49,incoming));
-   }else if(t>69.55){
-     draw(t,bridge(target,origin,(t-69.55)/(length-69.55)),1-outgoing,1-smooth(71.05,length,t),1-smooth(70.55,71.12,t));
+   }else if(t>93.55){
+     draw(t,bridge(target,origin,(t-93.55)/(length-93.55)),1-outgoing,1-smooth(95.05,length,t),1-smooth(94.55,95.12,t));
    }else draw(t,target,1,1,1);
  }
  function current(){return live?min(length,mixBus?mixBus.time():position+now()-epoch):position}
@@ -587,12 +602,12 @@ export function createFilm(engine){
    epoch=now();setPlaying(true);
  }
  function seek(t){
-   if(!active||returning)return;
+   if(!active||launching||returning)return;
    const was=live||look?.resume;clearLook();stop();position=min(length-.01,max(0,t));show(position);if(was)play();
  }
  function finish(){
    if(!active)return;
-   clearLook();stop();active=launching=false;session++;last=-1;returning=null;
+   clearLook();stop();active=false;preparing(false);session++;last=-1;returning=null;
    rig?.finish();root.hidden=true;app.classList.remove('guiding');app.style.removeProperty('--retract');
    for(const node of ui)node.inert=home.inert.get(node);
    canvas.style.top=canvas.style.height=canvas.style.clipPath=canvas.style.maskImage='';
@@ -605,32 +620,65 @@ export function createFilm(engine){
    clearLook();
    if(!from||from.unfold<.005){finish();return}
    const t=from.time,arc=Math.abs(turn(from.pose,home.pose));
-   const speed=live?[11*min(1,t/1.6),9,23+.9*(t-16),16,16-1.7*(t-32),0,0,0,0][from.id]:0;
+   const speed=live?[11*min(1,t/1.6),11,11,9,9,23+.9*(t-40),16,16-1.7*(t-56),0,0,0,0][from.id]:0;
    const duration=(1.3+.34*arc)*Math.sqrt(from.unfold);
    returning={start:now(),duration,from,speed};
    position=t;setPlaying(false);playback.disabled=true;mixBus?.mute(true);
    const bus=mixBus;mixBus=null;if(bus)setTimeout(()=>bus.stop(),175);
  }
+ // PMREM capture and the first pass through the vehicle shaders can still
+ // be queued on the GPU after render() returns. Do not advance the narration
+ // until those commands complete. Poll without blocking input or the UI.
+ function waitForFirstFrame(ticket){
+   const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(!sync)return Promise.resolve();
+   gl.flush();
+   const deadline=now()+7;
+   return new Promise(resolve=>{
+     function check(){
+       if(ticket===session&&now()<deadline&&gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED){
+         requestAnimationFrame(check);return;
+       }
+       gl.deleteSync(sync);resolve();
+     }
+     requestAnimationFrame(check);
+   });
+ }
+ function preparing(busy){
+   launching=busy;
+   document.getElementById('tourText').textContent=busy?'准备场景…':'自动讲解';
+   document.getElementById('tour').setAttribute('aria-busy',String(busy));
+ }
  function open(options){
    if(active)return;
    const ticket=++session;
    home=engine.capture();home.inert=new Map(ui.map(node=>[node,node.inert]));
-   active=launching=true;state=options;position=width=height=0;filmFrame=null;
+   active=true;preparing(true);state=options;position=width=height=0;filmFrame=null;
    playback.disabled=false;root.removeAttribute('data-paused');
    try{
      try{ctx??=new AudioContext()}catch{}
      const sound=ctx?.resume().catch(()=>{});
      const voice=load();
-     rig??=production(engine);rig.start();
+     const first=!rig;
+     rig??=production(engine,lighting,beacon);rig.start();
      entry=2.14+Math.abs(turn(home.pose,shotPose(0,1,1)))*.47;
      for(const node of ui)node.inert=true;
      app.classList.add('guiding');root.hidden=false;el('back').focus({preventScroll:true});
+     if(first){
+       // Exercise the open-port materials before the macro shot. The same
+       // task restores the real starting pose before the canvas is presented.
+       size();
+       const box=renderer.getScissor(new T.Vector4()),scissor=renderer.getScissorTest();
+       renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
+       try{rig.draw(68,state,width,height,shotPose(68,width,height),1,0)}
+       finally{renderer.setScissor(box);renderer.setScissorTest(scissor)}
+     }
      show(0);
-     // Warm up both lighting paths while the original frame is still on screen.
      const ready=Promise.all([sound,voice]);
-     Promise.race([ready,new Promise(resolve=>setTimeout(resolve,160))]).then(()=>{
+     const audioReady=Promise.race([ready,new Promise(resolve=>setTimeout(resolve,550))]);
+     Promise.all([audioReady,waitForFirstFrame(ticket)]).then(()=>{
        if(ticket!==session||returning)return;
-       launching=false;
+       preparing(false);
        if(!document.hidden)play();
        else stop();
        if(!pcm||ctx?.state!=='running'){
@@ -662,7 +710,7 @@ export function createFilm(engine){
    }else if(width!==stage.clientWidth||height!==stage.clientHeight)show(position);
  }
  function toggle(){
-   if(!active||returning||contacts.size)return;
+   if(!active||launching||returning||contacts.size)return;
    if(look)rejoin();
    else if(live)stop();
    else play();
@@ -676,7 +724,7 @@ export function createFilm(engine){
    el('mute').setAttribute('aria-label',muted?'打开声音':'静音');
  };
  root.addEventListener('click',e=>e.stopPropagation());
- const onScene=e=>active&&!returning&&e.target===stage;
+ const onScene=e=>active&&!launching&&!returning&&e.target===stage;
  const distance=([a,b])=>max(1,Math.hypot(a.x-b.x,a.y-b.y));
  stage.addEventListener('pointerdown',e=>{
    if(!onScene(e)||e.button>2||contacts.size>=2)return;
@@ -728,6 +776,6 @@ export function createFilm(engine){
  });
  window.addEventListener('pagehide',finish);
  return {open,close,tick,seek,toggle,get active(){return active},
-   info:()=>({...filmFrame,active,playing:live,muted,voice:!!pcm,time:current(),returning:!!returning,
+   info:()=>({...filmFrame,wheels:engine.model.userData.wheelCheck?.(),active,playing:live,muted,voiceSeconds:pcm?.duration,voice:!!pcm,time:current(),returning:!!returning,
      inspecting:!!look,rejoining:!!joining,idleRemaining:look?.resume&&!contacts.size?max(0,look.deadline-now()):null})};
 }

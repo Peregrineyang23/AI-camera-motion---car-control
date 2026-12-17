@@ -1,5 +1,5 @@
 // Model space in metres. +X front, +Y left, +Z up. Eye orbits about the centre.
-import { Vector3 as V, PerspectiveCamera, Box3 } from './vendor.mjs';
+import { Vector3 as V, PerspectiveCamera, Box3 } from './vendor.mjs?v=r13a';
 const tau=Math.PI*2, rad=Math.PI/180;
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -11,70 +11,16 @@ export function setCamera(cam,q){
   cam.position.copy(eye(q));cam.up.set(0,0,1);cam.lookAt(aim(q));
   cam.fov=q.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
 }
-// The labels describe intent. None of the examples contains camera coordinates or transitions.
-const training={
-  drive:'驾驶模式 舒适驾驶 平稳行驶 标准模式 日常出行 动力响应 方向盘 转向手感 缓行模式 油门踏板 自动驻车 全车 外观 车漆 车身颜色 前方整车',
-  sport:'运动模式 性能模式 极速运动 赛道 弹射起步 加速 动力增强 超车 boost sport',
-  eco:'节能模式 经济驾驶 续航优先 能量回收 动能回收 省电 低能耗 eco',
-  ride:'悬架调节 空气悬挂 车高 车身高度 底盘升降 调整离地间隙 减震 避震器 阻尼 降低底盘 抬高车身 悬架侧视',
-  charge:'充电 充电口 充电枪 左后充电接口 充电盖 充电上限 预约充电 补能 直流快充 慢充 交流电 流量 充电桩 电量 电池预热',
-  front:'前灯 前大灯 近光灯 远光灯 车头 前备箱 日间行车灯 大灯高度 自适应远光 迎宾灯 前雾灯',
-  rear:'车尾 尾灯 后雾灯 制动灯 刹车灯 倒车灯 后备箱 行李厢 后挡风 后视角 后尾门',
-  fl:'左前轮 左前胎压 左前轮胎 前左轮 胎压监测 左前刹车盘',
-  fr:'右前轮 右前胎压 右前轮胎 前右轮 右前刹车盘',
-  rl:'左后轮 左后胎压 左后轮胎 后左轮 左后刹车盘',
-  rr:'右后轮 右后胎压 右后轮胎 后右轮 右后刹车盘',
-  roof:'车顶 天窗 车顶行李架 遮阳帘 全景天幕 俯视 鸟瞰 玻璃车顶',
-  left:'左侧 左侧车门 主驾车门 左后视镜 左车窗 驾驶门 主驾驶侧 左侧迎宾 左门',
-  right:'右侧 右侧车门 副驾车门 右后视镜 右车窗 副驾驶侧 右侧迎宾 右门'
-};
 export const names={drive:'整车前侧',sport:'低位前侧',eco:'高位前侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
-export const labels=Object.keys(training);
-const normalize=text=>text.toLowerCase().replace(/[\s，。、“”！,.!?]/g,'').slice(0,80);
-function features(text){
-  const a=new Map(),s=normalize(text);
-  for(let n=1;n<=3;n++)for(let i=0;i<=s.length-n;i++)a.set(s.slice(i,i+n),[0,.55,1.45,1.8][n]);
-  return a;
-}
-// Supervised character n-gram TF-IDF nearest-neighbour classifier. Retrain in the browser.
-export function train(extra=[]){
-  const rows=Object.entries(training).flatMap(([id,t])=>t.split(' ').map(text=>({id,text}))).concat(extra);
-  const df=new Map();
-  for(const row of rows){
-    row.vec=features(row.text);
-    for(const key of row.vec.keys())df.set(key,(df.get(key)||0)+1);
-  }
-  function encode(v){
-    let n=0;
-    for(const [k,x] of v){const w=x*Math.log(1+rows.length/(df.get(k)||rows.length));v.set(k,w);n+=w*w}
-    for(const [k,x] of v)v.set(k,x/(Math.sqrt(n)||1));return v;
-  }
-  rows.forEach(r=>encode(r.vec));
-  return text=>{
-    const q=encode(features(text)),scores={};
-    for(const row of rows){
-      let score=0;
-      for(const [k,x] of row.vec)score+=x*(q.get(k)||0);
-      if(normalize(text)===normalize(row.text))score=1;
-      const arr=scores[row.id]??=[];arr.push(score);
-    }
-    const ranking=labels.map(id=>{
-      const s=scores[id].sort((a,b)=>b-a);return {id,sim:s[0],vote:s[0]+.12*s[1]+.05*s[2]};
-    }).sort((a,b)=>b.vote-a.vote);
-    const a=ranking[0],b=ranking[1],match=extra.findLast(r=>normalize(r.text)===normalize(text));
-    if(match)return {id:match.id,similarity:1,learned:true};
-    const reject=a.sim<.32||(a.sim<.93&&a.vote-b.vote<.03);
-    return {id:reject?'drive':a.id,similarity:a.sim,reject};
-  };
-}
 export const wheelKeys=['fl','fr','rl','rr'];
 export function landmarks(box,wheels){
   const half=box.getSize(new V()).multiplyScalar(.5);
   const front=new V(half.x*.88,0,.76),back=new V(-half.x*.88,0,.86);
-  const charge=new V(-half.x*.865,half.y*.86,.94);
+  const charge=new V(-1.952,.765,.91);
   const zones={
+    footwell:[new V(.17,0,.61),[-1,.1,2]],defrost:[new V(.25,0,.82),[0,1,1]],climate:[new V(-.19,0,.74),[1,.46,2]], seatRight:[new V(-.16,-.12,.66),[1,-1,1]], seatRear:[new V(-.57,0,.64),[1,0,2]],seat:[new V(-.16,.12,.66),[1,1,1]], sound:[new V(-.24,0,.74),[-1,0,10]], ambient:[new V(-.14,0,.65),[-1,.5,1.6]], assist:[new V(2.9,0,.28),[-1,.44,.68]],
     drive:[pivot, [1,1.16,.35]],sport:[pivot,[1,1.52,.16]],eco:[pivot,[1,1.32,.65]],
-    ride:[new V(0,0,.65),[.04,1,.11]],charge:[charge,[-.94,1,.4]],
+    ride:[new V(0,0,.65),[.04,1,.11]],charge:[charge,[-.92,1,.22]],
     front:[front,[1,.45,.26]],rear:[back,[-1,.47,.28]],
     roof:[new V(0,0,1.38),[.1,1,2.85]],left:[new V(.15,.77,.84),[.15,1,.23]],right:[new V(.15,-.77,.84),[.15,-1,.23]]
   };
@@ -97,10 +43,17 @@ export function director(box=sampleBox,wheels=sampleWheels){
   }
   function plan(id,start,aspect=1.7){
     const [focus,normal]=zones[id],n=new V(...normal).normalize();
+    // The orbital guard applies to section views as well as exterior views.
+    const special={footwell:[161,67,4.28,27],defrost:[78,43,4.4,30],climate:[25,56,4.65,30],seat:[48,41,4.54,32],seatRight:[-48,41,4.54,32],seatRear:[20,56,4.95,32],sound:[180,78,4.95,31],ambient:[153,51,4.79,32],assist:[153,31,11.8,38]}[id];
+    if(special){
+      const [heading,height,distance,lens]=special;
+      const factor=Math.max(1,1.18/aspect);
+      return guard({yaw:start.yaw+delta(start.yaw,heading*rad),pitch:height*rad,r:distance*factor,x:focus.x,y:focus.y,z:focus.z,fov:lens});
+    }
     const full=['drive','eco','sport','ride','roof'].includes(id);
     const wheel=wheelKeys.includes(id),part=wheel||id==='charge';
-    const range=wheel?1.46:id==='charge'?1.66:1.95;
-    const target=full?focus:focus.clone().multiplyScalar(part?.79:.69);
+    const range=wheel?1.46:id==='charge'?.68:1.95;
+    const target=id==='charge'?focus.clone():full?focus:focus.clone().multiplyScalar(part?.79:.69);
     if(wheel)target.z=.59;
     const candidates=[];
     camera.aspect=aspect;
@@ -109,7 +62,7 @@ export function director(box=sampleBox,wheels=sampleWheels){
         const angle=Math.atan2(n.y,n.x)+offset*rad;
         let yaw=start.yaw+delta(start.yaw,angle);
         let pitch=clamp(Math.asin(n.z)+tilt*rad,.042,1.36);
-        const q={yaw,pitch,r:radius,x:target.x,y:target.y,z:target.z,fov:full?25:32};
+        const q={yaw,pitch,r:radius,x:target.x,y:target.y,z:target.z,fov:full?25:id==="charge"?18:32};
         // Fit the vehicle or the selected landmark into the usable screen rectangle.
         const visible=full?points:[focus];
         let lo=radius,hi=24;
