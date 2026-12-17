@@ -1,4 +1,4 @@
-import {initScene} from './scene.mjs?v=r13b';
+import {initScene} from './scene.mjs?v=r13c';
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=r13a';
 import {names,wheelKeys} from './director.mjs?v=r13a';
 import {CarFront,Sun,Bluetooth,Wifi,Signal,AudioLines,PanelsTopLeft,Route,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,Maximize2,Minimize2} from './vendor.mjs?v=r13a';

@@ -514,10 +514,26 @@ export function createFilm(engine){
    const ceiling=id===5?Math.asin(min(1,5.55/q.r)):1.42;
    q.pitch=clamp(q.pitch,-Math.asin(.52/q.r),min(1.42,ceiling));
  }
+ // Use the preload while the model downloads. A failed preload can be
+ // reused as a failed response, so retries must bypass that entry.
+ async function downloadVoice(){
+   for(let n=0;n<3;n++){
+     try{
+       const r=await fetch('./guide.mp3?v=r13a'+(n?'&retry='+n:''),{priority:'high'});
+       if(!r.ok)throw Error('Voice asset');
+       const data=await r.arrayBuffer();
+       if(data.byteLength===1152956)return data;
+     }catch{}
+     await new Promise(done=>setTimeout(done,500*(n+1)));
+   }
+   return null;
+ }
+ let prepared=downloadVoice();
  function load(){
    if(!ctx)return Promise.resolve(null);
-   if(!fetching)fetching=fetch('./guide.mp3?v=r13a').then(r=>{if(!r.ok)throw Error('Voice asset');return r.arrayBuffer()})
-     .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b).catch(()=>{fetching=null;return null});
+   if(!fetching)fetching=prepared.then(bytes=>bytes||downloadVoice())
+     .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b)
+     .catch(()=>{fetching=null;prepared=Promise.resolve(null);return null});
    return fetching;
  }
  function size(){
