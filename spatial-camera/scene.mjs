@@ -1,5 +1,5 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
-import {vehicleAssets} from './assets.mjs?v=r13a';
+import {vehicleAssets} from './assets.mjs?v=r13b';
 import {experience as createExperience} from './cabin.mjs?v=r13a';
 import {lightVehicle} from './lighting.mjs?v=r13a';
 import * as T from './vendor.mjs?v=r13a';
