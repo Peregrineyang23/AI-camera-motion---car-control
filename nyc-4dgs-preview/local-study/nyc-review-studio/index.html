@@ -1,7 +1,16 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172d28"><link rel="icon" href="data:,">
-<title>第五大道 · Pharos 场景实验室</title><link rel="stylesheet" href="./studio.css"><script type="module" src="./studio.mjs"></script>
+<title>Fifth Avenue · Pharos Scene Lab</title>
+<link rel="modulepreload" href="./language.mjs"><link rel="modulepreload" href="./english.mjs">
+<style>.locale-pending body{visibility:hidden}.locale-pending::before{content:"";position:fixed;inset:0;background:center / min(320px,78vw) auto no-repeat url("../../street-scan.svg") #172d28}</style>
+<script>
+document.documentElement.classList.add("locale-pending");
+const showPage=()=>document.documentElement.classList.remove("locale-pending");
+document.addEventListener("DOMContentLoaded",showPage,{once:true});
+setTimeout(showPage,4000);
+</script>
+<link rel="stylesheet" href="./studio.css"><script type="module" src="./studio.mjs"></script>
 <script>if(!navigator.serviceWorker.controller){const u=new URL("/nyc-4dgs-preview/",location.origin);u.search=location.search;u.hash=location.hash;location.replace(u.href)}</script><style>
 html{scroll-padding-top:66px}
 .top{position:sticky;top:0;z-index:15}

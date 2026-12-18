@@ -19,6 +19,7 @@ for (const element of document.querySelectorAll('[aria-label],[title],[placehold
 }
 function apply() {
   document.documentElement.lang = english ? 'en' : 'zh-CN';
+  document.title = tr('第五大道 · Pharos 场景实验室');
   for (const {node,key,original} of entries) if (node.isConnected) node.data = original.replace(key,tr(key));
   for (const {element,attr,key} of attributes) element.setAttribute(attr,tr(key));
   const button = document.getElementById('language');
@@ -29,10 +30,14 @@ function apply() {
 export function switchLanguage() {
   english = !english;
   const lang = english ? 'en' : 'zh';
-  localStorage.setItem('pharos-preview-language',lang);
+  try {
+    localStorage.setItem('pharos-preview-language',lang);
+    localStorage.setItem('pharos-site-language',lang);
+  } catch {}
   const url = new URL(location.href);
   url.searchParams.set('lang',lang);
   history.replaceState(null,'',url);
   apply();
 }
 apply();
+document.documentElement.classList.remove('locale-pending');

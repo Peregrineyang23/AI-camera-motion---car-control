@@ -1,4 +1,7 @@
 export default {
+  "利用车辆通过之后的原片重建路面，再检查路缘、站牌、斑马线与终点暗块。": "Reconstruct the road from frames taken after the car passes. Check the curb, bus stop sign, crosswalk and dark patches at the end of the route.",
+  "视频未能载入。请刷新页面重试。": "The video could not load. Refresh the page to try again.",
+  "版本目录加载失败。请刷新页面重试。": "The version list could not load. Refresh the page to try again.",
   "第五大道 · Tiffany 广告牌遮挡修正":"Fifth Avenue · Tiffany billboard visibility",
   "跨车位检查广告牌前方的遮挡深度，补回已确认连续的印刷牌面。":"Multiple camera positions distinguish foreground occlusion from the continuous surface of the printed billboard.",
   "第五大道 · Tiffany 广告牌与脚手架":"Fifth Avenue · Tiffany billboard and scaffold",
