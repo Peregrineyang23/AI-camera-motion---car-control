@@ -392,7 +392,9 @@ function renderCloud(canvas, seed, setup, report) {
   function measure(){
     const w=view.clientWidth,h=view.clientHeight;
     if(!w||!h)return;
-    const left=innerWidth<830||menus.inert?0:menus.getBoundingClientRect().right;
+    // Transformed bounds still describe the offscreen panel on the first
+    // frame of a restore. Layout bounds already give its final position.
+    const left=innerWidth<830||menus.inert?0:menus.offsetLeft+menus.offsetWidth;
     const x=(left+w)*.5;
     view.style.setProperty('--cx',x+'px');
     send({box:{w,h,x,y:h*.493,scale:Math.min((w-left)*.182,h*.196),dpr:devicePixelRatio||1}});
