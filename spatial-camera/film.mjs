@@ -24,7 +24,7 @@ function controlPose(home,viewport,w,h){
  const height=viewport.clientHeight;
  const centerX=(view.fullWidth/2-view.offsetX)*viewport.clientWidth/view.width;
  const centerY=(view.fullHeight/2-view.offsetY)*height/view.height;
- return {...pose,bank:0,span:Math.tan(pose.fov*rad/2)*view.height/view.fullHeight*h/height,
+ return {...pose,bank:pose.bank||0,span:Math.tan(pose.fov*rad/2)*view.height/view.fullHeight*h/height,
    cx:(viewport.offsetLeft+centerX)/w-.5,cy:(viewport.offsetTop+centerY)/h-.5};
 }
 const turn=(a,b)=>Math.atan2(sin(b.yaw-a.yaw),cos(b.yaw-a.yaw));

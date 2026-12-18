@@ -519,6 +519,20 @@ nav{gap:.28rem}
 }
 
 /* Keep colour cues local to the drive page, with a clear route back to the studio. */
+#model3{
+ position:relative;letter-spacing:inherit;font:inherit;color:inherit;background:none;
+ min-height:38px;margin-inline:-.4rem;padding-inline:.4rem;touch-action:none;
+ -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;transform:none
+}
+#model3.holding::after{
+ content:"";position:absolute;left:.4rem;right:.4rem;bottom:2px;height:2px;
+ background:currentColor;border-radius:1rem;box-shadow:0 0 .42rem #b6eaff;
+ transform-origin:left;animation:model-hold var(--hold-ms) linear both
+}
+@keyframes model-hold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+ #model3.holding::after{animation:none}
+}
 #app[data-mode=drive]{--accent:122 205 255;--halo:38 104 172}
 #app[data-mode=sport]{--accent:255 157 102;--halo:207 59 30}
 #app[data-mode=eco]{--accent:114 244 194;--halo:10 158 120}

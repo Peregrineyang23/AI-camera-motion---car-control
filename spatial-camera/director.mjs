@@ -8,7 +8,7 @@ export const eye=q=>new V(Math.cos(q.yaw)*Math.cos(q.pitch),Math.sin(q.yaw)*Math
 export const aim=q=>new V(q.x,q.y,q.z);
 export const fields=['yaw','pitch','r','x','y','z','fov'];
 export function setCamera(cam,q){
-  cam.position.copy(eye(q));cam.up.set(0,0,1);cam.lookAt(aim(q));
+  cam.position.copy(eye(q));cam.up.set(0,0,1);cam.lookAt(aim(q));if(q.bank)cam.rotateZ(q.bank);
   cam.fov=q.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
 }
 export const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
@@ -106,6 +106,7 @@ export function director(box=sampleBox,wheels=sampleWheels){
         const inherited=(velocity[k]||0)*duration*t*(1-t)**3;
         q[k]=a[k]+(b[k]-a[k])*s+inherited;
       }
+      if(a.bank)q.bank=a.bank*(1-clamp(t*2,0,1))**3;
       q.r+=widen*bell;q.pitch+=bell*.105*Math.min(1,arc);
       return guard(q);
     }
@@ -115,98 +116,114 @@ export function director(box=sampleBox,wheels=sampleWheels){
     }
     return {sample,speed,duration,arc,widen};
   }
-  // The master, insert and reveal have separate camera positions. A cut
-  // aligns the visual scale at its subject, not the distance to the pivot.
+  // Match cuts originate on the car. Camera movement, lens scattering and
+  // the light ribbons all read this same timeline, including the overlap.
   function montage(id,a,b,velocity={},aspect=1.7,lift=0){
     if(!heroes[id]||a.r<5.2||a.pitch>1.3)return route(a,b,velocity);
     const side=Math.sin(a.yaw)<0?-1:1;
-    const cuts=[];
-    function joint(time,subject,span,left,right,kind,turn,push,nextSubject=subject){
-      const frame=([angle,tilt,r],pt)=>{
-        const q={yaw:a.yaw+delta(a.yaw,angle*rad),pitch:tilt*rad,r,
-          x:pt.x,y:pt.y,z:pt.z};
-        return {q,d:eye(q).distanceTo(pt)};
-      };
-      const pair=[frame(left,subject),frame(right,nextSubject)];
-      // Both lenses must cover the SAME height, even on a narrow display
-      // where clamping one FOV independently would make the subject jump.
-      const height=clamp(span*clamp(1.09/aspect,1,1.44),
-        Math.max(...pair.map(p=>2*p.d*Math.tan(8*rad))),
-        Math.min(...pair.map(p=>2*p.d*Math.tan(27*rad))));
-      const [incoming,outgoing]=pair.map(({q,d})=>guard({...q,fov:2*Math.atan(height/(2*d))/rad}));
-      cuts.push({time,subject,nextSubject,incoming,outgoing,kind,rate:{yaw:turn*rad,r:push}});
-    }
-    let duration;
-    if(id==='sport'){
-      // Dolly along the departing flank, cross the axis behind a passing
-      // upright, then carry one spinning wheel through the second cut.
-      const near=zones[(Math.cos(a.yaw)<0?'r':'f')+(side>0?'l':'r')][0].clone().setY(.874*side);
-      const front=zones.fr[0].clone().setY(-.874);
-      const bearing=near.x<0?111:59;
-      joint(.65,near,1.38,[bearing*side,9,5.11],[-53,3,4.28],'pillar',-22,-1.8,front);
-      joint(1.24,front,.91,[-68,1.6,3.95],[-89,2.6,3.95],'wheel',0,1.1);
-      duration=2.34;
-    }else if(id==='drive'){
-      // Track one DRL to the badge. A neutral head-on shot bridges the
-      // right/left reversal without showing a half orbit around the car.
-      const lamp=new V(2.05,.689*side,.628+lift),badge=new V(2.198,0,.64+lift);
-      joint(.93,lamp,.82,[(a.pitch>.8?49:36)*side,10,4.36],[19*side,4.4,4.19],'lamp',-19*side,-.85);
-      joint(1.60,badge,1.16,[0,9,4.45],[7,15,4.38],'badge',side<0?16:0,1.25);
-      duration=2.76;
-    }else{
-      // Rise along the windscreen. Transfer angular velocity over two pitch
-      // changes so the roof rotates continuously into the aerial composition.
-      const glass=new V(.19,0,1.342+lift);
-      joint(.83,glass,2.46,[side>0?60:-116,42,5.35],[60,58,5.1],side>0?'glass':'pillar',39,-1.16);
-      joint(1.55,glass,2.1,[94,72,4.89],[96,67,4.89],'roof',43,2.1);
-      duration=2.67;
-    }
-    const [first,second]=cuts;
-    // A manually selected rear view shouldn't whip back across the bonnet.
-    if(Math.abs(delta(a.yaw,first.incoming.yaw))>1.44)return route(a,b,velocity);
+    const ease=x=>{const t=clamp(x,0,1);return t*t*t*(10+t*(6*t-15))};
     const align=(q,ref)=>({...q,yaw:ref.yaw+delta(ref.yaw,q.yaw)});
-    // Seconds, not frame counts. Extend the two live takes through the
-    // foreground wipe with their endpoint velocities, never a frozen frame.
-    function take(start,finish,begin,end,vin,vout){
+    const carry=Object.fromEntries(fields.map(k=>[k,clamp(velocity[k]||0,-1.65,1.65)]));
+    function take(start,finish,begin,end,vin={},vout={}){
+      const length=end-begin;
       return time=>{
-        const length=end-begin,t=clamp((time-begin)/length,0,1),v=1-t;
-        const smooth=t*t*(3-2*t),q={};
+        const t=clamp((time-begin)/length,0,1),v=1-t,s=t*t*(3-2*t),q={};
         for(const k of fields){
           const p=vin[k]||0,n=vout[k]||0;
-          q[k]=start[k]+(finish[k]-start[k])*smooth
-            +length*t*v*(v*p-t*n)+Math.min(0,time-begin)*p+Math.max(0,time-end)*n;
+          q[k]=start[k]+(finish[k]-start[k])*s+length*t*v*(v*p-t*n)
+            +Math.min(0,time-begin)*p+Math.max(0,time-end)*n;
         }
         return guard(q);
       };
     }
-    const carry=Object.fromEntries(fields.map(k=>[k,clamp(velocity[k]||0,-1.8,1.8)]));
-    const approach=first.kind==='pillar'?{...first.rate,yaw:clamp(delta(a.yaw,first.incoming.yaw),-.54,.54)}:first.rate;
-    const shots=[
-      take(a,first.incoming,0,first.time,carry,approach),
-      take(first.outgoing,align(second.incoming,first.outgoing),first.time,second.time,first.rate,second.rate),
-      take(align(second.outgoing,b),b,second.time,duration,second.rate,{})
-    ];
-    const index=time=>time<first.time?0:time<second.time?1:2;
-    const sample=u=>{
-      const time=clamp(u,0,1)*duration;
-      return shots[index(time)](time);
-    };
+    function detail(az,tilt,r,pt){
+      return {yaw:az*rad,pitch:tilt*rad,r,x:pt.x,y:pt.y,z:pt.z};
+    }
+    const sport=id==='sport',eco=id==='eco';
+    const duration=eco?2.92:sport?2.56:2.83;
+    const edit=eco?1.46:sport?1.15:1.12;
+    const half=.108;
+    let first,last,subject,nextSubject,kind;
+    if(eco){
+      // A continuous crane move for the top shot. The shortest signed arc
+      // is also the emitter clock. No axis reversal or cut through the roof.
+      const arc=delta(a.yaw,b.yaw);
+      const sail=t=>{
+        const u=clamp(t/duration,0,1),s=ease(u);
+        const rise=ease(u/.57),release=ease((u-.5)/.5);
+        const q={};
+        for(const k of fields)q[k]=a[k]+(b[k]-a[k])*s;
+        q.yaw=a.yaw+arc*s;
+        q.pitch=a.pitch+(77*rad-a.pitch)*rise+(b.pitch-77*rad)*release;
+        const pulse=Math.sin(Math.PI*s)**2;
+        q.z+=.32*pulse;
+        q.r-=Math.min(2.4,q.r*.225)*pulse;
+        q.fov+=2.5*pulse;
+        q.turn=arc*s;
+        q.growth=Math.abs(arc)>.01?Math.abs(q.turn/arc):s;
+        return guard(q);
+      };
+      first=last=sail;
+    }else{
+      let front,back,departure,arrival;
+      if(sport){
+        kind='wheel';
+        const rear=Math.cos(a.yaw)<0;
+        subject=zones[(rear?'r':'f')+(side>0?'l':'r')][0].clone().setY(.874*side);
+        nextSubject=zones.fr[0].clone().setY(-.874);
+        // Optical axes intersect the hubs. The wheel fills the gate while
+        // the two takes exchange sides, with the same signed roll velocity.
+        front=detail((rear?114:65)*side,2.6,3.62,subject);
+        back=detail(-66,2.6,3.62,nextSubject);
+        departure={r:-.32,yaw:side*.12};
+        arrival={r:.32,yaw:-.12};
+      }else{
+        kind='lamp';
+        subject=nextSubject=new V(1.954,.762*side,.642+lift);
+        // Share a lens pose and tangent at peak exposure so the windscreen
+        // and bonnet remain single edges even outside the flare's core.
+        front=detail((a.pitch>.8?34:25)*side,6.1,4.1,subject);
+        back={...front};
+        departure=arrival={r:-.34,yaw:-side*.39,pitch:-.043};
+      }
+      if(Math.abs(delta(a.yaw,front.yaw))>1.49)return route(a,b,velocity);
+      const d0=eye(front).distanceTo(subject),d1=eye(back).distanceTo(nextSubject);
+      const span=Math.max((sport?.63:.743)*clamp(1.06/aspect,1,1.33),2*Math.max(d0,d1)*Math.tan(8*rad));
+      front.fov=2*Math.atan(span/(2*d0))/rad;
+      back.fov=2*Math.atan(span/(2*d1))/rad;
+      const approach=take(a,align(front,a),0,edit,carry,departure);
+      const roll=(time,out)=>{
+        // The roll is strongest only once the rim dominates the frame.
+        const t=clamp((out?1:-1)*(time-edit)/.71,-.24,1);
+        return side*rad*67*(out?1:-1)*(1-t)**3*(1+1.24*t);
+      };
+      if(sport){
+        const exit=take(align(back,b),b,edit,duration,arrival);
+        first=t=>({...approach(t),bank:roll(t,false)});
+        last=t=>({...exit(t),bank:roll(t,true)});
+      }else{
+        // The second camera tracks the lit fascia and flows over the badge.
+        const crest=align({...detail(0,9.2,4.84,new V(2.198,0,.64+lift)),fov:26},b);
+        const rate={r:2.94,pitch:.12,yaw:side<0?.62:0,x:-.62,y:-side*.77,z:.025,fov:3};
+        const track=take(align(back,crest),crest,edit,1.83,arrival,rate);
+        const exit=take(crest,b,1.83,duration,rate);
+        first=approach;last=t=>t<1.83?track(t):exit(t);
+      }
+    }
+    function sample(u){
+      const t=clamp(u,0,1)*duration;
+      return (t<edit?first:last)(t);
+    }
     function speed(u){
-      // Derivatives belong to a single take even at a discontinuous cut.
-      const t=clamp(u,0,1)*duration,h=.0001,shot=shots[index(t)],l=shot(t-h),r=shot(t+h);
+      const t=clamp(u,0,1)*duration,h=.0001,shot=t<edit?first:last,l=shot(t-h),r=shot(t+h);
       return Object.fromEntries(fields.map(k=>[k,(r[k]-l[k])/(2*h)]));
     }
-    function wipe(time){
-      if(first.kind!=='pillar')return null;
-      const half=id==='sport'?.19:.215;
-      const t=.5+.5*(time-first.time)/half;
-      if(t<=0||t>=1)return null;
-      const x=-.16+1.32*(t-.042*Math.sin(t*tau));
-      return {x:side>0?x:1-x,direction:side,departing:time<first.time,before:shots[0](time),after:shots[1](time)};
+    function overlap(time){
+      if(!sport||Math.abs(time-edit)>=half)return null;
+      return {before:first(time),after:last(time),mix:ease(.5+.5*(time-edit)/half),departing:time<edit};
     }
-    const accent=id==='sport'?second:first;
-    return {sample,speed,duration,montage:id,cuts,wipe,edit:accent.time/duration,subject:accent.subject,
-      incoming:accent.incoming,outgoing:accent.outgoing};
+    return {sample,speed,duration,montage:id,kind,overlap,edit:edit/duration,subject,nextSubject,
+      incoming:first(edit),outgoing:last(edit)};
   }
   return {plan,route,montage,guard,radius,envelope,zones};
 }

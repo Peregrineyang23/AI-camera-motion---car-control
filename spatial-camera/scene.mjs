@@ -1,13 +1,13 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createDriveEffects} from './drive.mjs?v=camera2';
+import {createDriveEffects} from './drive.mjs?v=glow3';
 import {experience as createExperience} from './cabin.mjs?v=r13a';
 import {lightVehicle} from './lighting.mjs?v=r13a';
 import * as T from './vendor.mjs?v=r13a';
-import {createFilm} from './film.mjs?v=camera2';
+import {createFilm} from './film.mjs?v=glow3';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
 import { MeshoptDecoder } from './vendor.mjs?v=r13a';
-import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=camera2';
+import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=glow3';
 const V=T.Vector3,box=o=>new T.Box3().setFromObject(o,true),center=o=>box(o).getCenter(new V());
 function groundShadow(scene,x,y,w,h,alpha,shape=2){
   const size=128,c=document.createElement('canvas');c.width=c.height=size;
@@ -109,7 +109,7 @@ export async function initScene(el,onProgress){
   const experience=createExperience(scene,model,mechanics);
   const driving=createDriveEffects(scene,model,wheels,arch);
   const ctrl=director(carBox,wheels);
-  let current={...initial},dest='drive',trip=null,from=0,dirty=true,first=true,zoomed=false;
+  let levelling,current={...initial},dest='drive',trip=null,from=0,dirty=true,first=true,zoomed=false;
   let savedStyle={},height=0,startHeight=0,toHeight=0,changeTime=0,lastPath;
   el.prepend(renderer.domElement);renderer.domElement.setAttribute('aria-label','可拖动的三维车辆');
   const stats={minDistance:Infinity,frames:0,interrupted:0};
@@ -141,7 +141,7 @@ export async function initScene(el,onProgress){
   function motion(id,instant=false){
     const now=performance.now(),v=trip?trip.speed((now-from)/1000/trip.duration):{};
     if(trip)stats.interrupted++;
-    dest=id;zoomed=false;
+    dest=id;zoomed=false;levelling=null;
     const end=ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight,driving.active);
     lastPath=driving.route(id,ctrl,current,end,v,(el.clientWidth-edge())/cam.view.fullHeight,!!trip?.montage,toHeight);
     if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -176,6 +176,7 @@ export async function initScene(el,onProgress){
   observe.observe(el);observe.observe(menus);
   const pointers=new Map();let pinch=0;
   function manual(){
+    if(trip&&current.bank)levelling={bank:current.bank,start:performance.now()};
     trip=null;zoomed=true;dirty=true;
   }
   const dist=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
@@ -227,6 +228,10 @@ export async function initScene(el,onProgress){
       body.position.z=rest+height;lighting.ride(height);
       for(const {m,z,scale} of arch)m.position.z=z+height/scale;
       contact.material.opacity=1-height*2.4;dirty=true;
+    }
+    if(levelling){
+      const t=driving.reduced?1:clamp((now-levelling.start)/360,0,1);
+      current.bank=levelling.bank*(1-t)*(1-t)*(1+2*t);dirty=true;if(t===1)levelling=null;
     }
     if(optics.blinkDue(now))dirty=true;
     if(dirty){mechanics.dock(body.position.z);

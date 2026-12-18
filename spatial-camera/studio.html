@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en" class="localizing"><link rel="icon" href="../pharos.svg"><link rel="modulepreload" href="./studio-language.mjs?v=studio1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model 3 · 部件与材质调试 | PHAROS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e7eef3;background:#101820;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}button{border:1px solid transparent;border-radius:9px;padding:.58em;background:#222f3a;color:#cad5df}button:hover,a:hover{color:#68e4d9}button[aria-pressed=true]{background:#153d41;color:#83f0df;border-color:#29605f}button:focus-visible,a:focus-visible{outline:2px solid #4ddac9}header{display:flex;align-items:center;gap:22px;padding:0 28px;height:64px;border-bottom:1px solid #ffffff18}header a:first-child{font:bold 16px Arial;letter-spacing:.14em}header em{font-style:normal;margin-right:auto;color:#9babb9}header a:last-child{color:#82e5da}main{height:calc(100dvh - 64px);display:grid;grid-template-columns:minmax(0,1fr) 304px}#screen{position:relative;overflow:hidden;background:linear-gradient(#c1cbd4 10%,#dce3eb 59%,#c5cdd6);color:#1d2c42}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#status{position:absolute;left:4%;top:4%;pointer-events:none}#status span,h1{margin:0;display:block}h1{font:500 clamp(24px,3.1vw,42px)/1.15 "Segoe UI",Arial}#status span{font-size:12px;letter-spacing:.09em;margin-top:5px}#tip{position:absolute;bottom:18px;left:0;text-align:center;pointer-events:none;font-size:12px;width:100%;color:#344456}#loading{position:absolute;top:50%;text-align:center;width:100%;padding:0 10px}#hud{position:absolute;right:3%;bottom:3.5%;display:flex;gap:5px}#hud button{color:#24303c;background:#f2f6facc;border-color:#21324924;min-width:35px;line-height:1.1}#hud button:hover{background:white}
+aside{overflow:auto;padding:20px 24px;background:#101820}section+section{margin-top:20px;border-top:1px solid #ffffff17;padding-top:17px}h2{font-weight:500;font-size:13px;color:#9db1c2;display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}output{font:12px Consolas;color:#7ce8d9}nav{display:grid;gap:7px;grid-template-columns:1fr 1fr}#groups{grid-template-columns:repeat(3,1fr);margin:0 0 8px}#groups button{background:#263c49;color:#e5f3fc}#groups button:hover{background:#305561}#groups button:first-child{background:#77dece;color:#0b2932;font-weight:600}#angle{width:100%;margin:8px 0 0;accent-color:#78e2d5}#paints{display:flex;gap:15px;margin:6px 0 16px 3px}#paints button{width:26px;height:26px;border-radius:50%;padding:0;border:1px solid #bdcddd40;background:linear-gradient(135deg,#fff5,transparent 55%,#0003),var(--paint)}#paints button[aria-pressed=true]{outline:2px solid #9aeede;outline-offset:3px}small{display:block;color:#92a5b4;line-height:1.65;margin:16px 0 0;font-size:12px}
+@media(max-width:860px){header{padding:0 14px;gap:12px;height:54px;font-size:13px}header em{font-size:0}header a:first-child{font-size:14px}main{height:auto;display:block}#screen{height:clamp(300px,48dvh,520px);position:sticky;top:0;z-index:2}aside{padding:15px}section+section{margin-top:14px;padding-top:11px}nav{grid-template-columns:repeat(3,1fr)}#tools{grid-template-columns:1fr 1fr}#tip{display:none}#status span{font-size:10px}#status h1{font-size:21px}}
+#screen.night{background:radial-gradient(ellipse at 49% 49%,#455569 0,#212f40 53%,#101826 94%);color:#ebf3fa}
+#screen.night #tip{color:#abbacb}
+#screen.night #hud button{border-color:#ffffff25;background:#182534b8;color:white}
+#screen.night #hud button:hover{background:#394e64}
+main{grid-template-columns:minmax(0,1fr) 358px}
+aside{padding:16px 19px 26px;scrollbar-color:#354754 #101820}
+aside button{font-size:13px;padding:7px 3px}
+.sectionHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.sectionHead h2{margin:0;color:white;font-weight:550;font-size:16px}
+#night{padding:4px 12px;font-size:12px;border-radius:16px}
+h2{margin:0 0 7px}
+#blink{background:#354753;width:7px;height:7px;border-radius:50%;margin-right:4px}
+#blink.bright{background:#ffb253;box-shadow:0 0 8px #ff8216}
+nav{gap:5px}
+#modes{grid-template-columns:repeat(5,1fr)}
+#views,#turns{grid-template-columns:repeat(4,1fr)}
+#parts,#extras{grid-template-columns:repeat(3,1fr)}
+#turns [aria-pressed=true]:not(:first-child){color:#ffc783;background:#453324;border-color:#845631}
+.second{margin-top:11px}
+#extras{margin-top:7px}
+section+section{margin-top:14px;padding-top:12px}
+small{font-size:11px;margin-top:9px}
+#status span{letter-spacing:.06em}
+@media(max-height:820px) and (min-width:861px){aside button{padding:5px 2px}aside{padding-top:11px}section+section{margin-top:10px;padding-top:9px}#views button{font-size:12px}#angle{margin:4px 0 0}header{height:53px}main{height:calc(100dvh - 53px)}#tip{text-align:left;left:4%;bottom:4%}}
+@media(max-width:860px){main{display:block}aside{padding:14px}#screen{height:clamp(295px,46dvh,550px)}#views button{font-size:12px}}
+#screen.arc{background:radial-gradient(ellipse 67% 23% at 75% 75%,#ebf4ffce 0%,#d6e8ff89 28%,#a4bfec35 60%,transparent 96%),radial-gradient(ellipse 95% 59% at 54% 90%,#151e3242 0%,#10182808 47%,transparent 90%),linear-gradient(172deg,#050b16f5 0%,#0d1724ce 32%,#24354488 48%,transparent 70%,#1924374a 80%,#0b1323c2 106%),var(--stage,#617995);color:#f7fbff}
+#screen.arc #tip{color:#bfc0cc}#screen.arc #hud button{background:#151d28bf;color:white;border-color:#ffffff20}#screen canvas{position:relative}
+#status{z-index:2}#status span{opacity:.77}#paints{margin:14px 4px;justify-content:space-between;max-width:235px}.studio label{display:grid;grid-template-columns:58px minmax(0,1fr) 54px;align-items:center;font-size:12px;gap:9px;padding:3px 0;color:#b9c6d3}.studio label output{text-align:right;font-size:11px}.studio input{min-width:0;width:100%;accent-color:#80e5d2;margin:0}#shelf,#stripePanel nav{grid-template-columns:1fr 1fr;margin-top:7px}#studios{grid-template-columns:repeat(3,1fr)}#studios #night{border-radius:9px;padding:4px;font-size:13px}
+#stripePanel[hidden],#normalPanel[hidden]{display:none!important}
+#zebra{padding:5px 12px;border:1px solid #ffffff26;display:inline-flex;align-items:center;gap:8px}#zebra:before{content:'';height:14px;width:20px;background:repeating-linear-gradient(115deg,#d9e6ef 0 2px,transparent 3px 5px);border-radius:3px}
+#views{grid-template-columns:repeat(4,1fr)}#views button{font-size:12px}
+@media(min-width:861px){main{grid-template-columns:minmax(0,1fr) 356px}aside{padding-top:14px}aside button{padding-block:5px}}
+@media(max-width:860px){main{display:block}.studio small{font-size:11px}#screen{height:clamp(295px,45dvh,540px)}#screen #tip{display:none}}
+
+#stripePanel #fields,#stripePanel #direction,#stripePanel #zones{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#stripePanel #fields{margin-top:14px}#stripePanel #fields button{border-radius:7px}
+#labOpts{display:grid;grid-template-columns:repeat(2,1fr);margin-top:9px}
+#stripePanel #zones button,#stripePanel #fields button,#stripePanel #direction button{padding:5px 0;font-size:12px}
+#stripePanel #zones{margin-top:14px}#stripePanel #direction button{background:transparent;border-color:#ffffff25;font:12px/1.35 "Segoe UI",sans-serif}
+#screen.study{background:radial-gradient(ellipse at 52% 54%,#687785,#35414e 70%,#1b2630);color:#edf5fc}
+#scopeRead,#sample{position:absolute;left:4%;color:#ecf6fd;z-index:2;pointer-events:none;white-space:pre-line;font-size:12px;max-width:92%;background:#101b28e8;border:1px solid #8fc7d450;border-radius:9px;padding:8px 12px}
+#scopeRead{top:4%;left:auto;right:4%;font-variant-numeric:tabular-nums}
+#sample{bottom:13%;line-height:1.8}
+#screen.study #status{opacity:0}#screen.study #tip{color:#ecf5ff;text-shadow:0 1px 4px #081017}
+#stripePanel.heat label,#stripePanel.heat #direction,#stripePanel.heat #motion,.studio:has(#stripePanel:not([hidden])) #studios,.studio:has(#stripePanel:not([hidden])) #paints{display:none!important}
+#labOpts button,#shelf button,#basis button,#motion button{font-size:12px;padding:6px 2px}
+#lesson{margin:8px 0 7px;color:#adc3d1;line-height:1.55}#direction{margin-bottom:8px}
+@media(max-width:600px){#scopeRead{font-size:11px;padding:5px 10px}#sample{font-size:10px;bottom:20%}header{gap:10px;font-size:12px}}
+#returnBody:not([hidden]){position:absolute;z-index:3;top:11%;left:4%;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#dce9f3;background:#101820ed;max-width:92%;padding:6px 9px;font-size:12px;border-radius:10px}
+#returnBody #mark[aria-pressed=true]{background:#5d213a;color:#ffa4b6}#returnBody button{padding:4px 7px}
+@media(max-width:860px){#returnBody:not([hidden]){top:17%;font-size:10px}}
+#macros,#finish{display:grid;margin:6px 0;grid-template-columns:repeat(4,1fr)}#finish{grid-template-columns:repeat(2,1fr)}
+.finishes{display:grid;grid-template-columns:53px 1fr;gap:6px;align-items:center;padding-top:10px}.finishes nav{display:grid;grid-template-columns:1fr 1fr;gap:5px}.finishes label{display:block;margin:0;color:#b9c1d0;font-size:12px}
+.rimLab{border-top:1px solid #ffffff1c;margin:13px 0 10px;padding:12px 0 0}.rimLab #drive{padding:5px 12px;font-size:12px}
+.rimLab small{font-size:11px;line-height:1.4}
+#normalPanel .roadSelect{display:grid;grid-template-columns:70px 1fr;align-items:center}
+#road{color:#e3f3f8;background:#18222d;border:1px solid #3d535f;padding:6px 9px;border-radius:8px;font:inherit;min-width:0}
+button:disabled,input:disabled{opacity:.46;cursor:default}
+#screen.road #status{color:white;background:#0c141ccc;backdrop-filter:blur(12px);padding:10px 15px 12px;border-radius:12px}
+#screen.road h1{font-size:22px}#screen.road #sub{color:#d5ebf2;margin-top:2px;letter-spacing:.04em}
+#screen.road #tip{left:4%;width:auto;bottom:19px;color:#eff5fb;background:#0c141ca6;border-radius:8px;padding:6px 10px}
+@media(max-width:620px){#screen.road h1{display:none}#screen.road #status{padding:5px 9px}#screen.road #tip{display:none}}
+#stripePanel #fields{grid-template-columns:repeat(5,minmax(0,1fr))}#access7{display:grid;grid-template-columns:1fr 1.55fr;gap:6px;margin:12px 0 4px}#access7 button{font-size:12px}
+
+ #stageControl{display:grid;grid-template-columns:1fr 42px 70px;align-items:center;gap:8px;margin:10px 0}#stageTint{background:none;border:0;cursor:pointer;width:42px;height:29px;padding:0}#stageValue{color:#a7c0ce;font:12px Consolas,monospace}#stageTint::-webkit-color-swatch{border:1px solid #fff4;border-radius:5px}
+ #screen.arc #status{text-shadow:0 1px 12px #13213966}#screen.arc #tip{color:#fff;text-shadow:0 1px 4px #000}
+
+ #focus9{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:12px 0}
+ .studio:has(#stripePanel:not([hidden])) #stageControl{display:none}
+ #stageControl output{text-align:right}#stageTint:focus-visible{outline:2px solid #83f0df}
+ .paintRow10{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#paints{flex:1}
+.tuner10 input[type=color],#paint10{cursor:pointer;background:transparent;border:0;height:27px;width:46px;padding:0}
+.tuner10 input[type=color]::-webkit-color-swatch,#paint10::-webkit-color-swatch{border:1px solid #bfcbd477;border-radius:6px}
+.fold10{border-top:1px solid #9ab1c42b;margin:0}
+.fold10>summary{cursor:pointer;display:flex;list-style:none;align-items:center;gap:10px;padding:13px 0;font-size:14px;font-weight:500;user-select:none}
+.fold10>summary::-webkit-details-marker{display:none}
+.fold10>summary:after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 5px 3px 0;opacity:.7}
+.fold10[open]>summary:after{transform:rotate(225deg);margin:3px 5px 0 0}
+.fold10[open]>summary, .fold10>summary:hover{color:#83e4d9}
+.fold10>summary span{margin-left:auto;font-size:11px;color:#91a6b9;letter-spacing:.04em}
+.pad10{padding-bottom:12px}
+.quick10{display:flex;gap:6px;margin:6px 0 10px}
+.quick10 button{flex:1;min-width:0;font-size:12px}
+.tuner10 label.adjust10{display:grid;grid-template-columns:86px 1fr 58px;gap:6px;margin:8px 0;align-items:center;font-size:12px;line-height:22px;color:inherit}
+.tuner10 input[type=range]{width:100%;height:23px;margin:0;padding:0;min-width:0;cursor:pointer;accent-color:#72e1d2;touch-action:pan-y}
+.tuner10 output{font:12px Consolas,monospace;text-align:right;white-space:nowrap}
+.tuner10 small{font-size:11px;display:block;margin:8px 0;line-height:1.6}
+.tuner10 :disabled{opacity:.48;cursor:default}
+#panel .tuner10{margin-top:16px;padding-bottom:6px}
+#panel .fold10{border-color:currentColor;border-top-color:#8291a64d}
+#panel .fold10>summary{font-size:15px;color:inherit}
+#panel .fold10>summary span{color:inherit;opacity:.65}
+#panel .quick10 button{background:#8698ad33;color:inherit;border-radius:9px;font-size:13px;padding:9px 2px}
+#panel .quick10 button[aria-pressed=true]{color:white;background:#2263dc}
+#panel .tuner10 input[type=range]{accent-color:#346eef}
+#panel .tuner10 output{color:inherit}
+#panel .tuner10 .adjust10{font-size:13px}
+#panel .tuner10 input[type=range]:disabled{opacity:.38}
+#panel .tuner10 small{margin:8px 0}
+#app[data-mode=charge] #fx .point:not(.tyre){display:none}
+
+.sync11{display:inline-flex;align-items:center;gap:6px;color:#97acbe;font-size:11px;line-height:18px}
+.sync11::before{content:"";height:6px;width:6px;border-radius:50%;background:currentColor;flex:none}
+.sync11[data-state="ok"]{color:#75daca}.sync11[data-state="error"]{color:#f39c77}#panel .sync11{display:flex;justify-content:flex-end;margin-bottom:3px;color:#3c536c}
+#panel .sync11[data-state="ok"]{color:#09605c}#panel .sync11[data-state="error"]{color:#972324}
+.studio .sectionHead:has(.sync11){position:sticky;top:-16px;z-index:4;background:#101820;padding:10px 0;margin-top:-10px;flex-wrap:wrap;gap:6px}
+.studio {scroll-padding-top:54px}aside{scroll-padding-top:54px}
+#panel h2:has(.sync11){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+#panel h2 .sync11{font-weight:500;letter-spacing:normal;margin:0}.studio .sectionHead .sync11{margin-left:auto}
+
+#loading:not([hidden]){z-index:4;left:50%;top:52%;transform:translate(-50%,-50%);width:max-content;max-width:90%;border:1px solid #fff2;border-radius:14px;background:#0e1723ec;color:#edeff3;padding:14px 22px;box-shadow:0 8px 30px #0002}
+#loading a{color:#8bf0d9}
+
+.localizing body{visibility:hidden}
+header #studioLang{padding:.38em .72em;font-size:13px;background:none;border-color:#ffffff26}
+#backControls{white-space:nowrap}
+#loading{overflow:hidden}
+#loading:after{position:absolute;content:"";height:2px;bottom:0;left:0;width:var(--loaded,0);background:#83e4d9}
+@media(min-width:861px){main{grid-template-columns:minmax(0,1fr) clamp(350px,28vw,416px)}}
+html[lang="en"] #fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[lang="en"] #zones,html[lang="en"] #focus9,html[lang="en"] #macros,html[lang="en"] #views{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[lang="en"] #modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[lang="en"] .tuner10 label.adjust10{grid-template-columns:minmax(98px,35%) 1fr 50px;line-height:1.25}
+html[lang="en"] aside button{line-height:1.24;min-width:0;overflow-wrap:anywhere}
+html[lang="en"] .studio .fold10>summary span{letter-spacing:0;text-align:right}
+@media(max-width:480px){
+  header{padding-inline:12px}header em{overflow:hidden;white-space:nowrap}
+  #tip{font-size:11px}#scopeRead{white-space:normal}
+  #sample{white-space:pre-line;overflow-wrap:anywhere}
+}
+</style>
+<header>
+  <a href="../" id="homeLink">PHAROS</a><em>MODEL 3　/　模型调试</em>
+  <button id="studioLang" type="button" aria-label="Change language">中文</button>
+  <a href="./" id="backControls">← 返回车控</a>
+</header>
+<main><div id="screen"><div id="status"><h1>Model 3</h1><span id="sub">291,196 TRI　 /　 无缝摄影棚</span></div>
+<div id="loading" role="status">正在载入车身与座舱…</div>
+<div id="returnBody" hidden><span id="piece"></span><button id="closest">局部放大</button><button id="mark">标出朝向疑点</button><button id="backBody">返回整车</button></div><output id="scopeRead" hidden></output><output id="sample" hidden aria-live="polite"></output><div id="tip">拖动环视　·　双击定位　·　滚轮缩放</div>
+<div id="hud"><button id="out" aria-label="缩小">−</button><button id="in" aria-label="放大">+</button><button id="home">复位</button></div></div>
+<aside><section class="studio">
+<div class="sectionHead"><h2>车辆调试</h2><span data-sync11 class="sync11" role="status"></span><button id="zebra" aria-pressed="false">斑马纹检查</button></div>
+<div class="paintRow10"><div id="paints"></div><input id="paint10" type="color" value="#bd1028" aria-label="自定义车漆" title="自定义车漆"></div>
+<div id="normalPanel"><nav id="shelf"><button id="sweep" aria-pressed="false">棚灯扫光</button><button id="framing">全车复位</button></nav><label>HDR 旋转<input id="az" type="range" min="0" max="360" value="0"><output id="azText">0°</output></label>
+<div id="settings10"></div></div>
+<div id="stripePanel" hidden><nav id="zones" aria-label="曲面细节">
+<button data-area="hoodEdge">舱盖边缘</button><button data-area="frontFender">翼子板</button><button data-area="frontArch">前轮拱</button><button data-area="rearArch">后轮拱</button>
+<button data-area="handleF">前把手</button><button data-area="handleR">后把手</button><button data-area="beltline">后肩线</button><button data-area="roofEdge">车顶边</button>
+<button data-area="hoodTip">前缘</button><button data-area="sill">侧裙</button><button data-area="lip">前唇</button><button data-area="edgeRear">尾盖</button>
+</nav>
+<nav id="fields" aria-label="曲面诊断方式">
+<button data-field="1">反射线</button><button data-field="2">等照度线</button><button data-field="3">柔光带</button><button data-field="4">法线变化</button><button data-field="5">遮蔽</button></nav>
+<small id="lesson"></small>
+<nav id="direction"><button data-deg="0">0°</button><button data-deg="45">45°</button><button data-deg="90">90°</button><button data-deg="-45">−45°</button></nav>
+
+<label>条纹密度<input type="range" id="frequency" min="2" max="45" step=".25" value="9"><output id="freqText">9</output></label>
+<label>条纹角度<input type="range" id="rotation" min="-90" max="90" step="1" value="0"><output id="rotText">0°</output></label>
+<label>扫线相位<input type="range" id="phase" min="0" max="1000" step="1" value="0"><output id="phaseText">0%</output></label>
+<label>流动速度<input type="range" id="speed" min="-1.5" max="1.5" step=".05" value=".3"><output id="rateText">0.3</output></label>
+<nav id="basis"><button id="lab-all">仅车漆</button><button id="lab-faces">插值法线</button></nav>
+<nav id="motion"><button id="flow">暂停流动</button><button id="resetZ">重置条纹</button></nav>
+</div>
+<details class="fold10"><summary>车门与舱盖<span><output id="opened">0 / 6</output></span></summary><div class="pad10"><nav id="groups"><button data-set="all">全开</button><button data-set="four">仅四门</button><button data-set="none">全关</button></nav>
+<nav id="parts"><button data-node="Frunk">前舱盖</button><button data-node="Trunk">后备厢盖</button><button data-node="Door_FL">左前门</button><button data-node="Door_FR">右前门</button><button data-node="Door_RL">左后门</button><button data-node="Door_RR">右后门</button></nav>
+<input id="angle" type="range" min="0" max="100" value="0" aria-label="同步调整六个开合件的角度" title="同步调整六个开合件的角度"></div></details>
+<details class="fold10"><summary>内饰与隐私玻璃<span>配色 · 深浅</span></summary><div class="pad10"><div class="finishes"><label>内饰</label><nav id="interior" aria-label="内饰"><button>黑白</button><button>全黑</button></nav>
+ <label>玻璃</label><nav id="privacy" aria-label="侧窗和天窗"><button>标准</button><button>隐私</button></nav></div>
+<label>玻璃深浅<input type="range" id="density" min="45" max="165" value="100"><output id="glassText">100%</output></label></div></details>
+<details class="fold10"><summary>场景灯光<span>棚景 · 曝光</span></summary><div class="pad10"><nav id="studios"><button data-env="arc">自选色</button><button data-env="neutral">浅灰</button><button id="night">夜景</button></nav><label id="stageControl" for="stageTint">棚景颜色<input type="color" id="stageTint" value="#617995"><output id="stageValue">#617995</output></label>
+<label>环境亮度<input type="range" id="exposure" min="-1.5" max="1.5" step=".05" value="0"><output id="evText">0 EV</output></label>
+</div></details>
+<details class="fold10"><summary>车辆灯光<span>光束 · 转向</span></summary><div class="pad10"><nav id="modes"><button data-m="0">关闭</button><button data-m="1">日行</button><button data-m="2">近光</button><button data-m="3">远光</button><button data-m="4" title="前向雾天宽光模拟">宽光</button></nav>
+<h2 class="second">前后转向灯 <i id="blink"></i></h2>
+<nav id="turns"><button data-t="0">关闭</button><button data-t="1">左转</button><button data-t="2">右转</button><button data-t="3">双闪</button></nav>
+<nav id="extras"><button id="tail">尾灯</button><button id="fog">后雾灯</button><button id="fx">灯柱与光晕</button></nav>
+<small id="explain">宽光与后雾灯为效果模拟，原车模没有可确认的独立前雾灯。</small></div></details>
+<details class="fold10"><summary>轮毂与外景<span>内筒遮蔽</span></summary><div class="pad10"><div class="rimLab">
+ <div class="sectionHead"><h2>轮毂与环境</h2><button id="drive" aria-pressed="false">滚动演示</button></div>
+ <nav id="macros"><button data-loc="wheel">轮毂</button><button data-loc="rimFront">正面</button><button data-loc="rimAngle">斜侧</button><button data-loc="spoke">轮辐</button><button data-loc="arch12">右前轮</button><button data-loc="low12">内胎肩</button><button data-loc="far12">底盘下方</button><button data-loc="rearL12">左后轮</button></nav>
+ <button type="button" id="wellMask" aria-pressed="true" style="width:100%;margin:3px 0">轮腔遮蔽对照 · 开</button>
+ <nav id="finish" aria-label="轮毂表面"><button>亮黑金属</button><button>亮银</button></nav>
+ <label class="roadSelect">反射场景<select id="road"><option value="-1">摄影棚</option><option value="0">晨曦大桥</option><option value="1">都市街区</option><option value="2">隧道</option><option value="3">海岸公路</option><option value="4">夜街</option><option value="5">充电站</option></select></label>
+ <label>外景占比<input type="range" id="mix" value="88" min="0" max="100"><output id="mixText">88%</output></label>
+ <small>外景占比只调节轮组。拖动 HDR 旋转，比较同一机位的亮暗变化。</small>
+</div>
+
+</div></details>
+<details class="fold10"><summary>诊断工具<span>布线 · 遮蔽</span></summary><div class="pad10"><nav id="labOpts"><button id="lab-wire">三角布线</button><button id="lab-pick">点选查面</button><button id="lab-ao">AO 开</button><button id="lab-maps">法线贴图 开</button></nav>
+
+<nav id="access7" aria-label="遮蔽诊断"><button id="checkAO" aria-pressed="true">遮蔽开</button><button id="showAO">查看遮蔽灰度</button></nav><nav id="tools"><button id="legacy" aria-pressed="false">玻璃已修正</button><button id="ao" aria-pressed="true">随开度遮蔽</button><button id="frame" aria-pressed="false">窗框已修正</button></nav>
+<small>切换轮腔遮蔽，检查内筒、胎肩和远侧车轮。开启滚动演示时，轮拱阴影应留在车身下方。</small></div></details>
+<details class="fold10"><summary>更多机位<span>车身 · 座舱</span></summary><div class="pad10"><nav id="focus9" aria-label="光影机位"><button data-shot="hero9">全车</button><button data-shot="high9">俯瞰</button><button data-shot="waist9">车肩</button><button data-shot="glass9">玻璃</button><button data-shot="left9">左镜</button><button data-shot="right9">右镜</button><button data-shot="tyre9">胎壁</button><button data-shot="tread9">胎肩</button></nav>
+<nav id="views">
+<button data-shot="sunset">俯侧光</button><button data-shot="shoulder">车肩</button><button data-shot="flank">侧窗</button><button data-shot="panorama">天幕</button><button data-shot="privacy">前侧窗</button><button data-shot="rearPane">后侧窗</button><button data-shot="tenSpoke">亮黑轮</button><button data-shot="dish">轮辐角</button><button data-shot="cowl">雨刷槽</button><button data-shot="gutter">风挡底</button><button data-shot="hoodUp">开前舱</button><button data-shot="baseR">副驾侧</button><button data-shot="cabinRear">后排</button><button data-shot="cabinSide">前排</button><button data-shot="cockpit">中控</button><button data-shot="top">正上方</button>
+<button data-shot="wellRearR">右后轮拱</button><button data-shot="quarterR">右后侧围</button><button data-shot="valance">下护板</button><button data-shot="tipL">尾灯转角</button><button data-shot="wellRearL">左后轮拱</button><button data-shot="quarterL">左后侧围</button><button data-shot="chin">护板下沿</button><button data-shot="tipR">右灯转角</button><button data-shot="wellFrontL">左前轮拱</button><button data-shot="wellFrontR">右前轮拱</button><button data-shot="lipR">接缝</button><button data-shot="seamR">后杠折边</button><button data-shot="cornerL">左灯座</button><button data-shot="cornerR">右灯座</button><button data-shot="rearLow">低后视</button>
+
+<button data-shot="tailL">左尾灯</button><button data-shot="tailR">右尾灯</button><button data-shot="tailEnd">灯侧面</button><button data-shot="railL">顶边</button>
+<button data-shot="postL">左 A 柱</button><button data-shot="postR">右 A 柱</button><button data-shot="seatBackR">前座背</button><button data-shot="seam">肩缝</button>
+<button data-shot="rimFL">左前轮</button><button data-shot="rimFR">右前轮</button><button data-shot="rimRL">左后轮</button><button data-shot="rimRR">右后轮</button>
+<button data-shot="All">全车</button><button data-shot="frontLit">正前</button><button data-shot="spread">光束</button><button data-shot="rearLit">正后</button>
+<button data-shot="macro">前灯</button><button data-shot="tail">尾灯</button><button data-shot="quarter">后三角窗</button><button data-shot="wheel">轮毂</button>
+<button data-shot="screen">风挡</button><button data-shot="side">侧窗</button><button data-shot="rearGlass">后窗</button><button data-shot="profile">侧面</button>
+<button data-shot="badge">前标</button><button data-shot="rearBadge">尾标</button><button data-shot="lampSide">灯罩</button><button data-shot="panel">翼子板</button>
+<button data-shot="Front">前备厢</button><button data-shot="Rear">后备厢</button><button data-shot="Four">俯视</button><button data-shot="seatDoor">门内饰</button>
+<button data-shot="Left">左侧</button><button data-shot="Right">右侧</button><button data-shot="cabin">座舱</button><button data-shot="cargo">厢内</button></nav></div></details>
+<small>双击定位，滚轮缩放，右键平移。点选查面可读出零件编号与法线夹角。</small>
+</section>
+</aside></main>
+
+<script>setTimeout(()=>document.documentElement.classList.remove('localizing'),2000)</script>
+<script type="module">
+import './studio-language.mjs?v=studio1';
+const msg=document.getElementById('loading');
+window.previewError=function(reason){
+  msg.hidden=false;
+  msg.textContent=reason+'　';
+  const link=document.createElement('a');link.href='';link.textContent='重试';msg.append(link);
+};
+import('./studio.mjs?v=studio1').catch(error=>{
+  console.error(error);
+  window.previewError(/context|webgl/i.test(error.message)?'当前浏览器未启用 WebGL 2':'三维资源加载失败');
+});
+</script>
+<!-- The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+ -->
+</html>

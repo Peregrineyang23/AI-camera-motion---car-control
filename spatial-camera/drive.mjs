@@ -4,7 +4,7 @@ import * as T from './vendor.mjs?v=r13a';
 // has a continuous ribbon and independently seeded packets of light.
 const vertexShader=`
 attribute vec4 course; // lane, side, seed, layer
-uniform float seconds, travel, gain, recovery, beat, recirculation;
+uniform float seconds, travel, gain, recovery, beat, recirculation, growth, swirl;
 uniform int mode;
 varying vec2 coord;
 varying vec3 tint;
@@ -43,6 +43,17 @@ vec3 path(float u,float lane,float side,float layer,float seed){
     x=mix(axle,.06*signX,smoothstep(.23,1.,u))+signX*(.46+lane*.35)*bend*(1.-u);
     y=.79+(.65+lane*.67)*bend*bend+.045*u;
     z=.022+.056*bend*lane;
+    // The camera's accumulated turn unfurls the four paths from their
+    // contact patches. The travelling tips lead a fan of delayed filaments.
+    if(layer<1.5){
+      float wave=sin(3.14159265*growth);
+      float turn=swirl*wave*(1.-.6*lane)*sin(3.14159265*u);
+      vec2 arm=vec2(x-axle,side*(y-.79));
+      arm=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*arm;
+      x=axle+arm.x*(1.+.24*wave);
+      y=.79+side*arm.y*(1.+.52*wave);
+      z+=.23*wave*bend*(.5+lane);
+    }
     if(layer>1.5){
       x=4.5-9.7*u;
       y=.8+lane*.52+.4*exp(-.47*x*x);
@@ -102,9 +113,34 @@ void main(){
     if(mode==2)strength*=.44+.82*recovery;
     if(seed>.8)tint=mix(tint,vec3(1.),.44);
   }
-  p+=perpendicular*position.y*core;
+  #ifdef PROBE
+    // Project onto the corresponding half of a cylindrical light map.
+    vec2 source=vec2(p.x,atan(p.z-.76,max(.18,abs(p.y)-.54)));
+    vec2 dir=normalize(vec2(tangent.x,.55*tangent.z+.21*side*tangent.y)+vec2(.00001));
+    source+=vec2(-dir.y,dir.x)*position.y*core*(dotTrail?1.6:1.35);
+    float level=side*.5+clamp((source.y+.25)*.386,-.474,.474);
+    #ifdef CEILING
+      vec2 crossline=normalize(vec2(-tangent.y,tangent.x)+vec2(.0001));
+      vec2 overhead=p.xy+crossline*position.y*core*1.75;
+      gl_Position=vec4(overhead.x/6.,.59+clamp(overhead.y/9.,-.4,.4),0.,1.);
+    #else
+      gl_Position=vec4(source.x/6.,level*.57-.43,0.,1.);
+    #endif
+    fade=1.;
+  #else
+    p+=perpendicular*position.y*core;
+    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  #endif
+  float lead=0.;
+  if(mode==2&&growth<1.){
+    float delay=.12*lane+.04*layer+.025*side;
+    float edge=clamp((growth*1.52-delay-.044)*1.06,-.18,1.19);
+    lead=exp(-abs(u-edge)*(dotTrail?10.:39.))*sin(3.14159265*growth);
+    magnitude*=1.-smoothstep(edge-.08,edge+.056,u);
+    strength+=lead*(dotTrail?2.9:2.);
+    tint=mix(tint,vec3(.8,1.,.96),.72*lead);
+  }
   opacity=gain*magnitude*fade*strength*(1.+.58*beat);
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 const fragmentShader=`
 varying vec2 coord;
@@ -151,7 +187,7 @@ function trails(mode,low){
   g.setIndex(indices);
   const material=new T.ShaderMaterial({
     vertexShader,fragmentShader,transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
-    uniforms:{mode:{value:mode},seconds:{value:0},travel:{value:0},gain:{value:0},recovery:{value:.5},beat:{value:0},recirculation:{value:0}}
+    uniforms:{mode:{value:mode},seconds:{value:0},travel:{value:0},gain:{value:0},recovery:{value:.5},beat:{value:0},recirculation:{value:0},growth:{value:1},swirl:{value:1}}
   });
   material.forceSinglePass=true;
   const mesh=new T.Mesh(g,material);
@@ -202,14 +238,15 @@ function createMatchLight(scene){
   material.forceSinglePass=true;
   const mesh=new T.Mesh(new T.PlaneGeometry(.92,.92),material);
   mesh.name='Match light';mesh.visible=false;mesh.renderOrder=9;scene.add(mesh);
-  return (mode,trip,clock,spin)=>{
+  return (mode,trip,clock,spin,before)=>{
     mesh.visible=!!trip?.montage&&mode!==2&&clock>-.33&&clock<.42;
     if(!mesh.visible)return;
-    mesh.position.copy(trip.subject);
+    const point=before?trip.subject:trip.nextSubject;
+    mesh.position.copy(point);
     if(mode===0){
-      mesh.rotation.set(0,0,0);mesh.rotateZ(-.95*Math.sign(trip.subject.y));mesh.rotateX(Math.PI*.5);
+      mesh.rotation.set(0,0,0);mesh.rotateZ(-.95*Math.sign(point.y));mesh.rotateX(Math.PI*.5);
     }else{
-      mesh.position.y=.914*Math.sign(trip.subject.y); // Just clear of the machined alloy face.
+      mesh.position.y=.914*Math.sign(point.y); // Just clear of the machined alloy face.
       mesh.rotation.set(Math.PI*.5,0,0);
     }
     material.uniforms.clock.value=clock;
@@ -218,72 +255,195 @@ function createMatchLight(scene){
   };
 }
 
-// A narrow, defocused foreground column hides the boundary between two
-// simultaneous takes. Only the overlap needs a second scene draw. The two
-// scissors partition the same colour and depth buffers at device resolution.
-function createPassingColumn(){
-  const layer=new T.Scene(),size=new T.Vector2(),clip=new T.Vector4();
-  const material=new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,transparent:true,toneMapped:false,
-    uniforms:{center:{value:0},width:{value:.072},direction:{value:1},accent:{value:new T.Color()}},
-    vertexShader:`
-      varying vec2 p;
-      void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}
-    `,
-    fragmentShader:`
-      uniform float center,width,direction;
-      uniform vec3 accent;
-      varying vec2 p;
-      void main(){
-        float x=direction*(p.x-center)/width+.29*(p.y-.5);
-        float d=abs(x);
-        float bevel=exp(-pow(abs(x-.55)*6.,2.));
-        float rim=exp(-pow(abs(x+.78)*5.4,2.));
-        float reflection=exp(-pow(abs(x-.25)*2.,2.));
-        float glare=.4+.6*smoothstep(.1,.86,p.y);
-        vec3 face=mix(vec3(.013,.024,.044),vec3(.095,.143,.198),p.y)
-                 + vec3(.05,.064,.092)*reflection;
-        vec3 shade=face+glare*(vec3(.38,.45,.51)*bevel+accent*.65*rim);
-        float opacity=1.-smoothstep(.59,1.56,d);
-        gl_FragColor=vec4(shade,opacity);
-      }`
+// A dynamic two-sided strip map. It uses the same vertices, time, lane
+// seeds, colours and growth fronts as the visible trails. Only the ribbons
+// are drawn to the probe, never the car or the studio environment.
+function createTrailProbe(model,ribbons,low){
+  const tex=new T.WebGLRenderTarget(low?384:768,low?288:576,{
+    depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   });
-  const column=new T.Mesh(new T.PlaneGeometry(2,2),material);
-  column.frustumCulled=false;column.name='Foreground mullion';layer.add(column);
-  return (renderer,cam,shot,current,draw)=>{
-    renderer.getSize(size);
-    const {x:w,y:h}=size;
-    const left=Math.max(0,-cam.view.offsetX);
-    const {x,direction,before,after}=shot;
-    const split=Math.round(left+(w-left)*x);
-    const edge=T.MathUtils.clamp(split,0,w);
-    const u=material.uniforms;
-    u.center.value=split/w;
-    u.width.value=.085*(w-left)/w;
-    u.direction.value=direction;
-    u.accent.value.setRGB(direction>0?1:.47,direction>0?.54:1,direction>0?.25:.86);
-    const auto=renderer.autoClear,test=renderer.getScissorTest();
-    renderer.getScissor(clip);
-    const part=(pose,isLeft)=>{
-      const width=isLeft?edge:w-edge;
-      if(width<=0)return;
-      renderer.setScissor(isLeft?0:edge,0,width,h);
-      draw(pose);
-    };
-    try{
-      renderer.setScissorTest(true);
-      // End on the controlling pose for projections, lamp sprites and takeover.
-      const {departing}=shot;
-      part(departing?after:before,departing===(direction>0));
-      part(current,departing!==(direction>0));
-      renderer.setScissorTest(false);
-      renderer.autoClear=false;
-      renderer.render(layer,cam);
-    }finally{
-      renderer.autoClear=auto;
-      renderer.setScissor(clip);
-      renderer.setScissorTest(test);
+  tex.texture.name='Drive lights · port and starboard';
+  const uniforms={trailLight:{value:tex.texture},trailPower:{value:0}};
+  const scene=new T.Scene();
+  const images=ribbons.map(src=>[false,true].map(ceiling=>{
+    const material=new T.ShaderMaterial({
+      vertexShader,fragmentShader,uniforms:src.material.uniforms,defines:ceiling?{PROBE:1,CEILING:1}:{PROBE:1},
+      transparent:true,side:T.DoubleSide,depthTest:false,depthWrite:false,
+      blending:T.AdditiveBlending,toneMapped:false
+    });
+    material.forceSinglePass=true;
+    const mesh=new T.Mesh(src.geometry,material);
+    mesh.frustumCulled=false;scene.add(mesh);
+    return mesh;
+  }));
+  const lightField=`
+    uniform sampler2D trailLight;
+    uniform float trailPower;
+    vec3 trailAt(vec3 p,vec3 ray,float rough){
+      // Sideways parallax of a finite strip, measured from the shoulder.
+      float lateral=max(.20,abs(ray.y));
+      float dist=clamp((1.97-sign(ray.y)*p.y)/lateral,.1,4.9);
+      float x=p.x+ray.x*dist;
+      float slope=atan(p.z-.76+ray.z*dist,1.43);
+      float attenuation=smoothstep(.05,.31,lateral)*(1.-smoothstep(4.35,5.92,abs(x)));
+      float band=ray.y<0.?.25:.75;
+      // The bright floor bounces off the studio cyclorama, leaving a
+      // weaker, more diffuse return in glazing angled towards the ceiling.
+      float bounce=1.18-slope*1.97;
+      float s=clamp(slope,-1.29,.79);
+      float t=clamp(bounce,-1.29,.79);
+      vec2 a=vec2(.5+x/12.,(band+(s+.25)*.193)*.57);
+      vec2 b=vec2(.5+x/12.,(band+(t+.25)*.193)*.57);
+      float blur=clamp(.16+rough*5.3,0.,3.7);
+      vec3 direct=textureLod(trailLight,a,blur).rgb;
+      vec3 reflected=textureLod(trailLight,b,blur+.68).rgb;
+      vec3 scatter=textureLod(trailLight,a,3.9).rgb;
+      vec3 spill=textureLod(trailLight,b,4.25).rgb;
+      vec2 ceiling=p.xy+ray.xy*(3.42-p.z)/max(.18,ray.z);
+      vec2 c=vec2(.5+ceiling.x/12.,.795+clamp(ceiling.y/18.,-.18,.18));
+      float cover=(1.-smoothstep(2.85,3.22,abs(ceiling.y)))*(1.-smoothstep(4.6,5.94,abs(ceiling.x)));
+      vec3 above=textureLod(trailLight,c,blur+.28).rgb+.4*textureLod(trailLight,c,blur+1.94).rgb;
+      return attenuation*(direct+.28*scatter+smoothstep(.21,.68,slope)*(.48*reflected+.18*spill))
+            +above*cover*smoothstep(.19,.75,ray.z)*.91;
     }
+  `;
+  const seen=new Set();
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const m of [o.material].flat()){
+      const paint=m.isMeshPhysicalMaterial&&m.clearcoat>.1;
+      const pane=['SideGlass','Windshield','RoofGlass','RearGlass','MirrorGlass','Cover','RedCover','Optic'].includes(m.name);
+      if(seen.has(m)||!(paint||pane))continue;
+      seen.add(m);
+      const compile=m.onBeforeCompile,cache=m.customProgramCacheKey;
+      m.customProgramCacheKey=()=>cache.call(m)+'-drive-probe';
+      m.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer);
+        const hook='vec3 excess=max(outgoingLight-.56';
+        if(!shader.fragmentShader.includes(hook))throw Error('Missing reflection response '+m.name);
+        Object.assign(shader.uniforms,uniforms);
+        const response=paint
+          ?'(.147+.229*fresnel)*finish10.z*env10*mix(.18,1.,diffuseAO)'
+          :'(.216+.27*fresnel)*pane10.x/max(.45,diffuseColor.a)';
+        shader.fragmentShader=lightField+shader.fragmentShader.replace(hook,`
+          if(trailPower>0.){
+            vec3 trail=trailAt(vVehicle,R,${paint?'finish10.w':'pane10.y'}+aa9);
+            outgoingLight+=trail*(${response})*studioEV*trailPower;
+          }
+          `+hook);
+      };
+      m.needsUpdate=true;
+    }
+  });
+  let last='';
+  function update(renderer,cam,stamp){
+    if(!ribbons.some(o=>o.visible)){uniforms.trailPower.value=0;return}
+    uniforms.trailPower.value=1;
+    if(stamp===last)return;
+    last=stamp;
+    for(let i=0;i<images.length;i++)for(const m of images[i])m.visible=ribbons[i].visible;
+    const target=renderer.getRenderTarget();
+    try{renderer.setRenderTarget(tex);renderer.render(scene,cam)}
+    finally{renderer.setRenderTarget(target)}
+  }
+  return {update,disable(){uniforms.trailPower.value=0;last=''},uniforms};
+}
+
+// The unmodified scene is valid at both ends. Sample the two live views only
+// during the short overlap. Canvas colours are already premultiplied sRGB.
+function createLens(low){
+  const screen=new T.Scene(),pixels=new T.Vector2(),point=new T.Vector3();
+  const u={frame:{value:null},other:{value:null},mixing:{value:0},hub:{value:new T.Vector2()},
+    power:{value:0},widthRatio:{value:1},clock:{value:0},isWheel:{value:false}};
+  const material=new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,blending:T.NoBlending,toneMapped:false,uniforms:u,
+    vertexShader:`varying vec2 p;
+      void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      varying vec2 p;
+      uniform sampler2D frame,other;
+      uniform vec2 hub;
+      uniform float mixing,power,widthRatio,clock;
+      uniform bool isWheel;
+      vec4 expose(vec2 uv){
+        vec4 c=texture2D(frame,uv);
+        if(mixing>0.)c=mix(c,texture2D(other,uv),mixing);
+        return c;
+      }
+      void main(){
+        vec2 ratio=vec2(widthRatio,1.);
+        vec2 v=(p-hub)*ratio;
+        float r=length(v);
+        vec4 color;
+        if(isWheel){
+          // Integrate a curved shutter about the projected axle. Keep the
+          // hub legible and let the rim drag the edges of the picture.
+          float drive=power*power;
+          vec2 q=v/(1.+.87*drive);
+          float sweep=drive*smoothstep(.012,.29,r)*.58;
+          float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          color=vec4(0.);
+          for(int i=0;i<SAMPLES;i++){
+            float w=(float(i)+jitter)/float(SAMPLES)-.5;
+            float a=w*sweep;
+            vec2 p2=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+            color+=expose(hub+p2*(1.+w*.14*drive)/ratio)/float(SAMPLES);
+          }
+        }else{
+          color=expose(p);
+          // Blue-white veiling glare, a horizontal streak, iris ghost and
+          // a warmer edge. The hot core follows the projected headlight.
+          float radius=.066+.29*power*power;
+          float d=r/radius;
+          float ray=exp(-abs(v.y)*163.-abs(v.x)*3.8);
+          float streak=exp(-abs(v.y)*495.-abs(v.x)*2.55);
+          vec2 axis=(vec2(.5)-hub)*ratio;
+          vec2 ghost=v-axis*(.73+.44*clock);
+          float iris=exp(-abs(length(ghost)-.052)*128.);
+          float aura=exp(-d*d*1.6);
+          float ring=exp(-abs(d-.68)*12.);
+          vec3 light=vec3(.74,.87,1.)*(.79*aura+.63*exp(-d*4.)+.27*exp(-d*.77));
+          light+=vec3(.34,.69,1.)*(ray*.91+streak*.78+.12*iris);
+          light+=vec3(1.,.57,.32)*(.069*ring+.16*exp(-d*1.92));
+          light=1.-exp(-power*light*1.85);
+          color.rgb+=light*(1.-color.rgb);
+          color.a+=(1.-color.a)*max(max(light.r,light.g),light.b);
+        }
+        gl_FragColor=color;
+      }`,
+    defines:{SAMPLES:low?9:17}
+  });
+  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
+  screen.children[0].frustumCulled=false;
+  function grab(renderer,slot){
+    const {x:w,y:h}=pixels;
+    if(!slot.value||slot.value.image.width!==w||slot.value.image.height!==h){
+      slot.value?.dispose();
+      const t=slot.value=new T.FramebufferTexture(w,h);
+      t.minFilter=t.magFilter=T.LinearFilter;
+    }
+    renderer.copyFramebufferToTexture(slot.value);
+  }
+  return (renderer,cam,trip,time,current,draw,shot)=>{
+    const wheel=trip.kind==='wheel';
+    const clock=time-trip.duration*trip.edit;
+    const f=1-T.MathUtils.smoothstep(Math.abs(clock),0,wheel?.535:(clock<0?.463:.598));
+    if(f<=0){draw(current);return}
+    renderer.getDrawingBufferSize(pixels);
+    u.mixing.value=0;
+    if(shot){
+      draw(shot.departing?shot.after:shot.before);
+      grab(renderer,u.other);
+      u.mixing.value=shot.departing?shot.mix:1-shot.mix;
+    }
+    draw(current);
+    grab(renderer,u.frame);
+    const anchor=clock<0?trip.subject:trip.nextSubject;
+    point.copy(anchor).project(cam);
+    u.hub.value.set((point.x+1)*.5,(point.y+1)*.5);
+    u.widthRatio.value=pixels.x/pixels.y;
+    u.isWheel.value=wheel;u.clock.value=clock;u.power.value=f;
+    renderer.render(screen,cam);
   };
 }
 
@@ -304,21 +464,28 @@ export function createDriveEffects(scene,model,wheels,arch){
   const low=navigator.hardwareConcurrency<=4||navigator.deviceMemory<=2;
   const ribbons=[0,1,2].map(i=>trails(i,low));
   scene.add(...ribbons);
-  const matchLight=createMatchLight(scene),column=createPassingColumn();
+  const matchLight=createMatchLight(scene),lens=createLens(low),probe=createTrailProbe(model,ribbons,low);
+  let stamp=0;
   function render(renderer,cam,current,trip,now,from,draw){
-    const shot=!reduce.matches&&trip?.wipe?.((now-from)/1000);
-    // Each lens gets its own attenuation. Sharing last frame's distance
-    // makes the trails on both sides flicker when the main camera changes.
+    const time=(now-from)/1000;
+    const active=trip?.montage&&!reduce.matches;
+    const clock=active?time-trip.edit*trip.duration:Infinity;
+    const strength=T.MathUtils.smoothstep(current.r,3.38,5.64);
+    for(let i=0;i<3;i++){
+      const gain=weights[i]*strength,u=ribbons[i].material.uniforms;
+      ribbons[i].visible=gain>.001;
+      u.gain.value=gain;
+      u.growth.value=active&&mode===2?current.growth??1:1;
+      u.swirl.value=Math.sign(current.turn||1);
+    }
+    probe.update(renderer,cam,stamp+':'+strength);
     function take(q){
-      const strength=T.MathUtils.smoothstep(q.r,3.3,5.85);
-      for(let i=0;i<3;i++){
-        const gain=weights[i]*strength;
-        ribbons[i].visible=gain>.001;
-        ribbons[i].material.uniforms.gain.value=gain;
-      }
+      const anchor=overlap?q===current?overlap.departing:q===overlap.before:clock<0;
+      matchLight(mode,trip,clock,travel/.336,anchor);
       draw(q);
     }
-    if(shot)column(renderer,cam,shot,current,take);
+    const overlap=active?trip.overlap(time):null;
+    if(active&&trip.kind)lens(renderer,cam,trip,time,current,take,overlap);
     else take(current);
   }
   const weights=[0,0,0],start=weights.slice();
@@ -346,7 +513,8 @@ export function createDriveEffects(scene,model,wheels,arch){
     const dt=previous?T.MathUtils.clamp((now-previous)/1000,0,.085):0;
     previous=now;request=false;
     transition=reduce.matches?1:T.MathUtils.clamp((now-started)/(mode<0?360:740),0,1);
-    const ease=transition*transition*(3-2*transition);
+    const stage=trip?.montage&&!reduce.matches?(now-from)/1000/trip.duration:1;
+    const ease=trip?.montage?T.MathUtils.smoothstep(stage,.065,mode===2?.64:.51):transition*transition*(3-2*transition);
     const target=mode<0||reduce.matches?0:[.72,2.18,1.05][mode]*(creep?.5:1);
     velocity+=(target-velocity)*(1-Math.exp(-dt*5.8));
     if(!reduce.matches){
@@ -354,7 +522,7 @@ export function createDriveEffects(scene,model,wheels,arch){
     }
     const clock=trip?.montage&&!reduce.matches?(now-from)/1000-trip.edit*trip.duration:Infinity;
     pulse=Math.abs(clock)<.55?Math.exp(-Math.abs(clock)*7):0;
-    matchLight(mode,trip,clock,travel/.336);
+    stamp++;
     for(let i=0;i<3;i++){
       weights[i]=T.MathUtils.lerp(start[i],+(mode===i),ease);
       const u=ribbons[i].material.uniforms;
@@ -366,11 +534,11 @@ export function createDriveEffects(scene,model,wheels,arch){
     return true;
   }
   function suspend(){
-    paused=true;roll(0);
+    paused=true;probe.disable();roll(0);
     matchLight(-1,null,0);
     for(const mesh of ribbons)mesh.visible=false;
   }
   function resume(){paused=false;previous=0;request=true;travel=velocity=0}
   reduce.addEventListener('change',()=>{request=true;previous=0});
-  return {rollers,set,route,tick,suspend,resume,render,get active(){return mode>=0},get reduced(){return reduce.matches},info:()=>({mode,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
+  return {rollers,set,route,tick,suspend,resume,render,get active(){return mode>=0},get reduced(){return reduce.matches},info:()=>({mode,reflections:probe.uniforms.trailPower.value,growth:ribbons[2].material.uniforms.growth.value,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
 }

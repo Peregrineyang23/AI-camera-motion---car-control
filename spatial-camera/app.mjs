@@ -1,4 +1,4 @@
-const engine=import('./scene.mjs?v=camera2');
+const engine=import('./scene.mjs?v=glow3');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=cloud1';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -170,7 +170,7 @@ const menus=[
   ['drive','Gauge','驾驶体验'],['ride','MoveVertical','车身悬架'],['assist','Route','自动驾驶'],
   ['climate','Wind','空调'],['seat','Armchair','座椅'],['sound','AudioLines','音场设置'],
   ['light','Lightbulb','车辆灯光'],['charge','BatteryCharging','充电管理'],
-  ['windows','PanelsTopLeft','车窗升降'],['wheel','Disc3','轮胎状态'],['paint','Palette','车身外观']
+  ['windows','PanelsTopLeft','车窗升降'],['wheel','Disc3','轮胎状态']
 ];
 const paints=['#305a98','#d3dbe5','#373e49','#bd1028','#d5bfa8'];
 const modes=[['Armchair','舒适','平顺加速，轻松出行'],['Flag','运动','更快响应，更强动力'],['Leaf','节能','温和输出，优先续航']];
@@ -267,7 +267,8 @@ function frame({project,zones,current,mm,dest,moving,manual,offset,montage}){
   $('stage').classList.toggle('montage',!!montage);
   const layer=$('fx');
   $('stage').classList.toggle('detail',manual||current.r<5.2);
-  $('hint').textContent=manual?'自由视角':moving?'自动构图中':'拖动环视 · 滚轮缩放';
+  const hint=manual?'自由视角':moving?'自动构图中':'拖动环视 · 滚轮缩放';
+  if(window.pharosLanguage.original($('hint'))!==hint)$('hint').textContent=hint;
   if(moving||manual){layer.replaceChildren();return}
   if(dest==='charge'||wheelKeys.includes(dest)){
     const charge=dest==='charge',pos=zones[dest][0].clone();if(charge)pos.z+=mm/1000;
@@ -297,6 +298,7 @@ $('nav').innerHTML=menus.map(([page,ico,name])=>'<button class="navitem" data-ju
 
 $('app').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.id==='model3'||b.id==='site-language')return;
   const d=b.dataset;
   if(b.id==='auto'){
     if(timer){halt();return}
@@ -334,7 +336,7 @@ $('panel').addEventListener('input',e=>{if(e.target.id==='paint10'){
    }if(e.target.id==='stageTint'){s.stageTint=e.target.value;applySurface();return}
   if(e.target.id==='limit'){
     s.limit=Number(e.target.value);$('limitValue').textContent=s.limit+'%';
-    $('subline').textContent=$('subline').textContent.replace(/目标 \d+%/,'目标 '+s.limit+'%');
+    $('subline').textContent=window.pharosLanguage.original($('subline')).replace(/目标 \d+%/,'目标 '+s.limit+'%');
   }
   if(e.target.id==='startHour'){s.hour=Number(e.target.value);s.charging=false;update(false)}
 });
@@ -345,7 +347,7 @@ const pending={},pendingPose={};
 const pendingRig={info:()=>({goal:pendingPose}),enter:values=>Object.assign(pendingPose,values),save:persist};
 const tools=panelTools(s,{group,segment,toggle,setCaption,apply:applySurface,car:()=>car,redraw:drawPanel,pendingRig});
 const entry=location.hash.slice(1);
-if(menus.some(m=>m[0]===entry))s.page=entry;
+if(entry==='paint'||menus.some(m=>m[0]===entry))s.page=entry;
 if(entry==='ambient'){s.page='light';s.light=2}
 drawPanel();
 // Keep edits made while the vehicle transfer is in progress.

@@ -1,13 +1,344 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<script>// Keep the language in place when the model, inspector or guided tour changes state.
+// The release and portable builds inline this script before any labels are painted.
+(() => {
+  const siteKey='pharos-site-language';
+  const valid=v=>v==='en'||v==='zh';
+  const preference=new URL(location.href).searchParams.get('lang');
+  let saved;
+  try{saved=localStorage.getItem(siteKey)}catch{}
+  let locale=valid(preference)?preference:valid(saved)?saved:'en';
+  const doc=document.documentElement;
+  doc.lang=locale==='en'?'en':'zh-CN';
+
+  const terms = {
+    'PHAROS · Model 3 ｜ 车辆控制':'PHAROS · Model 3 | Vehicle controls',
+    '返回 PHAROS':'Back to PHAROS','车辆控制':'Controls','驻车':'Parked','模式预览':'Drive preview',
+    '车辆设置':'Vehicle controls','设置详情':'Settings','三维车辆预览':'3D vehicle preview',
+    'Model 3 粒子预览，可拖动旋转、滚轮或双指缩放':'Model 3 particle preview. Drag to rotate, scroll or pinch to zoom.',
+    '可拖动的三维车辆':'3D vehicle. Drag to rotate.',
+    '正在载入车辆…':'Loading vehicle…','正在载入车辆':'Loading vehicle',
+    '正在准备光照与材质…':'Preparing lighting and materials…','网络波动，正在重连':'Reconnecting…',
+    '车辆加载失败，请启用 WebGL 2 后刷新。':'Could not load the vehicle. Enable WebGL 2 and refresh.',
+    '车辆未载入，请检查网络及 WebGL 2。':'Check your connection and WebGL 2 support.',
+    '车控界面载入失败。':'Could not load the controls.','重试':'Retry',
+    '循光而行 · 96 秒实时讲解':'Follow the light · 96-second live 3D tour',
+    '自动讲解':'Tour','视角回正':'Reset view','演示':'Demo','停止':'Stop','准备场景…':'Loading…',
+    '收起菜单':'Hide controls','展开菜单':'Show controls','自由视角':'Free view',
+    '自动构图中':'Framing…','拖动环视 · 滚轮缩放':'Drag to orbit · Scroll to zoom',
+    '关于原型':'About this prototype',
+    '这是独立的车机交互研究。驾驶、悬架、胎压、辅助驾驶、座舱及充电均为模拟状态，不连接实车，也不代表所示车型的实际配置。':'This independent interface study simulates driving, suspension, tyre pressure, driver assistance, cabin settings and charging. It has no connection to a vehicle. Features may differ from the actual car.',
+    '拖动环视，滚轮缩放。「视角回正」重新构图。讲解时拖动可暂停，十秒后自动继续。':'Drag to orbit and scroll to zoom. Select Reset view to reframe the car. Dragging pauses the guided tour. It resumes after 10 seconds of inactivity.',
+    '2024 Tesla Model 3 · 用户提供的本地模型。PHAROS R13 · Three.js / meshoptimizer / Lucide。':'2024 Tesla Model 3 · User-supplied model. PHAROS R13 · Three.js / meshoptimizer / Lucide.',
+    '检查三维模型 ↗':'Inspect 3D model ↗','本页设置仅保存在你的浏览器中。':'Settings are saved only in this browser.',
+    '来源与许可 ↗':'Credits and licences ↗','知道了':'Got it',
+    '已存于本浏览器':'Saved locally','仅本次浏览':'This session',
+    '设置保存在当前浏览器，不会发送至服务器。':'Settings stay in this browser and are never sent to a server.',
+
+    // Driving and chassis
+    '驾驶体验':'Driving','车身悬架':'Suspension','驾驶模式':'Drive mode',
+    '舒适':'Comfort','平顺加速，轻松出行':'Smooth acceleration',
+    '运动':'Sport','更快响应，更强动力':'Sharper response',
+    '节能':'Eco','温和输出，优先续航':'Longer range',
+    '能量回收':'Regenerative braking','低':'Low','标准':'Standard','高':'High',
+    '缓行模式':'Creep','松开制动后低速前行':'Creep forward when you release the brake',
+    '舒适模式':'Comfort','平稳的动力输出':'Smooth, steady power',
+    '运动模式':'Sport','灵敏的加速响应':'Sharper acceleration',
+    '节能模式':'Eco','更高效的能量使用':'Gentler acceleration for longer range',
+    '悬架高度':'Ride height','高位':'High','低位':'Low','减振阻尼':'Damping',
+    '柔和':'Soft','硬朗':'Firm','自适应调节':'Adaptive suspension','根据路况调整悬架响应':'Adjusts to road conditions',
+    '高位悬架':'Raised','标准悬架':'Standard','低位悬架':'Lowered',
+    '轮胎状态':'Tyres','左前轮':'Front left','右前轮':'Front right','左后轮':'Rear left','右后轮':'Rear right',
+    '胎压为演示数据。切换车轮可观察跨车身运镜。':'Tyre pressures are simulated. Select a wheel to move the camera.',
+    '自动驾驶':'Driver assist','关闭':'Off','巡航':'Cruise','居中':'Centre','巡航速度':'Cruise speed',
+    '跟车距离':'Following distance','近':'Near','远':'Far','模拟演示':'Simulation',
+    '辅助关闭':'Assist off','自适应巡航':'Adaptive cruise','车道居中':'Lane centring','模拟场景':'Simulation',
+
+    // Cabin
+    '空调':'Climate','空调电源':'Climate control','主驾温度':'Driver','副驾温度':'Passenger','温度同步':'Sync temperatures',
+    '出风方向':'Airflow','面部':'Face','脚部':'Feet','风挡':'Windscreen','风量':'Fan speed','空调已关闭':'Climate off',
+    '座椅':'Seats','主驾':'Driver','副驾':'Passenger','后排':'Rear','后排靠背':'Rear backrest','放倒比例':'Fold angle',
+    '立起':'Raise','全部放倒':'Fold flat','放倒时前排座椅自动避让。':'The front seats move forward to make room.',
+    '温度调节':'Seat climate','通风':'Vent','加热':'Heat','前后位置':'Slide','坐垫高度':'Seat height',
+    '靠背角度':'Recline','恢复座椅位置':'Reset seat position',
+    '后排已放倒，前排正自动避让。':'The front seats moved forward for the folded rear seats. ',
+    '主驾座椅':'Driver seat','副驾座椅':'Passenger seat','后排座椅':'Rear seats',
+    '后排靠背 · 联动前排避让':'Front seats move forward as the rear seats fold',
+    '位置与靠背调节':'Adjust position and recline',
+    '音场设置':'Sound','全车':'All seats','前':'Front','后':'Rear',
+    '拖动或用方向键调节音场中心':'Drag or use the arrow keys to adjust the sound focus',
+    '拖动光点调整声音中心':'Drag the dot to position the sound.',
+    '沉浸强度':'Surround level','试听音场':'Test sound','停止试听':'Stop test',
+    '全车均衡':'Balanced','后排中心':'Rear focus','主驾侧':'Driver side','副驾侧':'Passenger side','自定义':'Custom',
+
+    // Lighting and charging
+    '车辆灯光':'Lights','前灯':'Front','尾灯':'Rear','氛围灯':'Ambient',
+    '前灯 · 宽光为雾天模拟':'Headlights · Wide simulates fog lights',
+    '日行灯':'DRL','近光':'Low','远光':'High','宽光':'Wide',
+    '转向灯':'Indicators','左转':'Left','右转':'Right','双闪':'Hazard','后雾灯模拟':'Rear fog light demo',
+    '灯柱与光晕':'Beams and flares','自动灯光':'Auto lights',
+    '讲解时随场景切换近光与远光':'Switches beams during the tour',
+    '左转向':'Left indicator','右转向':'Right indicator','后雾灯':'Rear fog light','已点亮':'On','已关闭':'Off',
+    '前大灯':'Headlights','内饰氛围灯':'Ambient lighting','灯带颜色':'Light colour','自定义颜色':'Custom colour',
+    '亮度':'Brightness','呼吸效果':'Pulse','灯带亮度缓慢变化':'Slowly fades in and out','氛围灯已关闭':'Ambient lights off',
+    '冰川蓝':'Glacier blue','深海蓝':'Deep blue','紫藤':'Wisteria','玫瑰':'Rose','日落橙':'Sunset orange','暖白':'Warm white','薄荷绿':'Mint',
+    '充电管理':'Charging','即插即充':'Plug in','预约充电':'Schedule','充电上限':'Charge limit',
+    '预约时间':'Schedule','开始充电':'Start charging','充电状态':'Charging status','电池电量':'Battery','充电功率':'Power',
+    '取消预约':'Cancel schedule','确认预约':'Set schedule','暂停充电':'Pause charging','继续充电':'Resume charging',
+    '仅模拟充电，不连接车辆。':'Simulation only. No vehicle connected.',
+    '已预约充电':'Scheduled','设置预约':'Set a schedule','正在充电':'Charging','连接充电枪':'Connecting…',
+    '充电已暂停':'Charging paused','准备充电':'Ready to charge','左后充电口':'Rear left charge port',
+
+    // Inspector terms
+    '海湾蓝':'Bay blue','珍珠白':'Pearl white','石墨灰':'Graphite','绯红':'Crimson','香槟金':'Champagne',
+    '车身外观':'Exterior','观察位置':'View','前侧':'Front','左侧':'Left','右侧':'Right','车顶':'Roof','内饰':'Interior',
+    '黑白':'Two-tone','全黑':'Black','玻璃':'Glass','隐私':'Privacy','轮毂':'Wheels','亮黑金属':'Gloss black','亮银':'Silver',
+    '棚景颜色':'Studio colour','车身颜色预览':'Paint preview','自定义车漆':'Custom paint','四窗独立调节':'Adjust each window independently',
+    '左前窗':'Front left','右前窗':'Front right','左后窗':'Rear left','右后窗':'Rear right',
+    '主驾前移':'Driver slide','主驾升高':'Driver height','主驾后仰':'Driver recline','副驾前移':'Passenger slide','副驾升高':'Passenger height','副驾后仰':'Passenger recline',
+    '后排放倒':'Rear fold','开盖':'Port door','底板明度':'Base tone','底板粗糙度':'Base finish',
+    '孔缘反射':'Rim reflection','指示灯亮度':'LED level','金属度':'Metalness','底漆粗糙度':'Base roughness',
+    '清漆强度':'Clearcoat','清漆粗糙度':'Coat roughness','环境反射':'Reflections',
+    '玻璃反射':'Reflectivity','玻璃粗糙度':'Roughness','前风挡深浅':'Front tint','侧窗深浅':'Side tint','车顶深浅':'Roof tint','后窗深浅':'Rear tint',
+    '前灯反射':'Front reflection','尾灯反射':'Rear reflection','灯罩粗糙度':'Lens roughness','灯罩深浅':'Lens tint',
+    '车窗升降':'Windows','四窗独立':'Individual','观察侧窗':'Side windows','座椅调节':'Seat position',
+    '前排 · 后排':'Front · Rear','观察主驾':'Driver','充电口与材质':'Charge port','左后':'Rear left','充电口全景':'Port overview',
+    '车漆与清漆':'Paint and clearcoat','双层反射':'Dual layer','观察车肩':'Shoulder line',
+    '车身玻璃':'Glass','透光与反射':'Optics','观察玻璃':'Glass view','车灯玻璃':'Lamp lenses','前灯 · 尾灯':'Front · Rear','观察前灯':'Headlight',
+    '模拟充电中，暂停后可以关盖。':'Pause charging to close the port.',
+    '开盖可查看插座与触点。':'Open the door to see the socket and pins.',
+    '触点特写':'Contacts','铰链侧视':'Hinge','观察后排':'Rear seats','从后备厢看':'From boot','观察尾灯':'Tail light',
+    '全升':'Close all','半降':'Halfway','全降':'Open all','打开口盖':'Open port','关闭口盖':'Close port','恢复充电口材质':'Reset port materials',
+    '放倒后排':'Fold rear seats','立起后排':'Raise rear seats','后排整体折叠时，前座自动前移避让。立起后恢复原位置。':'Front seats move forward when the rear seats fold and return when raised.',
+    '玻璃底色':'Glass tint','恢复默认参数':'Restore defaults',
+    // End inspector terms
+
+    // Guided tour
+    '静音':'Mute','打开声音':'Unmute','返回车控':'Controls','暂停':'Pause','播放':'Play','自由视角 · 已暂停':'Free view · Paused',
+    '循光而行 · 纯电之旅':'An electric journey','双区送风 19° / 26°':'Dual zone · 19° / 26°',
+    '主驾加热 3 档':'Driver seat · Heat 3','全车均衡 → 主驾':'All seats → Driver',
+    '内饰氛围灯 · 紫藤':'Ambient light · Wisteria','平顺起步':'Smooth starts',
+    '车道居中 · 模拟':'Lane centring · Simulation','跟车距离 2 → 4 档 · 模拟':'Following gap 2 → 4 · Simulation',
+    '灵敏响应':'Quick response','温和输出':'Gentle acceleration','动能 → 电能':'Motion → Electricity',
+    '左后充电口 · 连接示意':'Rear left port · Simulation',
+    '晨光启程':'At dawn','分区温控':'Personal comfort','声与光':'Sound and light','辅助驾驶':'Stay in lane','整装待发':'Ready to go',
+    "清晨，第一束光掠过车身。":"At dawn, light sweeps across the bodywork.",
+    "从出发到回家，电能去了哪里？":"From here to home, where does the energy go?",
+    "主驾与副驾，可以分别设定温度。":"Set the temperature for each side.",
+    "清风拂面，座椅也能同时加热。":"Warm your seat as cool air drifts past.",
+    "把声音的中心移向驾驶席。":"Move the sound towards the driver.",
+    "一束柔光，沿着座舱延伸。":"A ribbon of light wraps around the cabin.",
+    "驶入城区，切换到舒适模式。":"In the city, switch to Comfort mode.",
+    "频繁起步时，动力来得更柔和。":"In stop-and-go traffic, every start feels smoother.",
+    "蓝色线条标出当前车道。":"The blue lines trace your lane.",
+    "选择跟车距离，驾驶时始终保持专注。":"Choose a following gap. Stay alert.",
+    "光影交错，切换到运动模式。":"As the lights race by, switch to Sport.",
+    "同样的踏板动作，动力响应更快。":"The same touch now brings a quicker response.",
+    "沿着海岸，保持匀速。":"Along the coast, hold a steady pace.",
+    "节能模式让加速更温和，减少能耗。":"Eco mode saves energy with gentler acceleration.",
+    "松开加速踏板，电机开始发电。":"Lift off, and the motor generates electricity.",
+    "回收强度越高，减速感越明显。":"Stronger regeneration slows the car down faster.",
+    "抵达车位，接上左后方的充电口。":"Plug in at the rear left charging port.",
+    "选择即插即充，电能随即流入电池。":"Select immediate charging, and power starts to flow.",
+    "透过车身，看底盘里的电池。":"The battery sits just beneath the floor.",
+    "电量达到设定的上限，充电就会停止。":"Charging stops when you reach your chosen limit.",
+    "想晚一点开始？选择预约充电。":"Want to charge later? Set a schedule.",
+    "这里设定的是开始时间，并非充满的时间。":"This is the start time, not the finish time.",
+    "何时开始，充到多少，都由你决定。":"When to charge, and how much, is up to you.",
+    "下一程，准备出发。":"Ready for the next drive.",
+    '此文件仅保存在本浏览器。使用本机预览可写回工程。':'This file saves settings in the browser. Use the local preview to update the project.',
+    '工程已同步':'Synced','工程未连接 · 自动重试':'Offline · Retrying','已保存到工程':'Saved',
+    '未写入工程 · 自动重试':'Retrying…','仅保存于本浏览器':'Saved locally','本地保存失败':'Save failed',
+    '正在保存…':'Saving…','离线 · 仅本浏览器':'Offline','连接工程…':'Connecting…'
+  };
+  const notices={
+    '辅助已关闭，仅显示道路。':'Only the road is shown when assistance is off.',
+    '巡航模式显示前车和跟车距离。':'Cruise shows the car ahead and the following distance.',
+    '居中模式同时高亮车道边界和跟车距离。':'Lane centring highlights the lane edges and following distance.'
+  };
+  for(const [key,value] of Object.entries(notices)){
+    terms[key+'仅用于交互演示，不连接实车。驾驶员须持续观察路况。']=value+' This simulation is independent of any vehicle. Always watch the road.';
+  }
+  const formats=[
+    [/^正在载入车辆 · (.+)$/, 'Loading · $1'],
+    [/^网络波动，正在重连 · (.+)$/, 'Reconnecting · $1'],
+    [/^相对标准车高 (.+)$/, '$1 from standard height'],
+    [/^当前 (\d+%) · 目标 (\d+%)$/, 'Now $1 · Target $2'],
+    [/^(\d+:00) 开始 · 目标 (\d+%)$/, 'Starts at $1 · Target $2'],
+    [/^沉浸强度 (\d+%)$/, 'Surround level $1'],
+    [/^(\d+ km\/h) · 跟车 (\d+) 档 · 模拟$/, '$1 · Gap $2 · Simulation'],
+    [/^呼吸 · 亮度 (\d+%)$/, 'Pulse · Brightness $1'],
+    [/^常亮 · 亮度 (\d+%)$/, 'Steady · Brightness $1'],
+    [/^加热 · (\d+) 档$/, 'Heating · Level $1'],
+    [/^通风 · (\d+) 档$/, 'Ventilation · Level $1'],
+    [/^(\d+) 档$/, 'Level $1'],
+    [/^(面部|脚部|风挡)送风 · 风量 (\d+) 档$/, (_,zone,level)=>terms[zone]+' vents · Fan '+level],
+    [/^(左前轮|右前轮|左后轮|右后轮) · (.+ bar)$/, (_,tyre,pressure)=>terms[tyre]+' · '+pressure],
+    [/^自由视角 · (\d+) 秒后继续$/, 'Resuming in $1 s'],
+    [/^已达上限 (\d+%) · 充电停止$/, 'Limit reached at $1 · Charging stopped'],
+    [/^电量 (\d+%) \/ 上限 (\d+%)$/, 'Battery $1 · Limit $2'],
+    [/^预约启动 (\d+:00)$/, 'Scheduled for $1']
+  ];
+  const modeCodes={Comfort:'Drive mode 01',Sport:'Drive mode 02',Eco:'Drive mode 03'};
+  function text(raw,host){
+    if(locale==='zh')return raw;
+    if(host?.id==='kicker'&&Object.hasOwn(modeCodes,raw))return modeCodes[raw];
+    if(!/[\u3400-\u9fff]/.test(raw))return raw;
+    const str=raw.trim().replace(/\s+/g,' ');
+    if(host?.id==='headline'&&['日行灯','近光','远光','宽光','尾灯'].includes(str)){
+      return {'日行灯':'Daytime running lights','近光':'Low beam','远光':'High beam','宽光':'Wide beam','尾灯':'Tail lights'}[str];
+    }
+    if(Object.hasOwn(terms,str))return terms[str];
+    for(const [pattern,replacement] of formats){
+      if(pattern.test(str))return str.replace(pattern,replacement);
+    }
+    return raw;
+  }
+
+  // Keep original labels on the nodes themselves (via weak keys) so a language
+  // switch doesn't rebuild the controls, reset sliders, interrupt film or move focus.
+  const sources=new WeakMap();
+  const labels=['aria-label','aria-description','title','placeholder'];
+  function render(node,key,value){
+    if(value==null||!value)return;
+    const old=sources.get(node)?.[key];
+    const source=old?.output===value?old.source:value;
+    const output=text(source,node.parentElement);
+    if(source!==output||old){
+      if(!sources.has(node))sources.set(node,{});
+      sources.get(node)[key]={source,output};
+    }
+    if(value===output)return;
+    if(key==='body')node.data=output;
+    else node.setAttribute(key,output);
+  }
+  function localize(node){
+    if(node.nodeType===3){
+      if(node.parentElement&&!node.parentElement.matches('script,style,#site-language'))render(node,'body',node.data);
+      return;
+    }
+    if(node.nodeType!==1||node.matches('script,style,svg,link,meta,#site-language'))return;
+    for(const key of labels)if(node.hasAttribute(key))render(node,key,node.getAttribute(key));
+    for(const child of node.childNodes)localize(child);
+  }
+  // Shared controls also emit labels from the model, the film and the loader.
+  // Only inspect inserted nodes and localizable attributes, before next paint.
+  const observer=new MutationObserver(records=>{
+    for(const {type,target,attributeName,addedNodes} of records){
+      if(type==='attributes')render(target,attributeName,target.getAttribute(attributeName));
+      else if(type==='characterData')localize(target);
+      else for(const node of addedNodes)if(node.isConnected)localize(node);
+    }
+  });
+  observer.observe(doc,{childList:true,subtree:true,characterData:true,attributeFilter:labels});
+
+  function refresh(){
+    doc.lang=locale==='en'?'en':'zh-CN';
+    const button=document.getElementById('site-language');
+    if(button){
+      button.textContent=locale==='en'?'ZH':'EN';
+      button.title=locale==='en'?'Switch to Chinese':'切换至英文';
+      button.setAttribute('aria-label',button.title);
+      document.getElementById('model3').setAttribute('aria-description',locale==='en'?'Hold for 3 seconds to open the model inspector':'长按 3 秒进入模型调试界面');
+    }
+    localize(doc);
+  }
+  function set(next){
+    if(!valid(next))return;
+    locale=next;
+    try{
+      localStorage.setItem(siteKey,next);
+      localStorage.setItem('pharos-preview-language',next);
+    }catch{}
+    const url=new URL(location.href);
+    if(url.searchParams.has('lang')){
+      url.searchParams.set('lang',next);
+      try{history.replaceState(history.state,'',url.href)}catch{}
+    }
+    refresh();
+  }
+  window.pharosLanguage={
+    get code(){return locale},
+    text,set,
+    original:el=>sources.get(el.firstChild)?.body?.source??el.textContent
+  };
+  document.addEventListener('click',e=>{
+    if(e.target.closest('#site-language'))set(locale==='en'?'zh':'en');
+  });
+  document.addEventListener('DOMContentLoaded',refresh,{once:true});
+  function sync(){
+    if(valid(new URL(location.href).searchParams.get('lang')))return;
+    try{
+      const current=localStorage.getItem(siteKey);
+      if(valid(current)&&current!==locale){locale=current;refresh()}
+    }catch{}
+  }
+  window.addEventListener('storage',e=>{if(e.key===siteKey)sync()});
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()});
+
+  const style=document.createElement('style');
+  style.textContent=`
+    #site-language{font:600 .8rem/1 "Segoe UI",sans-serif;letter-spacing:.06em;color:inherit;min-height:2.1rem;min-width:2.7rem;border:1px solid #d5e4ff57;border-radius:2rem;background:#f0f5ff0a}
+    #site-language:hover,#site-language:focus-visible{background:#d5e4ff26}
+    html[lang=en] #menus .navitem{letter-spacing:0;font-size:1.02rem;min-width:0;padding-inline:.63rem;gap:.64rem;white-space:normal;line-height:1.18}
+    html[lang=en] #menus aside h1{letter-spacing:0;padding-left:.63rem}
+    html[lang=en] #panel h2{letter-spacing:0;font-size:1.31rem}
+    html[lang=en] #panel :is(.seg,.quick10) button{white-space:normal;min-width:0;line-height:1.2}
+    html[lang=en] #panel .seg button{font-size:.93rem}
+    html[lang=en] #panel .seg:has(>button:nth-child(5)) button{font-size:.84rem}
+    html[lang=en] #panel .tuner10 .adjust10{line-height:1.18;grid-template-columns:minmax(70px,37%) minmax(35px,1fr) 46px}
+    html[lang=en] #panel .fold10>summary{font-size:.96rem;line-height:1.32}
+    html[lang=en] #panel .fold10>summary span{letter-spacing:0;font-size:.76rem}
+    html[lang=en] #panel .notice13{line-height:1.55}
+    html[lang=en] #app #headline{letter-spacing:.005em;line-height:1.16}
+    html[lang=en] #app #caption{max-width:52%}
+    html[lang=en] #app .guidance .film-label{right:var(--margin)}
+    html[lang=en] #app .film-label h2,html[lang=en] #app .film-readout,html[lang=en] #app .film-words{letter-spacing:.01em;line-height:1.32;text-wrap:balance}
+    html[lang=en] #app .guidance[data-silent] .film-mute:after{content:'Subtitles'}
+    @media(min-width:830px) and (max-width:1100px){
+      html[lang=en] #menus .navitem{font-size:.95rem;gap:.48rem;padding-inline:.42rem}
+      html[lang=en] #panel .seg button{font-size:.88rem}
+      html[lang=en] #panel .sync11{font-size:.7rem}
+      html[lang=en] #panel .quick10 button{font-size:11px}
+    }
+    @media(max-width:829px){
+      #site-language{font-size:10px;min-width:30px;min-height:25px}
+      #app header .cluster:last-child{gap:7px}
+      html[lang=en] #app #caption{max-width:88%}
+      html[lang=en] #menus .navitem{font-size:clamp(11px,3.45vw,14px);padding:4px}
+      html[lang=en] #panel h2{font-size:1.21rem}
+      html[lang=en] #panel .seg button{font-size:.88rem}
+      html[lang=en] #panel .quick10 button{font-size:11px}
+    }
+    @media(max-width:540px){
+      html[lang=en] #app .film-tag{font-size:9px;letter-spacing:.07em}
+      html[lang=en] #app .film-back{padding-inline:.75em}
+      html[lang=en] #app .film-label h2{font-size:21px}
+      html[lang=en] #app .film-readout{font-size:13px}
+      html[lang=en] #app .film-words{bottom:9%;font-size:16px}
+    }
+    @media(max-width:379px){
+      html[lang=en] #app .cameraTools button{padding-inline:8px;font-size:.83rem}
+      html[lang=en] #app .film-tag{position:absolute;top:calc(100% + 7px);left:0}
+      html[lang=en] #app .film-label{top:calc(var(--tools-top) + var(--control) + 28px)}
+      #app header #battery{display:none}
+    }
+    @media(max-width:829px) and (max-height:520px) and (orientation:landscape){
+      html[lang=en] #app #caption{max-width:50%}
+    }
+  `;
+  document.head.append(style);
+})();
+</script>
 <title>PHAROS · Model 3 ｜ 车辆控制</title>
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
-<link rel="stylesheet" href="./style.css?v=camera2">
-<link rel="modulepreload" href="./app.mjs?v=camera2" fetchpriority="high">
+<link rel="stylesheet" href="./style.css?v=glow3">
+<link rel="modulepreload" href="./app.mjs?v=glow3" fetchpriority="high">
 <link rel="modulepreload" href="./panel.mjs?v=cloud1">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
@@ -17,8 +348,8 @@
 <div id="app" class="booting" data-mode="sport">
   <header>
     <div class="cluster"><a class="ph-home" href="../" title="返回 PHAROS">PHAROS</a><span class="divider"></span><strong id="time">10:24</strong><span class="divider"></span><i data-i="sun"></i> 24°</div>
-    <div class="brand"><i data-i="car-front"></i> Model 3 <span class="divider"></span><span id="status">驻车</span></div>
-    <div class="cluster"><i data-i="bluetooth"></i><i data-i="wifi"></i><i data-i="signal"></i><span class="divider"></span><span id="battery"></span><span id="percent">68%</span><button id="info" aria-label="关于原型"><i data-i="info"></i></button></div>
+    <div class="brand"><i data-i="car-front"></i><button id="model3" type="button" data-studio="./studio.html" aria-label="Model 3" aria-description="Hold for 3 seconds to open the model inspector">Model 3</button><span class="divider"></span><span id="status">驻车</span></div>
+    <div class="cluster"><i data-i="bluetooth"></i><i data-i="wifi"></i><i data-i="signal"></i><span class="divider"></span><span id="battery"></span><span id="percent">68%</span><button type="button" id="site-language" aria-label="Switch to Chinese">ZH</button><button id="info" aria-label="关于原型"><i data-i="info"></i></button></div>
   </header>
   <main>
     <div id="menus">
@@ -56,6 +387,63 @@
     <button class="primary">知道了</button>
   </dialog>
 </div>
+<script>
+// Keep the gesture available while the renderer and the vehicle are loading.
+(()=>{
+  const label=document.getElementById('model3');
+  const holdMs=3000;
+  label.style.setProperty('--hold-ms',holdMs+'ms');
+  let hold=null;
+  function cancel(){
+    if(!hold)return;
+    const {timer,id}=hold;
+    hold=null;
+    clearTimeout(timer);
+    label.classList.remove('holding');
+    if(id!=null&&label.hasPointerCapture(id))label.releasePointerCapture(id);
+  }
+  function start(input){
+    if(hold)return;
+    hold=input;
+    label.classList.add('holding');
+    hold.timer=setTimeout(()=>{
+      cancel();
+      if(document.hidden||label.closest('[inert],.guiding'))return;
+      const url=new URL(label.dataset.studio,location.href);
+      if(location.hash)url.searchParams.set('from',location.hash.slice(1));
+      if(new URL(location.href).searchParams.has('lang'))url.searchParams.set('lang',window.pharosLanguage.code);
+      location.assign(url.href);
+    },holdMs);
+  }
+  label.addEventListener('contextmenu',e=>e.preventDefault());
+  label.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0||hold)return;
+    label.setPointerCapture(e.pointerId);
+    start({id:e.pointerId,x:e.clientX,y:e.clientY});
+  });
+  label.addEventListener('pointermove',e=>{
+    if(hold?.id!==e.pointerId)return;
+    const {left,right,top,bottom}=label.getBoundingClientRect();
+    if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom||
+       Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)cancel();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    label.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancel()});
+  }
+  label.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    e.preventDefault();
+    if(!e.repeat)start({key:e.key});
+  });
+  label.addEventListener('keyup',e=>{if(hold?.key===e.key)cancel()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()});
+  document.addEventListener('pointerdown',e=>{if(hold&&e.pointerId!==hold.id)cancel()},true);
+  document.addEventListener('visibilitychange',cancel);
+  label.addEventListener('blur',cancel);
+  window.addEventListener('blur',cancel);
+  window.addEventListener('pagehide',cancel);
+})();
+</script>
 <script>(()=>{
 // This function is self-contained so a worker can keep animating during
 // mesh decoding and shader compilation. The same code runs inline as fallback.
@@ -493,7 +881,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=camera2"
+<script type="module" src="./app.mjs?v=glow3"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

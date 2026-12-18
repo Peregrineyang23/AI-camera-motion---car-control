@@ -88,6 +88,16 @@ header,.section-label{pointer-events:none}.tools>*{pointer-events:auto}
 #marker.flip span{left:auto;right:45px}
 .art[data-next]{cursor:progress}
 
+/* The optional tilt control occupies no space on pointer-only devices. */
+.tools{position:relative}
+#tilt:not([hidden]){display:grid;place-items:center;width:39px;min-height:0;height:39px;border-radius:50%;border:1px solid #d6e6fa52}
+#tilt svg{width:20px}
+#tilt[aria-pressed=true]{color:var(--gold);border-color:#f4ce8ca1;background:#f4ce8c13}
+#tilt[aria-busy=true]{color:var(--gold)}
+#tilt-note{pointer-events:none;position:absolute;top:calc(100% + 8px);right:0;z-index:3;max-width:76vw;width:max-content;padding:7px 12px;font-size:12px;line-height:1.45;color:#fff6df;border:1px solid #eed19c44;border-radius:14px;background:#071823eb}
+#tilt-note:empty{display:none}
+@media(max-width:700px){#tilt:not([hidden]){width:35px;height:35px}}
+@media(max-width:374px){.tools:has(#tilt:not([hidden])){gap:4px}.tools:has(#tilt:not([hidden])) .sep{display:none}}
 h1{width:max-content;font-kerning:none}
 h1.sculpted{background:none;filter:none}
 #wordmark{display:block;pointer-events:auto;font:inherit;letter-spacing:inherit;line-height:inherit;font-kerning:none;color:inherit;touch-action:manipulation}

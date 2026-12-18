@@ -3,8 +3,10 @@
 const $=s=>document.querySelector(s);
 const lang=$('#lang'),motion=$('#motion'),sky=$('#sky'),field=$('#points');
 const still=matchMedia('(prefers-reduced-motion: reduce)');
-let paused=still.matches, english=false;
-for(const e of document.querySelectorAll('[data-en]')) e.dataset.zh=e.textContent;
+let reduced=still.matches,paused=reduced,english=true,syncTilt;
+const language=value=>/^(zh|en)(-|$)/i.exec(value)?.[1].toLowerCase();
+const requested=language(params.get('lang'));
+for(const e of document.querySelectorAll('[data-zh]'))e.dataset.en=e.textContent;
 function locale(en){
   english=en;
   document.documentElement.lang=en?'en':'zh-CN';
@@ -14,17 +16,30 @@ function locale(en){
   lang.setAttribute('aria-label',en?'切换到中文':'Switch to English');
   $('#work').setAttribute('aria-label',en?'Selected works':'精选作品');
   $('#nyc').href='./nyc-4dgs-preview/?lang='+(en?'en':'zh');
+  if(requested)$('#camera-project').href='./spatial-camera/?lang='+(en?'en':'zh');
   motion.classList.toggle('paused',paused);
   motion.setAttribute('aria-label',paused?(en?'Play motion':'播放动效'):(en?'Pause motion':'暂停动效'));
   $('.art').setAttribute('aria-label',en?'3D particles':'三维粒子场景');
 
   motion.title=motion.getAttribute('aria-label');
+  syncTilt?.();
 }
 
-let requested=params.get('lang');
-try{requested=requested||localStorage.getItem('pharos-site-language')}catch{}
-locale(requested?requested==='en':!navigator.language.startsWith('zh'));
-lang.onclick=()=>{locale(!english);resize();try{localStorage.setItem('pharos-site-language',english?'en':'zh')}catch{}};
+let saved;
+try{saved=language(localStorage.getItem('pharos-site-language'))||language(localStorage.getItem('pharos-preview-language'))}catch{}
+locale((requested||saved||'en')==='en');
+lang.onclick=()=>{
+  locale(!english);resize();
+  const choice=english?'en':'zh';
+  try{
+    localStorage.setItem('pharos-site-language',choice);
+    localStorage.setItem('pharos-preview-language',choice);
+  }catch{}
+  if(requested){
+    const page=new URL(location.href);page.searchParams.set('lang',choice);
+    history.replaceState(history.state,'',page);
+  }
+};
 const ctx=sky.getContext('2d',{alpha:false});
 const gl=field.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:true,preserveDrawingBuffer:false});
 const TAU=2*Math.PI,{sin,cos,exp,max,min,abs}=Math;
@@ -35,6 +50,7 @@ let W,H,D,X,Y,L,base,compact,stored,program,buffer,data,waterEnd,towerEnd;
 let t=0,mx=0,my=0,tx=0,ty=0,raf=0,last=0,hover=0,glint=0;
 let stage,manual=false;
 const tripod=pharosDrift(),wind=pharosWind();
+syncTilt=pharosTilt(wind,$('#tilt'),$('#tilt-note'),()=>paused,()=>english);
 const bp=()=>{
   const el=$('.art');W=el.clientWidth;H=el.clientHeight;
   D=min(devicePixelRatio||1,1.7);compact=W<=700;
@@ -179,7 +195,7 @@ async function transform(){
 }
 function advance(now){
   if(!flight)return;
-  flight.p=still.matches?1:clamp((now-flight.start)/Tide.duration,0,1);
+  flight.p=reduced?1:clamp((now-flight.start)/Tide.duration,0,1);
   flight.shot=Tide.frame(flight.p,flight.to);
   const copy=flight.shot.copy;
   $('.title').style.opacity=copy;
@@ -809,9 +825,17 @@ function resize(){
   }
   letters.measure();labels();change();draw();
 }
+// A preference change can be visible to the canvas before the media event.
+// Only a new system value should override the user's pause/play choice.
+function motionPreference(){
+  const value=still.matches;
+  if(reduced===value)return;
+  catchCamera();paused=reduced=value;locale(english);sync();
+}
 function run(now){
   raf=0;
   if(document.hidden)return;
+  motionPreference();
   if(!sceneDirty&&paused)return;
   if(!sceneDirty&&now-last<32){sync();return}
   const dt=clamp((now-last)/1000,.005,.07);
@@ -830,14 +854,14 @@ function run(now){
       continue;
     }
     const diff=target[k]-cam[k];
-    if(still.matches||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
+    if(reduced||abs(diff)<(k==='dx'||k==='dy'?.16:.0008))cam[k]=target[k];
     else {cam[k]+=diff*(1-exp(-dt*(returning?5.2:kinetic.active?24:19)));sceneDirty=true}
   }
   draw(now);sync();
 }
 function sync(){if(!raf&&(!paused||sceneDirty)&&!document.hidden)raf=requestAnimationFrame(run)}
 motion.onclick=()=>{catchCamera();paused=!paused;locale(english);sync()};
-still.addEventListener('change',()=>{catchCamera();paused=still.matches;locale(english);sync()});
+still.addEventListener('change',motionPreference);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)catchCamera();else sync()});
 window.addEventListener('blur',catchCamera);
 window.addEventListener('pointermove',e=>{tx=e.clientX/W*2-1;ty=e.clientY/H*2-1},{passive:true});
@@ -873,7 +897,7 @@ art.onpointermove=e=>{
     zoomTo(target.zoom*ratio,(v.x+other.x)/2,(v.y+other.y)/2);
     target.dx+=dx/2;target.dy+=dy/2;
   }else if(pointers.size===1){
-    if(!flight&&!still.matches)kinetic.track(v.pan,dx,dy,performance.now(),pose,v.pressed);
+    if(!flight&&!reduced)kinetic.track(v.pan,dx,dy,performance.now(),pose,v.pressed);
     kinetic.apply(target,v.pan,dx,dy);
   }
   v.x=x;v.y=y;change();
