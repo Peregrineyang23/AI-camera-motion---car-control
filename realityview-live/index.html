@@ -27,12 +27,26 @@ strong{display:block;font-weight:500;margin-top:6px;font-variant-numeric:tabular
 footer{padding:14px 0;flex-wrap:wrap;line-height:1.6}footer a{color:#f2cf94}
 @media(max-width:880px){main{width:94%;padding:14px 0}nav{align-items:start;flex-direction:column;gap:8px}.brand{font-size:14px;gap:6px}.brand img{width:24px}.readouts{display:grid;grid-template-columns:1fr 1fr}.readouts div:last-child{grid-column:span 2}h1 span{display:none}button{font-size:12px;padding:10px 11px}.tools{gap:5px}.zoom{right:7px;bottom:7px}.zoom button{width:32px;height:32px}footer{gap:5px}}
 @media(max-height:540px) and (orientation:landscape){main{width:90%}nav{flex-direction:row;align-items:center;margin:10px 0}nav>span{display:none}.stage{max-width:125svh;margin:auto}}
+.film-link{display:inline-flex;align-items:center;gap:9px;padding:4px 14px 4px 4px;border-color:#e6be795c;color:#f5d29c;background:#e7b76710}
+.film-link img{width:46px;height:28px;border-radius:16px;object-fit:cover}
+.film-link svg{width:10px;fill:currentColor}
+.film-link b{font-weight:500}.film-link time{font:12px monospace;opacity:.8}
+#film{width:min(94vw,148svh,1480px);padding:0;border:1px solid #abc7dd45;border-radius:16px;background:#071422;color:#f6f8fa}
+#film::backdrop{background:#030910e8}
+#film header{padding:10px 16px;gap:8px}
+#film h2{font-weight:500;font-size:clamp(14px,2vw,20px);margin:0}
+#film video{display:block;width:100%;aspect-ratio:16/9;background:black}
+#film p{font-size:13px;line-height:1.45;color:#c4d2de;margin:12px 16px}
+#closeFilm{font-size:22px;line-height:1;padding:6px 10px}
+@media(max-width:1120px){nav{flex-wrap:wrap}.tools{row-gap:8px}}
+@media(max-width:490px){.film-link{order:-1;margin-right:30%;white-space:nowrap}}
+@media(max-height:540px) and (orientation:landscape){#film{width:129svh}#film p{display:none}#film header{padding:4px 12px}}
 </style>
 </head>
 <body>
 <main>
 <header><a class="brand" href="../"><img src="../pharos.svg" alt="">PHAROS</a><h1>RealityView Live <span>v0.2.0</span></h1></header>
-<nav><div class="tools"><button id="reset" data-zh="恢复后视">Rear view</button><button id="move" aria-pressed="false" data-zh="演示移动">Play motion</button><button id="export" data-zh="导出相机 JSON">Export camera JSON</button></div>
+<nav><div class="tools"><button class="film-link" id="watch" aria-haspopup="dialog" aria-controls="film"><img src="../reality.jpg?v=230a7b5" alt=""><svg aria-hidden="true" viewBox="0 0 10 12"><path d="M0 0 10 6 0 12Z"/></svg><b data-zh="第五大道环绕样片">Fifth Avenue orbit</b><time datetime="PT8S">0:08</time></button><button id="reset" data-zh="恢复后视">Rear view</button><button id="move" aria-pressed="false" data-zh="演示移动">Play motion</button><button id="export" data-zh="导出相机 JSON">Export camera JSON</button></div>
 <span id="hints" data-zh="拖动环绕 · 滚轮或 ± 缩放 · 双击复位">Drag to orbit · Scroll or use ± to zoom · Double-click to reset</span></nav>
 <div class="stage">
 <canvas id="view" tabindex="0" aria-label="Model 3" aria-describedby="hints"></canvas>
@@ -46,8 +60,13 @@ footer{padding:14px 0;flex-wrap:wrap;line-height:1.6}footer a{color:#f2cf94}
 <div><small data-zh="移动演示帧率">Motion FPS</small><strong id="fps">—</strong></div>
 <div><small data-zh="时间 / 位姿">Time / pose</small><strong id="pose">—</strong></div>
 </section>
-<footer><span data-zh="自车与相机演示 · 中性光照，未接入环境生成">Vehicle and camera study · Neutral lighting with no generated environment</span><a href="../spatial-camera/credits.txt">Model 3 · PHAROS R13 ↗</a></footer>
+<footer><span data-zh="交互相机使用中性背景。点击「第五大道环绕样片」观看街景渲染。">The interactive camera uses a neutral backdrop. Play the Fifth Avenue orbit to see the street render.</span><a href="../spatial-camera/credits.txt">Model 3 · PHAROS R13 ↗</a></footer>
 </main>
+<dialog id="film" aria-labelledby="filmTitle">
+<header><h2 id="filmTitle" data-zh="纽约第五大道 · 360° 环绕">Fifth Avenue, New York · 360° orbit</h2><button id="closeFilm" autofocus aria-label="Close film">×</button></header>
+<video controls playsinline muted preload="none" aria-labelledby="filmTitle" data-file="./fifth-avenue.mp4?v=230a7b5"></video>
+<p data-zh="v56 离线渲染 · 镜头绕行驶中的 Model 3 一周。部分路沿和周围车辆仍有形变。">Offline render · v56. The camera circles a moving Model 3. Some curbs and nearby vehicles still show distortion.</p>
+</dialog>
 <script type="module">
 const $=s=>document.querySelector(s),param=new URLSearchParams(location.search).get('lang');
 let lang=param;
@@ -65,8 +84,24 @@ new MutationObserver(()=>{
 }).observe($('#move'),{attributes:true,attributeFilter:['aria-pressed']});
 window.loadFailure=()=>{
   $('#loading').textContent=zh?'无法载入三维预览，请检查网络和 WebGL 后刷新。':'3D preview unavailable. Check your connection and WebGL, then refresh.';
-  document.querySelectorAll('button').forEach(e=>e.disabled=true);
+  document.querySelectorAll('main button:not(#watch)').forEach(e=>e.disabled=true);
 };
+const film=$('#film'),video=film.querySelector('video');
+if(zh)$('#closeFilm').setAttribute('aria-label','关闭样片');
+$('#watch').onclick=()=>{
+  if($('#move').getAttribute('aria-pressed')==='true')$('#move').click();
+  film.showModal();
+  if(!video.hasAttribute('src'))video.src=video.dataset.file;
+  video.currentTime=0;
+  video.play().catch(()=>{});
+};
+$('#closeFilm').onclick=()=>film.close();
+film.addEventListener('close',()=>{video.pause();$('#watch').focus({preventScroll:true})});
+film.addEventListener('click',e=>{
+  const r=film.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)film.close();
+});
+video.addEventListener('error',()=>{film.querySelector('p').textContent=zh?'样片暂时无法加载，请刷新重试。':'The film could not load. Refresh to try again.'});
 import('./viewer.js?v=020b').catch(window.loadFailure);
 </script>
 </body>
