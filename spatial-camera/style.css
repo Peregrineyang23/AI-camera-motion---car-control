@@ -295,7 +295,7 @@ footer{margin:var(--outer);padding:0 1.42rem;background:#f6faff8c;z-index:3;bord
 body{overflow:hidden;background:#101d32}
 #app{--outer:clamp(12px,1.45vw,31px);--menu-end:40.2%;--dock:0px;grid-template-rows:4.35rem minmax(0,1fr) var(--outer);background:#192536;min-height:0}
 #app .scenery{background:radial-gradient(ellipse 58% 20% at 73% 78%,#d7e4f7a0 0%,#a7b6d052 52%,transparent 100%),linear-gradient(178deg,#071326e8 0%,#141e30c2 28%,#19294081 49%,#6482a470 68%,#141e3561 86%,#0c172dcd 101%),var(--stage,#536c87)}
-#app:is([data-mode=seat],[data-mode=climate],[data-mode=sound],[data-mode=ambient],[data-mode=assist]) .scenery{background:radial-gradient(ellipse 53% 57% at 75% 50%,#516c8f 0%,#293f59 47%,#0b1729 96%)}
+#app:is([data-mode=climate],[data-mode=sound],[data-mode=ambient],[data-mode=assist]) .scenery{background:radial-gradient(ellipse 53% 57% at 75% 50%,#516c8f 0%,#293f59 47%,#0b1729 96%)}
 #app:is([data-mode=ambient],[data-mode=sound]) .scenery{background:radial-gradient(ellipse at 72% 54%,#29334d 0%,#0b1222 64%)}
 .scenery .mist,.scenery #landscape,.scenery .streaks,.stage.detail #caption:before{display:none}
 #app header,#app header #status,#app .stage,#app #subline,#app #kicker{color:#f3f8ff}
@@ -518,6 +518,16 @@ nav{gap:.28rem}
   #app.booting #viewport canvas,#app.booting #viewport::before,#transfer,#transfer div::before,#menus button{transition:none}
 }
 
+
+#app[data-mode=climate] #menus .seg.outlets button.active{background:linear-gradient(145deg,#83d2ffab,#3473be78);color:#fff;box-shadow:inset 0 1px 1px #e1f4ff70,0 4px 16px #05152838}
+#app[data-mode=climate] #menus .group{margin-top:1rem;padding-top:1.05rem}
+#app[data-mode=climate] #menus .range13{margin-bottom:.8rem}
+/* Climate */
+#app[data-mode=climate] .scenery{background:radial-gradient(ellipse 64% 51% at 71% 50%,#46576b,#1c293e 55%,#0b111e 100%)}
+#app[data-mode=climate] .outlets button{padding:.65em .12em;letter-spacing:0;line-height:1.22}
+#app[data-mode=climate] .outlets+.range13{margin-top:1.15rem}
+#app[data-mode=climate] .range13:is([for=tempL],[for=tempR]) input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#61ceff,#7baff7 28%,#cab6be 55%,#ffa66b 80%,#ff7354)}
+@media(max-width:829px){#app[data-mode=climate] .scenery{background:radial-gradient(ellipse 95% 45% at 50% 32%,#394e6a,#0d1628)}}
 /* Keep colour cues local to the drive page, with a clear route back to the studio. */
 #model3{
  position:relative;letter-spacing:inherit;font:inherit;color:inherit;background:none;

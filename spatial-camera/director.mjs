@@ -18,7 +18,9 @@ export function landmarks(box,wheels){
   const front=new V(half.x*.88,0,.76),back=new V(-half.x*.88,0,.86);
   const charge=new V(-1.952,.765,.91);
   const zones={
-    footwell:[new V(.17,0,.61),[-1,.1,2]],defrost:[new V(.25,0,.82),[0,1,1]],climate:[new V(-.19,0,.74),[1,.46,2]], seatRight:[new V(-.16,-.12,.66),[1,-1,1]], seatRear:[new V(-.57,0,.64),[1,0,2]],seat:[new V(-.16,.12,.66),[1,1,1]], sound:[new V(-.24,0,.74),[-1,0,10]], ambient:[new V(-.14,0,.65),[-1,.5,1.6]], assist:[new V(2.9,0,.28),[-1,.44,.68]],
+    climate:[new V(.34,0,.78),[-1,0,1]],indirect:[new V(.29,0,.767),[-1,0,1]],
+    footwell:[new V(.26,0,.585),[-1,.1,2]],defrost:[new V(.52,0,.936),[-1,0,1]],
+    demist:[new V(-1.24,0,1.24),[-1,0,1]],sound:[new V(-.24,0,.74),[-1,0,10]], ambient:[new V(-.14,0,.65),[-1,.5,1.6]], assist:[new V(2.9,0,.28),[-1,.44,.68]],
     drive:[pivot, [1,1.16,.35]],sport:[pivot,[1,1.52,.16]],eco:[pivot,[1,1.32,.65]],
     ride:[new V(0,0,.65),[.04,1,.11]],charge:[charge,[-.92,1,.22]],
     front:[front,[1,.45,.26]],rear:[back,[-1,.47,.28]],
@@ -52,7 +54,17 @@ export function director(box=sampleBox,wheels=sampleWheels){
     const hero=driving&&heroes[id];
     const [focus,normal]=zones[id],n=new V(...normal).normalize();
     // The orbital guard applies to section views as well as exterior views.
-    const special={footwell:[161,67,4.28,27],defrost:[78,43,4.4,30],climate:[25,56,4.65,30],seat:[48,41,4.54,32],seatRight:[-48,41,4.54,32],seatRear:[20,56,4.95,32],sound:[180,78,4.95,31],ambient:[153,51,4.79,32],assist:[153,31,11.8,38]}[id];
+    // Keep left and right aligned with the driver's view. A nod of the lens
+    // follows the air up the glass or under the dash without crossing the cabin.
+    const duct={climate:[180,15,3.55],indirect:[180,19,3.68],footwell:[180,39,3.42],defrost:[180,18,3.62],demist:[171,36,4.2]}[id];
+    if(duct){
+      const [heading,pitch,r]=duct;
+      const pose={yaw:start.yaw+delta(start.yaw,heading*rad),pitch:pitch*rad,r:Math.max(radius,r),x:focus.x,y:focus.y,z:focus.z};
+      const width=id==='demist'?2.88:1.77;
+      pose.fov=2*Math.atan(Math.max(width/aspect,id==='footwell'?1.17:.99)/(2*eye(pose).distanceTo(focus)))/rad;
+      return {...guard(pose),duct:id};
+    }
+    const special={sound:[180,78,4.95,31],ambient:[153,51,4.79,32],assist:[153,31,11.8,38]}[id];
     if(special){
       const [heading,height,distance,lens]=special;
       const factor=Math.max(1,1.18/aspect);
@@ -98,8 +110,10 @@ export function director(box=sampleBox,wheels=sampleWheels){
   function route(a,b,velocity={}){
     b={...b,yaw:a.yaw+delta(a.yaw,b.yaw)};
     const arc=Math.abs(b.yaw-a.yaw), travel=aim(a).distanceTo(aim(b));
-    const duration=clamp(.44+.36*arc+.05*Math.abs(a.r-b.r)+.24*Math.abs(a.pitch-b.pitch)+.07*travel,.48,1.95);
-    const widen=clamp((arc-.42)/1.65,0,1)*Math.max(0,8.45-(a.r+b.r)/2);
+    const vent=(a.duct||b.duct)&&!a.bank;
+    const within=a.duct&&b.duct&&arc<.48;
+    const duration=within?.86:clamp((vent?.72:.44)+.36*arc+.05*Math.abs(a.r-b.r)+.24*Math.abs(a.pitch-b.pitch)+.07*travel,.48,1.95);
+    const widen=within?0:clamp((arc-.42)/1.65,0,1)*Math.max(0,8.45-(a.r+b.r)/2);
     function sample(u){
       const t=clamp(u,0,1),s=t*t*(3-2*t),bell=16*t*t*(1-t)*(1-t),q={};
       for(const k of fields){
@@ -108,6 +122,10 @@ export function director(box=sampleBox,wheels=sampleWheels){
       }
       if(a.bank)q.bank=a.bank*(1-clamp(t*2,0,1))**3;
       q.r+=widen*bell;q.pitch+=bell*.105*Math.min(1,arc);
+      if(vent){
+        q.pitch+=bell*(within?.025:.12);
+        q.duct=t===1?b.duct:(a.duct||b.duct);
+      }
       return guard(q);
     }
     function speed(u){

@@ -3,13 +3,13 @@ import {fastLead} from './fast-charge.mjs?v=dc1';
 import {makeWorld,worldLights} from './locations.mjs?v=r13a';
 import {soundtrack,length} from './score.mjs?v=r13a';
 
-const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["分区温控","CLIMATE / SEATS","主驾与副驾，可以分别设定温度。","清风拂面，座椅也能同时加热。"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","CITY / COMFORT","驶入城区，切换到舒适模式。","频繁起步时，动力来得更柔和。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
+const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["分区温控","CLIMATE","主驾与副驾，可以分别设定温度。","清风拂面。"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","CITY / COMFORT","驶入城区，切换到舒适模式。","频繁起步时，动力来得更柔和。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
 const {PI,sin,cos,min,max}=Math,V=T.Vector3,rad=PI/180;
 const mix=(a,b,u)=>a+(b-a)*u;
 function smooth(a,b,t){const x=max(0,min(1,(t-a)/(b-a)));return x*x*(3-2*x)}
 // Time, bearing, elevation, radius, vertical lens angle, subject, screen offset, bank.
 // Shots join on action. Hard cuts change camera side without traversing the cabin.
-const cuts=[[0,[20,0,11.4,24,0,0,0.67,0.09,0],[55,3,7.25,27,0.06,0,0.65,0.06,0]],[5,[76,4,7.25,26,0.14,0.35,0.74,0.04,-1],[112,4,7.64,25,-0.18,0.35,0.69,0,0]],[8,[39,68,6.32,28,-0.06,0,0.68,0.045,1],[18,53,4.92,29,-0.14,0,0.74,0.051,0]],[11.75,[67,39,4.62,26,-0.01,0.15,0.73,0.04,-1],[38,38,4.68,26,-0.06,0.19,0.76,0.05,0]],[16,[173,77,5.37,32,-0.22,0,0.7,0.025,0],[202,66,4.78,32,-0.24,0.05,0.77,0.047,0]],[20,[148,50,4.12,28,0.24,0,0.8,0.05,1],[185,43,4.25,27,0.19,0,0.8,0.025,0]],[24,[143,9,8.3,26,0,0,0.68,-0.035,0],[110,3,7.2,26,0,0,0.64,0,0]],[28,[48,10,7.4,28,0,0,0.6,0.035,0],[12,4,6.44,29,0.24,0,0.58,0.016,0]],[32,[157,43,13,36,3.1,0,0.25,0.022,0],[174,29,11.54,36,3.1,0,0.24,0.038,0]],[36,[125,39,14.1,37,2.23,0,0.32,0.028,-1],[152,33,13,37,3.1,0,0.24,0.062,0]],[40,[51,0,4.45,21,1.47,0.78,0.42,0.045,-3],[79,1,4.12,24,1.22,0.73,0.46,0.04,-1]],[43,[32,-2,6.45,27,0.2,0,0.58,0.03,-3],[5,1,5.63,28,0,0,0.65,0,0]],[45.7,[-129,2,6.55,26,-0.22,0,0.62,0,1],[-164,6,9.6,23,0,0,0.7,-0.08,0]],[48,[124,34,15.7,27,0,0,0.64,-0.075,0],[78,8,9.6,26,0,0,0.68,0.02,0]],[52.6,[63,6,8.9,25,0.4,0,0.64,0.055,0],[40,2,7.15,26,0,0,0.64,0.06,0]],[56,[152,5,7.4,25,0,0,0.72,-0.03,0],[116,22,6.8,27,0,0,0.6,0.018,0]],[59.8,[107,28,6.8,28,0,0,0.54,0.04,0],[67,45,7.8,24,0,0,0.46,0.04,0]],[64,[122,12,8.15,26,-0.51,0.26,0.72,0.036,0],[112,8,6.32,23,-1.04,0.67,0.78,0.045,0]],[65.47999999999999,[129,6,4.42,10.2,-1.943,0.787,0.914,0.032,0],[103,5,4.55,10.75,-1.949,0.85,0.884,0.028,0]],[68.55,[119,9,5.72,19,-1.906,0.803,0.851,0.05,0],[110,14,6.45,25,-0.906,0.434,0.801,0.051,0]],[70.75,[115,17,6.65,29,-0.6,0.12,0.67,0.05,0],[82,49,7.25,27,0,0,0.56,0.056,0]],[76,[77,56,7.6,25,0,0,0.45,0.06,0],[95,73,7.96,25,0,0,0.42,0.055,0]],[80,[116,39,7.7,27,-0.19,0,0.6,0.063,0],[153,10,7.39,26,-0.31,0,0.7,0.055,0]],[84.55,[119,6,4.38,11.1,-1.935,0.84,0.91,0.035,0],[127,7,4.96,14.8,-1.86,0.78,0.85,0.05,0]],[88,[55,7,7.52,26,0.07,0,0.68,0.052,0],[22,2,8.8,24,0,0,0.66,0,0]]];
+const cuts=[[0,[20,0,11.4,24,0,0,0.67,0.09,0],[55,3,7.25,27,0.06,0,0.65,0.06,0]],[5,[76,4,7.25,26,0.14,0.35,0.74,0.04,-1],[112,4,7.64,25,-0.18,0.35,0.69,0,0]],[8,[173,45,4.75,25,0.17,0,0.7,0,0],[180,15,3.55,17,0.34,0,0.78,0,0]],[11.75,[180,15,3.55,17,0.34,0,0.78,0,0],[183,21,3.85,17,0.27,0,0.76,0,0]],[16,[173,77,5.37,32,-0.22,0,0.7,0.025,0],[202,66,4.78,32,-0.24,0.05,0.77,0.047,0]],[20,[148,50,4.12,28,0.24,0,0.8,0.05,1],[185,43,4.25,27,0.19,0,0.8,0.025,0]],[24,[143,9,8.3,26,0,0,0.68,-0.035,0],[110,3,7.2,26,0,0,0.64,0,0]],[28,[48,10,7.4,28,0,0,0.6,0.035,0],[12,4,6.44,29,0.24,0,0.58,0.016,0]],[32,[157,43,13,36,3.1,0,0.25,0.022,0],[174,29,11.54,36,3.1,0,0.24,0.038,0]],[36,[125,39,14.1,37,2.23,0,0.32,0.028,-1],[152,33,13,37,3.1,0,0.24,0.062,0]],[40,[51,0,4.45,21,1.47,0.78,0.42,0.045,-3],[79,1,4.12,24,1.22,0.73,0.46,0.04,-1]],[43,[32,-2,6.45,27,0.2,0,0.58,0.03,-3],[5,1,5.63,28,0,0,0.65,0,0]],[45.7,[-129,2,6.55,26,-0.22,0,0.62,0,1],[-164,6,9.6,23,0,0,0.7,-0.08,0]],[48,[124,34,15.7,27,0,0,0.64,-0.075,0],[78,8,9.6,26,0,0,0.68,0.02,0]],[52.6,[63,6,8.9,25,0.4,0,0.64,0.055,0],[40,2,7.15,26,0,0,0.64,0.06,0]],[56,[152,5,7.4,25,0,0,0.72,-0.03,0],[116,22,6.8,27,0,0,0.6,0.018,0]],[59.8,[107,28,6.8,28,0,0,0.54,0.04,0],[67,45,7.8,24,0,0,0.46,0.04,0]],[64,[122,12,8.15,26,-0.51,0.26,0.72,0.036,0],[112,8,6.32,23,-1.04,0.67,0.78,0.045,0]],[65.47999999999999,[129,6,4.42,10.2,-1.943,0.787,0.914,0.032,0],[103,5,4.55,10.75,-1.949,0.85,0.884,0.028,0]],[68.55,[119,9,5.72,19,-1.906,0.803,0.851,0.05,0],[110,14,6.45,25,-0.906,0.434,0.801,0.051,0]],[70.75,[115,17,6.65,29,-0.6,0.12,0.67,0.05,0],[82,49,7.25,27,0,0,0.56,0.056,0]],[76,[77,56,7.6,25,0,0,0.45,0.06,0],[95,73,7.96,25,0,0,0.42,0.055,0]],[80,[116,39,7.7,27,-0.19,0,0.6,0.063,0],[153,10,7.39,26,-0.31,0,0.7,0.055,0]],[84.55,[119,6,4.38,11.1,-1.935,0.84,0.91,0.035,0],[127,7,4.96,14.8,-1.86,0.78,0.85,0.05,0]],[88,[55,7,7.52,26,0.07,0,0.68,0.052,0],[22,2,8.8,24,0,0,0.66,0,0]]];
 // Store the vertical half-angle tangent and the centre of projection in
 // normalized device coordinates. This includes the off-axis HMI composition.
 function shotPose(t,w,h){
@@ -191,9 +191,20 @@ function landscape(renderer,cam,scene){
       gl_FragColor=vec4(0.,0.,0.,veil);
     }`
  }));
- mask.frustumCulled=false;
- return (amount,q)=>{
-   renderer.render(scene,cam);
+ // A stationary horizon for the dash insert keeps lane markings out of the footwells.
+ const horizon=new T.Mesh(mask.geometry,new T.ShaderMaterial({
+   depthTest:false,depthWrite:false,toneMapped:false,
+   vertexShader:mask.material.vertexShader,
+   fragmentShader:`varying vec2 v;
+    void main(){
+      vec2 d=(v-vec2(.51,.56))*vec2(1.04,1.85);
+      vec3 col=vec3(.047,.084,.141)+vec3(.187,.244,.30)*exp(-3.72*dot(d,d));
+      gl_FragColor=vec4(col,1.);
+    }`
+ }));
+ mask.frustumCulled=horizon.frustumCulled=false;
+ return (amount,q,dash)=>{
+   renderer.render(dash?horizon:scene,cam);
    renderer.autoClear=false;
    if(amount<1){
      mask.material.uniforms.amount.value=amount;
@@ -269,7 +280,7 @@ function production({driving,experience,mechanics,optics,renderer,model:car,scen
    lamps.Head_Lamp.emissiveIntensity=head;lamps.Head_Lamp.color.copy(color);
    lamps.Tail_Lamp.emissiveIntensity=tail;body.position.z=base;
    for(const hub of rollers)hub.rotation.y=0;
-   for(const part of parts)part.visible=!part.userData.closed&&(part.name!=='HingeCarpet'||mechanics.info().values.fold>0);
+   for(const part of parts)part.visible=!part.userData.closed;
    for(const ghost of xray)ghost.visible=false;
    opacity(0);renderer.autoClear=true;
  }
@@ -287,7 +298,7 @@ function production({driving,experience,mechanics,optics,renderer,model:car,scen
    const travel=[11*(t<1.6?t*t/3.2:t-.8),t*9,t*23+.45*(t-16)**2,t*16,16*(t-32)-.85*(t-32)**2,0,0,0,0][id]+extra;
    const reveal=(smooth(33,35.5,t)*(1-smooth(38.5,40,t))+smooth(46.8,49.7,t)*(1-smooth(56.05,58.4,t)))*smooth(.4,1,amount);
    opacity(reveal);
-   for(const part of parts)part.visible=reveal<.995&&!part.userData.closed&&(part.name!=='HingeCarpet'||mechanics.info().values.fold>0);
+   for(const part of parts)part.visible=reveal<.995&&!part.userData.closed;
    for(const ghost of xray)ghost.visible=reveal>0;
    shell.uniforms.strength.value=reveal;shell.uniforms.cut.value=1.48*(1-reveal);
    const angle=travel/.336;
@@ -315,8 +326,7 @@ function production({driving,experience,mechanics,optics,renderer,model:car,scen
    try{
      experience.movie(clock,amount);
      optics.update(cam,t*1000,{mode:optics.config.auto?(id===2||id===4?3:2):optics.config.mode,tail:optics.config.auto||optics.config.tail,fog:!optics.config.auto&&optics.config.fog,turn:0,gain:id===2||id===4?.86:.47,factor:(1-reveal)*experience.lightGain()});
-      background(amount,q);
-     renderer.render(scene,cam);
+     experience.render(renderer,cam,front=>background(amount,q,front));
    }finally{renderer.autoClear=true}
    return {id:chapter,location:id,soc,reveal,eye:cam.position.toArray(),pose:q,amount};
  }
@@ -442,7 +452,7 @@ export function createFilm(engine){
  async function downloadVoice(){
    for(let n=0;n<3;n++){
      try{
-       const r=await fetch('./guide.mp3?v=r13a'+(n?'&retry='+n:''),{priority:'high'});
+       const r=await fetch('./guide.mp3?v=air1'+(n?'&retry='+n:''),{priority:'high'});
        if(!r.ok)throw Error('Voice asset');
        const data=await r.arrayBuffer();
        if(data.byteLength===1152956)return data;
@@ -496,7 +506,7 @@ export function createFilm(engine){
    }
    if(!look&&el('tag').textContent!==line[1])el('tag').textContent=line[1];
    el('readout').textContent=[
-     '循光而行  ·  纯电之旅',local<4?'双区送风   19°  /  26°':'主驾加热   3 档',local<4?'全车均衡  →  主驾':'内饰氛围灯   ·   紫藤','平顺起步',local<4?'车道居中  ·  模拟':'跟车距离   2 → 4 档  ·  模拟','灵敏响应','温和输出',
+     '循光而行  ·  纯电之旅',local<4?'双区送风   19°  /  26°':'两侧柔风',local<4?'全车均衡  →  主驾':'内饰氛围灯   ·   紫藤','平顺起步',local<4?'车道居中  ·  模拟':'跟车距离   2 → 4 档  ·  模拟','灵敏响应','温和输出',
      '动能 → 电能','左后充电口  ·  连接示意',
      (soc===state.limit?'已达上限  '+soc+'%  ·  充电停止':'电量 '+soc+'%   /   上限 '+state.limit+'%'),
      '预约启动  '+String(state.hour).padStart(2,'0')+':00',''

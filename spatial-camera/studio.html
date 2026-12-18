@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="localizing"><link rel="icon" href="../pharos.svg"><link rel="modulepreload" href="./studio-language.mjs?v=studio1">
+<html lang="en" class="localizing"><link rel="icon" href="../pharos.svg"><link rel="modulepreload" href="./studio-language.mjs?v=air1">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model 3 · 部件与材质调试 | PHAROS</title>
 <style>
@@ -199,11 +199,11 @@ html[lang="en"] .studio .fold10>summary span{letter-spacing:0;text-align:right}
 <small>切换轮腔遮蔽，检查内筒、胎肩和远侧车轮。开启滚动演示时，轮拱阴影应留在车身下方。</small></div></details>
 <details class="fold10"><summary>更多机位<span>车身 · 座舱</span></summary><div class="pad10"><nav id="focus9" aria-label="光影机位"><button data-shot="hero9">全车</button><button data-shot="high9">俯瞰</button><button data-shot="waist9">车肩</button><button data-shot="glass9">玻璃</button><button data-shot="left9">左镜</button><button data-shot="right9">右镜</button><button data-shot="tyre9">胎壁</button><button data-shot="tread9">胎肩</button></nav>
 <nav id="views">
-<button data-shot="sunset">俯侧光</button><button data-shot="shoulder">车肩</button><button data-shot="flank">侧窗</button><button data-shot="panorama">天幕</button><button data-shot="privacy">前侧窗</button><button data-shot="rearPane">后侧窗</button><button data-shot="tenSpoke">亮黑轮</button><button data-shot="dish">轮辐角</button><button data-shot="cowl">雨刷槽</button><button data-shot="gutter">风挡底</button><button data-shot="hoodUp">开前舱</button><button data-shot="baseR">副驾侧</button><button data-shot="cabinRear">后排</button><button data-shot="cabinSide">前排</button><button data-shot="cockpit">中控</button><button data-shot="top">正上方</button>
+<button data-shot="sunset">俯侧光</button><button data-shot="shoulder">车肩</button><button data-shot="flank">侧窗</button><button data-shot="panorama">天幕</button><button data-shot="privacy">前侧窗</button><button data-shot="rearPane">后侧窗</button><button data-shot="tenSpoke">亮黑轮</button><button data-shot="dish">轮辐角</button><button data-shot="cowl">雨刷槽</button><button data-shot="gutter">风挡底</button><button data-shot="hoodUp">开前舱</button><button data-shot="baseR">副驾侧</button><button data-shot="cockpit">中控</button><button data-shot="top">正上方</button>
 <button data-shot="wellRearR">右后轮拱</button><button data-shot="quarterR">右后侧围</button><button data-shot="valance">下护板</button><button data-shot="tipL">尾灯转角</button><button data-shot="wellRearL">左后轮拱</button><button data-shot="quarterL">左后侧围</button><button data-shot="chin">护板下沿</button><button data-shot="tipR">右灯转角</button><button data-shot="wellFrontL">左前轮拱</button><button data-shot="wellFrontR">右前轮拱</button><button data-shot="lipR">接缝</button><button data-shot="seamR">后杠折边</button><button data-shot="cornerL">左灯座</button><button data-shot="cornerR">右灯座</button><button data-shot="rearLow">低后视</button>
 
 <button data-shot="tailL">左尾灯</button><button data-shot="tailR">右尾灯</button><button data-shot="tailEnd">灯侧面</button><button data-shot="railL">顶边</button>
-<button data-shot="postL">左 A 柱</button><button data-shot="postR">右 A 柱</button><button data-shot="seatBackR">前座背</button><button data-shot="seam">肩缝</button>
+<button data-shot="postL">左 A 柱</button><button data-shot="postR">右 A 柱</button>
 <button data-shot="rimFL">左前轮</button><button data-shot="rimFR">右前轮</button><button data-shot="rimRL">左后轮</button><button data-shot="rimRR">右后轮</button>
 <button data-shot="All">全车</button><button data-shot="frontLit">正前</button><button data-shot="spread">光束</button><button data-shot="rearLit">正后</button>
 <button data-shot="macro">前灯</button><button data-shot="tail">尾灯</button><button data-shot="quarter">后三角窗</button><button data-shot="wheel">轮毂</button>
@@ -217,14 +217,14 @@ html[lang="en"] .studio .fold10>summary span{letter-spacing:0;text-align:right}
 
 <script>setTimeout(()=>document.documentElement.classList.remove('localizing'),2000)</script>
 <script type="module">
-import './studio-language.mjs?v=studio1';
+import './studio-language.mjs?v=air1';
 const msg=document.getElementById('loading');
 window.previewError=function(reason){
   msg.hidden=false;
   msg.textContent=reason+'　';
   const link=document.createElement('a');link.href='';link.textContent='重试';msg.append(link);
 };
-import('./studio.mjs?v=dc1').catch(error=>{
+import('./studio.mjs?v=air1').catch(error=>{
   console.error(error);
   window.previewError(/context|webgl/i.test(error.message)?'当前浏览器未启用 WebGL 2':'三维资源加载失败');
 });
