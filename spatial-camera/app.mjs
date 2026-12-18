@@ -1,8 +1,8 @@
-const engine=import('./scene.mjs?v=air1');
-import {panelTools,preferences,view,stopSound} from './panel.mjs?v=air1';
+const engine=import('./scene.mjs?v=tour88');
+import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
-var icons=(()=>{var s=Object.defineProperty;var O=Object.getOwnPropertyDescriptor;var H=Object.getOwnPropertyNames;var G=Object.prototype.hasOwnProperty;var V=(r,a)=>{for(var o in a)s(r,o,{get:a[o],enumerable:!0})},I=(r,a,o,U)=>{if(a&&typeof a=="object"||typeof a=="function")for(let t of H(a))!G.call(r,t)&&t!==o&&s(r,t,{get:()=>a[t],enumerable:!(U=O(a,t))||U.enumerable});return r};var E=r=>I(s({},"__esModule",{value:!0}),r);var W={};V(W,{Armchair:()=>u,ArrowDownToLine:()=>d,ArrowUpDown:()=>p,ArrowUpFromLine:()=>m,AudioLines:()=>x,BatteryCharging:()=>i,Bluetooth:()=>n,CarFront:()=>c,Disc3:()=>h,Equal:()=>C,Flag:()=>g,Gauge:()=>S,Info:()=>w,Leaf:()=>A,Lightbulb:()=>P,Maximize2:()=>M,Minimize2:()=>k,MoveVertical:()=>B,Palette:()=>F,PanelsTopLeft:()=>f,Pause:()=>D,Play:()=>L,Rotate3d:()=>l,Route:()=>y,Signal:()=>b,Sun:()=>R,Wifi:()=>v,Wind:()=>T,Zap:()=>q});/**
+var icons=(()=>{var s=Object.defineProperty;var U=Object.getOwnPropertyDescriptor;var O=Object.getOwnPropertyNames;var H=Object.prototype.hasOwnProperty;var G=(r,a)=>{for(var o in a)s(r,o,{get:a[o],enumerable:!0})},V=(r,a,o,q)=>{if(a&&typeof a=="object"||typeof a=="function")for(let t of O(a))!H.call(r,t)&&t!==o&&s(r,t,{get:()=>a[t],enumerable:!(q=U(a,t))||q.enumerable});return r};var I=r=>V(s({},"__esModule",{value:!0}),r);var E={};G(E,{Armchair:()=>u,ArrowDownToLine:()=>d,ArrowUpDown:()=>p,ArrowUpFromLine:()=>m,AudioLines:()=>x,BatteryCharging:()=>i,Bluetooth:()=>n,CarFront:()=>c,Disc3:()=>C,Equal:()=>h,Flag:()=>g,Gauge:()=>S,Info:()=>w,Leaf:()=>A,Lightbulb:()=>P,Maximize2:()=>M,Minimize2:()=>k,MoveVertical:()=>B,Palette:()=>F,PanelsTopLeft:()=>f,Pause:()=>D,Play:()=>L,Rotate3d:()=>l,Route:()=>y,Signal:()=>b,Sun:()=>R,Wifi:()=>v,Zap:()=>T});/**
  * @license lucide v0.468.0 - ISC
  *
  * This source code is licensed under the ISC license.
@@ -52,12 +52,12 @@ var icons=(()=>{var s=Object.defineProperty;var O=Object.getOwnPropertyDescripto
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
- */var h=["svg",e,[["circle",{cx:"12",cy:"12",r:"10"}],["path",{d:"M6 12c0-1.7.7-3.2 1.8-4.2"}],["circle",{cx:"12",cy:"12",r:"2"}],["path",{d:"M18 12c0 1.7-.7 3.2-1.8 4.2"}]]];/**
+ */var C=["svg",e,[["circle",{cx:"12",cy:"12",r:"10"}],["path",{d:"M6 12c0-1.7.7-3.2 1.8-4.2"}],["circle",{cx:"12",cy:"12",r:"2"}],["path",{d:"M18 12c0 1.7-.7 3.2-1.8 4.2"}]]];/**
  * @license lucide v0.468.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
- */var C=["svg",e,[["line",{x1:"5",x2:"19",y1:"9",y2:"9"}],["line",{x1:"5",x2:"19",y1:"15",y2:"15"}]]];/**
+ */var h=["svg",e,[["line",{x1:"5",x2:"19",y1:"9",y2:"9"}],["line",{x1:"5",x2:"19",y1:"15",y2:"15"}]]];/**
  * @license lucide v0.468.0 - ISC
  *
  * This source code is licensed under the ISC license.
@@ -147,17 +147,12 @@ var icons=(()=>{var s=Object.defineProperty;var O=Object.getOwnPropertyDescripto
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
- */var T=["svg",e,[["path",{d:"M12.8 19.6A2 2 0 1 0 14 16H2"}],["path",{d:"M17.5 8a2.5 2.5 0 1 1 2 4H2"}],["path",{d:"M9.8 4.4A2 2 0 1 1 11 8H2"}]]];/**
+ */var T=["svg",e,[["path",{d:"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"}]]];/**
  * @license lucide v0.468.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
- */var q=["svg",e,[["path",{d:"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"}]]];/**
- * @license lucide v0.468.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */return E(W);})();
+ */return I(E);})();
 
 const $=id=>document.getElementById(id);
 function icon(id){
@@ -168,7 +163,7 @@ function icon(id){
 document.querySelectorAll('[data-i]').forEach(node=>node.outerHTML=icon(node.dataset.i));
 const menus=[
   ['drive','Gauge','驾驶体验'],['ride','MoveVertical','车身悬架'],['assist','Route','自动驾驶'],
-  ['climate','Wind','空调'],['sound','AudioLines','音场设置'],
+  ['sound','AudioLines','音场设置'],
   ['light','Lightbulb','车辆灯光'],['charge','BatteryCharging','充电管理'],
   ['windows','PanelsTopLeft','车窗升降'],['wheel','Disc3','轮胎状态']
 ];
@@ -177,7 +172,7 @@ const modes=[['Armchair','舒适','平顺加速，轻松出行'],['Flag','运动
 const heights=[['ArrowUpFromLine','高位','+ 40 mm'],['Equal','标准','0 mm'],['ArrowDownToLine','低位','− 20 mm']];
 const mm=[40,0,-20],tires=['左前轮','右前轮','左后轮','右后轮'],pressure=[2.6,2.6,2.7,2.7];
 const s={...preferences,page:'drive',mode:1,regen:1,creep:false,ride:1,damp:1,adapt:true,charge:0,limit:80,charging:false,started:false,light:0,lampMode:2,turn:0,fog:false,fx:true,front:true,rear:true,autoLight:true,wheel:0,paint:3,view:0,sideView:0,cabin:0,privacy:1,finish:0,stageTint:"#617995"};
-let result,car,timer=0,step=0,regularAir=0;
+let result,car,timer=0,step=0;
 s.stageTint=$('stage').style.getPropertyValue('--stage')||s.stageTint;
 const checked=b=>b?' class="active" aria-pressed="true"':' aria-pressed="false"';
 function options(key,rows){
@@ -247,7 +242,7 @@ function drawPanel(){
   $('battery').classList.toggle('charging',s.charging&&!s.charge);
 }
 function target(){
-  return ({climate:['climate','footwell','defrost','indirect','demist'][s.airDir],drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[s.page]||s.page;
+  return ({drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[s.page]||s.page;
 }
 function applySurface(){
      car?.driving.set(s.page==='drive'?s.mode:-1,s.regen,s.creep);
@@ -306,7 +301,7 @@ $('app').addEventListener('click',e=>{
     const order=[1,0,2],start=s.page==='drive'?order.indexOf(s.mode):0;
     const modes=Array.from({length:3},(_,i)=>['drive','mode',order[(start+i+1)%3]]);
     if(s.page!=='drive')modes.unshift(['drive','mode',1]);
-    const seq=[...modes,['ride','ride',0],['charge','charge',0],['climate','airDir',0],['climate','airDir',3],['sound','sideView',0],['light','light',2],['assist','sideView',0],['light','light',0],['drive','mode',2]];
+    const seq=[...modes,['ride','ride',0],['charge','charge',0],['sound','sideView',0],['light','light',2],['assist','sideView',0],['light','light',0],['drive','mode',2]];
     step=0;
     const next=()=>{if(step>=seq.length)return halt();const [page,key,v]=seq[step++];s[key]=v;s.charging=page==='charge';s.started=s.charging;jump(page)};
     next();timer=setInterval(next,3420);b.innerHTML=icon('Pause')+'停止';return;
@@ -318,17 +313,13 @@ $('app').addEventListener('click',e=>{
   if(b.id==='expand'){expand(!$('menus').inert);return}
   if(d.jump)jump(d.jump);
   else if(d.key){
-    if(d.key==='airDir'){
-      const i=Number(d.value);
-      if(![2,4].includes(s.airDir))regularAir=s.airDir;
-      s.airDir=s.hvac&&s.airDir===i&&[2,4].includes(i)?regularAir:i;
-      if(!s.hvac){s.hvac=true;persist({hvac:true})}
-    }else s[d.key]=Number(d.value);
+    s[d.key]=Number(d.value);
     if(d.key==='light'&&location.protocol!=='file:')history.replaceState(null,'','#'+view(s));if(d.key==='paint')s.paintHex=null;if(d.key==='lampMode'){s.front=s.lampMode>1;s.light=0;}
     if(d.key==='charge'&&s.charging)s.charging=false;
     update(['sideView','mode','ride','light','lampMode','wheel','view','charge'].includes(d.key));
   }else if(d.toggle){
-    s[d.toggle]=!s[d.toggle];if(d.toggle==='zonesLinked'&&s.zonesLinked){s.tempR=s.tempL;persist({tempR:s.tempR})}if(d.toggle==='charging'&&!s.charge)s.started=true;
+    s[d.toggle]=!s[d.toggle];
+    if(d.toggle==='charging'&&!s.charge)s.started=true;
     if(['rear','fog'].includes(d.toggle))s.light=1;update(['rear','fog'].includes(d.toggle));
   }else if(b.id==='reset'){update()}
   else if(b.id==='info')$('about').showModal();
@@ -353,9 +344,9 @@ const pending={};
 const pendingRig={save:persist};
 const tools=panelTools(s,{group,segment,toggle,setCaption,apply:applySurface,car:()=>car,redraw:drawPanel,pendingRig});
 const entry=location.hash.slice(1);
-if(entry==='seat')s.page='climate';
 if(entry==='paint'||menus.some(m=>m[0]===entry))s.page=entry;
-if(entry==='ambient'){s.page='light';s.light=2}
+else if(entry==='ambient'){s.page='light';s.light=2}
+else if(entry&&location.protocol!=='file:')history.replaceState(null,'','#drive');
 drawPanel();
 // Keep edits made while the vehicle transfer is in progress.
 const vehiclePrefs=[...Object.keys(preferences),'mode','regen','creep','ride','damp','adapt','limit','charge','hour','autoLight'];
@@ -391,7 +382,7 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
   if(!initialSync)tools.reflect();
   if(!initialSync){
    if([...vehiclePrefs,'stageTint','finish','cabin','privacy','lampMode','turn','rear','fog','fx','paintHex'].some(k=>k in delta))drawPanel();
-   if(s.page==='climate'&&'airDir' in delta&&result?.id!==target())update(false);else applySurface();
+   applySurface();
   }
  });
  initialSync=false;

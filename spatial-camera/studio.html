@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="localizing"><link rel="icon" href="../pharos.svg"><link rel="modulepreload" href="./studio-language.mjs?v=air1">
+<html lang="en" class="localizing"><link rel="icon" href="../pharos.svg"><link rel="modulepreload" href="./studio-language.mjs?v=tour88">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model 3 · 部件与材质调试 | PHAROS</title>
 <style>
@@ -217,14 +217,14 @@ html[lang="en"] .studio .fold10>summary span{letter-spacing:0;text-align:right}
 
 <script>setTimeout(()=>document.documentElement.classList.remove('localizing'),2000)</script>
 <script type="module">
-import './studio-language.mjs?v=air1';
+import './studio-language.mjs?v=tour88';
 const msg=document.getElementById('loading');
 window.previewError=function(reason){
   msg.hidden=false;
   msg.textContent=reason+'　';
   const link=document.createElement('a');link.href='';link.textContent='重试';msg.append(link);
 };
-import('./studio.mjs?v=air1').catch(error=>{
+import('./studio.mjs?v=tour88').catch(error=>{
   console.error(error);
   window.previewError(/context|webgl/i.test(error.message)?'当前浏览器未启用 WebGL 2':'三维资源加载失败');
 });

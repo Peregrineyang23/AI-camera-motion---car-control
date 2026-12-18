@@ -26,7 +26,7 @@
     '车辆加载失败，请启用 WebGL 2 后刷新。':'Could not load the vehicle. Enable WebGL 2 and refresh.',
     '车辆未载入，请检查网络及 WebGL 2。':'Check your connection and WebGL 2 support.',
     '车控界面载入失败。':'Could not load the controls.','重试':'Retry',
-    '循光而行 · 96 秒实时讲解':'Follow the light · 96-second live 3D tour',
+    '循光而行 · 88 秒实时讲解':'Follow the light · 88-second live 3D tour',
     '自动讲解':'Tour','视角回正':'Reset view','演示':'Demo','停止':'Stop','准备场景…':'Loading…',
     '收起菜单':'Hide controls','展开菜单':'Show controls','自由视角':'Free view',
     '自动构图中':'Framing…','拖动环视 · 滚轮缩放':'Drag to orbit · Scroll to zoom',
@@ -59,10 +59,7 @@
     '辅助关闭':'Assist off','自适应巡航':'Adaptive cruise','车道居中':'Lane centring','模拟场景':'Simulation',
 
     // Cabin
-    '空调':'Climate','空调电源':'Climate control','主驾温度':'Driver','副驾温度':'Passenger','温度同步':'Sync temperatures',
-    '出风方向':'Airflow','面部':'Face','脚部':'Feet','风挡':'Windscreen','风量':'Fan speed','空调已关闭':'Climate off',
-    '主驾':'Driver','副驾':'Passenger','后排':'Rear','直吹':'Direct','两侧吹风':'Diffuse','前风挡':'Front','后风挡':'Rear',
-    '风挡除雾':'Defog','后风挡除雾':'Rear defogger',
+    '主驾':'Driver','副驾':'Passenger','后排':'Rear',
     '音场设置':'Sound','全车':'Cabin','前':'Front','后':'Rear',
     '拖动或用方向键调节音场中心':'Drag or use the arrow keys to adjust the sound focus',
     '拖动光点调整声音中心':'Drag the dot to position the sound.',
@@ -111,17 +108,15 @@
 
     // Guided tour
     '静音':'Mute','打开声音':'Unmute','返回车控':'Controls','暂停':'Pause','播放':'Play','自由视角 · 已暂停':'Free view · Paused',
-    '循光而行 · 纯电之旅':'An electric journey','双区送风 19° / 26°':'Dual zone · 19° / 26°',
-    '两侧柔风':'Diffuse airflow','全车均衡 → 主驾':'Cabin → Driver',
+    '循光而行 · 纯电之旅':'An electric journey',
+    '全车均衡 → 主驾':'Cabin → Driver',
     '内饰氛围灯 · 紫藤':'Ambient light · Wisteria','平顺起步':'Smooth starts',
     '车道居中 · 模拟':'Lane centring · Simulation','跟车距离 2 → 4 档 · 模拟':'Following gap 2 → 4 · Simulation',
     '灵敏响应':'Quick response','温和输出':'Gentle acceleration','动能 → 电能':'Motion → Electricity',
     '左后充电口 · 连接示意':'Rear left port · Simulation',
-    '晨光启程':'At dawn','分区温控':'Dual-zone climate','声与光':'Sound and light','辅助驾驶':'Stay in lane','整装待发':'Ready to go',
+    '晨光启程':'At dawn','声与光':'Sound and light','辅助驾驶':'Stay in lane','整装待发':'Ready to go',
     "清晨，第一束光掠过车身。":"At dawn, light sweeps across the bodywork.",
     "从出发到回家，电能去了哪里？":"From here to home, where does the energy go?",
-    "主驾与副驾，可以分别设定温度。":"Set the temperature for each side.",
-    "清风拂面。":"Cool air drifts past.",
     "把声音的中心移向驾驶席。":"Move the sound towards the driver.",
     "一束柔光，沿着座舱延伸。":"A ribbon of light wraps around the cabin.",
     "驶入城区，切换到舒适模式。":"In the city, switch to Comfort mode.",
@@ -166,7 +161,6 @@
     [/^呼吸 · 亮度 (\d+%)$/, 'Pulse · Brightness $1'],
     [/^常亮 · 亮度 (\d+%)$/, 'Steady · Brightness $1'],
     [/^(\d+) 档$/, 'Level $1'],
-    [/^(直吹|脚部|前风挡|两侧吹风) · 风量 (\d+) 档$/, (_,zone,level)=>(zone==='前风挡'?'Front defog':terms[zone])+' · Fan '+level],
     [/^(左前轮|右前轮|左后轮|右后轮) · (.+ bar)$/, (_,tyre,pressure)=>terms[tyre]+' · '+pressure],
     [/^自由视角 · (\d+) 秒后继续$/, 'Resuming in $1 s'],
     [/^已达上限 (\d+%) · 充电停止$/, 'Limit reached at $1 · Charging stopped'],
@@ -327,12 +321,12 @@
 <title>PHAROS · Model 3 ｜ 车辆控制</title>
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
-<link rel="stylesheet" href="./style.css?v=air1">
-<link rel="modulepreload" href="./app.mjs?v=air1" fetchpriority="high">
-<link rel="modulepreload" href="./panel.mjs?v=air1">
+<link rel="stylesheet" href="./style.css?v=tour88">
+<link rel="modulepreload" href="./app.mjs?v=tour88" fetchpriority="high">
+<link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
-<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="./guide.mp3?v=air1">
+<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="./guide.mp3?v=tour88">
 </head>
 <body>
 <div id="app" class="booting" data-mode="sport">
@@ -364,7 +358,7 @@
       </div>
       <div id="fx"></div>
       <div class="toolbar">
-        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 96 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
+        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 88 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
         <span id="hint">拖动环视 · 滚轮缩放</span>
       </div>
     </section>
@@ -784,7 +778,7 @@ function renderCloud(canvas, seed, setup, report) {
   function recolor(){
     const hex=stage.style.getPropertyValue('--stage');
     const [r,g,b]=hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255);
-    const darkRoom=['climate','sound','ambient','assist'].includes(app.dataset.mode);
+    const darkRoom=['sound','ambient','assist'].includes(app.dataset.mode);
     const light=Number(!darkRoom&&r*.21+g*.72+b*.07>.73);
     const cool=light?[.013,.13,.28]:[.34+.27*(1-r),.74+.16*(1-g),1];
     const warm=light?[.52,.19,.03]:[1,.77+.14*b,.39+.24*r];
@@ -871,7 +865,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=air1"
+<script type="module" src="./app.mjs?v=tour88"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>
