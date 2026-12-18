@@ -383,9 +383,137 @@ nav{gap:.28rem}
  .cameraTools button svg,#panel .sync11{display:none}
 }
 
-#loading{position:absolute;left:71%;top:48%;transform:translate(-50%,-50%);color:#eff6ff;text-align:center;width:min(51vw,87vh);font:500 1rem/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;text-shadow:0 1px 10px #102132}
-#loading:before{content:"";display:block;width:100%;aspect-ratio:8/5;margin-bottom:.65rem;background:url('../camera.jpg?v=orbit13') center/cover;mask-image:radial-gradient(ellipse 66% 59%,black 61%,transparent 98%)}
-#loading:after{content:"";display:block;width:min(64%,18rem);height:3px;margin:.8rem auto;background:linear-gradient(90deg,#99e4ff var(--loaded,0%),#a6caff45 var(--loaded,0%));border-radius:5px}
-#app.immersive #loading{left:50%}
-#loading a{color:white}
-@media(max-width:829px){#loading{left:50%;width:min(86vw,51vh);font-size:.86rem}}
+/* Two panes in a single piece of smoked glass. The rim and the broad
+   highlight move together without changing the opacity of the type. */
+#app #menus,#app[data-mode=light] #menus{
+  --blue:#76c7ff;--dim:#d4e2f1;--slate:#e2edfb;--line:#e0f3ff29;
+  --shine-x:16%;--shine-y:8%;
+  color:#f7faff;color-scheme:dark;
+  border-radius:2rem;
+  background:radial-gradient(ellipse 105% 63% at 2% 0%,#def6ff23,transparent 66%),
+    linear-gradient(137deg,#344a665c,#0a172ea3 46%,#263952ad 100%);
+  border:1px solid #e1f1ff4f;
+  backdrop-filter:blur(32px) saturate(155%) brightness(.82);
+  -webkit-backdrop-filter:blur(32px) saturate(155%) brightness(.82);
+  box-shadow:0 1.3rem 4rem #07122538,0 .18rem .5rem #0612261a,
+    inset 0 1px 1px #ffffff63,inset 1px 0 1px #d6f3ff29,inset 0 -1px 1px #d4ebff35,inset 0 0 1.4rem #bbdeff0e;
+}
+#menus::before,#menus::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+}
+#menus::before{
+  background:radial-gradient(ellipse 20rem 17rem at var(--shine-x) var(--shine-y),#cbeaff16,transparent);
+}
+#menus::after{
+  z-index:4;padding:1px;
+  background:radial-gradient(circle 12rem at var(--shine-x) var(--shine-y),#fff,transparent),
+    linear-gradient(125deg,#fff9,#b9ddff08 26%,transparent 52%,#b7e7ff69 85%,#fff9);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+#menus aside,#menus #panel{scrollbar-width:thin;scrollbar-color:#e0efff45 transparent;position:relative}
+#menus aside{background:linear-gradient(144deg,#aecbff1c,#c5e6ff05 50%,#d4f0ff0d);border-right:1px solid #ddf1ff2b}
+#menus #panel{background:linear-gradient(151deg,#0e1e3605,#16253d35)}
+#menus .navitem{border-radius:3rem;color:#e0eafa;transition:box-shadow .26s,background-color .26s,color .26s}
+#menus .navitem svg{color:#c3d8f0}
+#menus .navitem:hover,#menus .row:hover{background-color:#ecf8ff10}
+#menus .navitem.active,#menus .seg .active{
+  color:white;
+  background:linear-gradient(152deg,#ecfaff42,#d8edff1a 74%,#a4d3ff36),#d5edff0e;
+  box-shadow:inset 0 1px 1px #ffffff82,inset 0 -1px 1px #c9e5ff4d,inset 1px 0 1px #dcefff42,0 .28rem .72rem #000d231f;
+}
+#menus .navitem.active svg{color:#b6eaff;filter:drop-shadow(0 0 .42rem #71bfff59)}
+#menus .option{
+  color:#f5f9ff;border:1px solid #dbf1ff22;
+  background:linear-gradient(154deg,#f4fcff11,#d5e9ff05),#b8dbff05;
+  box-shadow:inset 0 1px 0 #ffffff0b;border-radius:1.24rem;
+  transition:background-color .2s,border-color .2s,box-shadow .2s;
+}
+#menus .option:after{border-color:#c2daee73}
+#menus .option:hover{background-color:#deefff10}
+#menus .option.active{
+  color:white;border-color:#b5e6ff8a;
+  background:linear-gradient(122deg,#8ad9ff42,#76b7ff22 62%,#a2e4ff2e),#167be132;
+  box-shadow:inset 0 1px 1px #e0faff80,inset 0 -1px 1px #96d8ff40,0 .36rem 1.2rem #09244433;
+}
+#menus .option.active svg,#menus .range13 output{color:#bceaff}
+#menus .option.active small{color:#e1f4ff}
+#menus .option.active:after{border-color:#bfeaff;background:#d7f5ff;box-shadow:inset 0 0 0 .18rem #4089bb,0 0 .65rem #a3edff45}
+#menus .seg,#menus select,#menus input[type=text],#menus .toggle{
+  background:#09183252;box-shadow:inset 0 1px 2px #000b2140,0 1px 1px #dbf3ff26;
+}
+#menus .seg,#menus .seg button{border-radius:3rem}
+#menus .seg button:not(.active):hover,#menus .secondary:hover{background-color:#ffffff17}
+#menus .toggle{background-color:#c2d5e540}
+#menus .toggle:before{box-shadow:0 1px 4px #11203758,inset 0 -2px 2px #b6ccdf8c}
+#menus .on .toggle,#menus .primary{background:linear-gradient(150deg,#428df0,#1668d5);box-shadow:inset 0 1px 1px #ffffff77,0 .3rem 1rem #16365922}
+#menus .primary:hover{filter:brightness(1.1)}
+#menus .secondary,#menus .subbtn{background:#f2fbff12;color:#c1eaff;border:1px solid #d2edff38}
+#menus input[type=range]{accent-color:#80cdff}
+#menus .range13 input::-webkit-slider-runnable-track{background:linear-gradient(to right,#8ed5ff var(--fill),#bfdbff38 var(--fill))}
+#menus .swatches button.active,#menus .chips13 button[aria-pressed=true]{outline-color:#c5ecff}
+#menus .fold10{border-top-color:var(--line)}
+#menus #panel .sync11{color:#c6daef}
+#menus #panel .sync11:empty{display:none}
+#menus #panel .sync11[data-state=ok]{color:#96f3da}
+#menus #panel .sync11[data-state=error]{color:#ffd3bd}
+#menus :focus-visible{outline-color:#b1eaff}
+#menus button:active{transform:scale(.973)}
+@media(max-width:829px){
+  #app #menus{border-radius:1.52rem}
+  #menus .option{border-radius:1.1rem}
+}
+@supports not (mask-composite:exclude){#menus::after{display:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #app #menus,#app[data-mode=light] #menus{background-color:#1b2d48ed}
+}
+@media(prefers-reduced-transparency:reduce){
+  #app #menus,#app[data-mode=light] #menus{background:#1b2d48;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #menus::before{display:none}
+}
+
+/* No poster, frame or image request in the loading scene. */
+#app.booting #viewport::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 68% 55% at var(--cx,70%) 56%,#08182ca1,#051226ac 63%,transparent);
+}
+#app.booting #viewport.ink::before{
+  background:radial-gradient(ellipse 48% 36% at var(--cx,70%) 54%,#ebf6ff80,#edf7ff2a 62%,transparent);
+}
+#app.booting #viewport canvas:not(#cloud){opacity:0}
+#app.booting #tour,#app.booting #auto,#app.booting #fx{display:none}
+#app.booting #cloud{touch-action:none;mask-image:linear-gradient(to bottom,transparent 2%,#000 23%,#000 70%,transparent 80%)}
+#transfer{
+  position:absolute;left:var(--cx,70%);top:78%;transform:translateX(-50%);
+  width:min(29vw,20.5rem);display:grid;align-items:center;grid-template-columns:1fr auto;
+  gap:.75rem;font:500 .9rem/1.4 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:.03em;text-shadow:0 1px 5px #162944bd;color:#f2faff;pointer-events:none;
+}
+#transfer #loading{position:static;color:inherit;padding:0;text-align:left}
+#transfer b{font-weight:600}
+#transfer div{grid-column:1/-1;background:#e1f4ff45;border-radius:1rem;height:2px}
+#transfer div::before{
+  content:"";display:block;height:100%;width:var(--pct,0%);border-radius:inherit;
+  background:linear-gradient(90deg,#6fcaff,#e1f9ff 88%,#ffdf9f);
+  box-shadow:0 0 .85rem #89e6ffd1;transition:width .18s;
+}
+#viewport.ink #transfer{color:#0f2746;text-shadow:0 1px 4px #ffffff70}
+#viewport.ink #transfer div{background:#18365033}
+#viewport.ink #transfer div::before{background:#215380}
+#app.no-cloud #transfer,#app.load-error #transfer{top:48%}
+#app.load-error #loading{pointer-events:auto;text-align:center;grid-column:1/-1}
+#app.load-error #transfer :is(b,div){display:none}
+#app.booting #transfer.local b{display:none}
+#app.booting #transfer.local div::before{width:35%;animation:prepare 1.5s ease-in-out infinite alternate}
+@keyframes prepare{to{transform:translateX(185%)}}
+#loading a{color:inherit}
+#app.booting.revealing #viewport canvas:not(#cloud){opacity:1;transition:opacity .46s ease-out}
+#app.revealing :is(#cloud,#transfer),#app.booting.revealing #viewport::before{opacity:0;transition:opacity .42s;pointer-events:none}
+@media(max-width:829px){
+  #transfer{width:min(73vw,21rem);top:84%;font-size:.87rem;gap:.48rem}
+  #app.immersive #transfer{top:81%}
+}
+@media(prefers-reduced-motion:reduce){
+  #app.booting #transfer.local div::before{animation:none;width:100%}
+  #app.booting #viewport canvas,#app.booting #viewport::before,#transfer,#transfer div::before,#menus button{transition:none}
+}

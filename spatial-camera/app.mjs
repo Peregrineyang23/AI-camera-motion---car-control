@@ -1,8 +1,164 @@
-import {initScene} from './scene.mjs?v=r13c';
-import {panelTools,preferences,view,stopSound} from './panel.mjs?v=r13a';
-import {names,wheelKeys} from './director.mjs?v=r13a';
-import {CarFront,Sun,Bluetooth,Wifi,Signal,AudioLines,PanelsTopLeft,Route,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,Maximize2,Minimize2} from './vendor.mjs?v=r13a';
-const icons={CarFront,Sun,Bluetooth,Wifi,Signal,AudioLines,PanelsTopLeft,Route,Gauge,Zap,Info,ArrowUpDown,Rotate3d,Play,Palette,Disc3,Lightbulb,BatteryCharging,Leaf,Flag,Armchair,ArrowUpFromLine,ArrowDownToLine,Equal,Pause,Wind,MoveVertical,Maximize2,Minimize2};
+const engine=import('./scene.mjs?v=cloud1');
+import {panelTools,preferences,view,stopSound} from './panel.mjs?v=cloud1';
+const names={drive:'整车前侧',sport:'低位前侧',eco:'高位前侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
+const wheelKeys=['fl','fr','rl','rr'];
+var icons=(()=>{var s=Object.defineProperty;var O=Object.getOwnPropertyDescriptor;var H=Object.getOwnPropertyNames;var G=Object.prototype.hasOwnProperty;var V=(r,a)=>{for(var o in a)s(r,o,{get:a[o],enumerable:!0})},I=(r,a,o,U)=>{if(a&&typeof a=="object"||typeof a=="function")for(let t of H(a))!G.call(r,t)&&t!==o&&s(r,t,{get:()=>a[t],enumerable:!(U=O(a,t))||U.enumerable});return r};var E=r=>I(s({},"__esModule",{value:!0}),r);var W={};V(W,{Armchair:()=>u,ArrowDownToLine:()=>d,ArrowUpDown:()=>p,ArrowUpFromLine:()=>m,AudioLines:()=>x,BatteryCharging:()=>i,Bluetooth:()=>n,CarFront:()=>c,Disc3:()=>h,Equal:()=>C,Flag:()=>g,Gauge:()=>S,Info:()=>w,Leaf:()=>A,Lightbulb:()=>P,Maximize2:()=>M,Minimize2:()=>k,MoveVertical:()=>B,Palette:()=>F,PanelsTopLeft:()=>f,Pause:()=>D,Play:()=>L,Rotate3d:()=>l,Route:()=>y,Signal:()=>b,Sun:()=>R,Wifi:()=>v,Wind:()=>T,Zap:()=>q});/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var e={xmlns:"http://www.w3.org/2000/svg",width:24,height:24,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"};/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var u=["svg",e,[["path",{d:"M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"}],["path",{d:"M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"}],["path",{d:"M5 18v2"}],["path",{d:"M19 18v2"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var d=["svg",e,[["path",{d:"M12 17V3"}],["path",{d:"m6 11 6 6 6-6"}],["path",{d:"M19 21H5"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var p=["svg",e,[["path",{d:"m21 16-4 4-4-4"}],["path",{d:"M17 20V4"}],["path",{d:"m3 8 4-4 4 4"}],["path",{d:"M7 4v16"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var m=["svg",e,[["path",{d:"m18 9-6-6-6 6"}],["path",{d:"M12 3v14"}],["path",{d:"M5 21h14"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var x=["svg",e,[["path",{d:"M2 10v3"}],["path",{d:"M6 6v11"}],["path",{d:"M10 3v18"}],["path",{d:"M14 8v7"}],["path",{d:"M18 5v13"}],["path",{d:"M22 10v3"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var i=["svg",e,[["path",{d:"M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"}],["path",{d:"M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"}],["path",{d:"m11 7-3 5h4l-3 5"}],["line",{x1:"22",x2:"22",y1:"11",y2:"13"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var n=["svg",e,[["path",{d:"m7 7 10 10-5 5V2l5 5L7 17"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var c=["svg",e,[["path",{d:"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8"}],["path",{d:"M7 14h.01"}],["path",{d:"M17 14h.01"}],["rect",{width:"18",height:"8",x:"3",y:"10",rx:"2"}],["path",{d:"M5 18v2"}],["path",{d:"M19 18v2"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var h=["svg",e,[["circle",{cx:"12",cy:"12",r:"10"}],["path",{d:"M6 12c0-1.7.7-3.2 1.8-4.2"}],["circle",{cx:"12",cy:"12",r:"2"}],["path",{d:"M18 12c0 1.7-.7 3.2-1.8 4.2"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var C=["svg",e,[["line",{x1:"5",x2:"19",y1:"9",y2:"9"}],["line",{x1:"5",x2:"19",y1:"15",y2:"15"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var g=["svg",e,[["path",{d:"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"}],["line",{x1:"4",x2:"4",y1:"22",y2:"15"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var S=["svg",e,[["path",{d:"m12 14 4-4"}],["path",{d:"M3.34 19a10 10 0 1 1 17.32 0"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var w=["svg",e,[["circle",{cx:"12",cy:"12",r:"10"}],["path",{d:"M12 16v-4"}],["path",{d:"M12 8h.01"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var A=["svg",e,[["path",{d:"M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"}],["path",{d:"M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var P=["svg",e,[["path",{d:"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"}],["path",{d:"M9 18h6"}],["path",{d:"M10 22h4"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var M=["svg",e,[["polyline",{points:"15 3 21 3 21 9"}],["polyline",{points:"9 21 3 21 3 15"}],["line",{x1:"21",x2:"14",y1:"3",y2:"10"}],["line",{x1:"3",x2:"10",y1:"21",y2:"14"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var k=["svg",e,[["polyline",{points:"4 14 10 14 10 20"}],["polyline",{points:"20 10 14 10 14 4"}],["line",{x1:"14",x2:"21",y1:"10",y2:"3"}],["line",{x1:"3",x2:"10",y1:"21",y2:"14"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var B=["svg",e,[["path",{d:"M12 2v20"}],["path",{d:"m8 18 4 4 4-4"}],["path",{d:"m8 6 4-4 4 4"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var F=["svg",e,[["circle",{cx:"13.5",cy:"6.5",r:".5",fill:"currentColor"}],["circle",{cx:"17.5",cy:"10.5",r:".5",fill:"currentColor"}],["circle",{cx:"8.5",cy:"7.5",r:".5",fill:"currentColor"}],["circle",{cx:"6.5",cy:"12.5",r:".5",fill:"currentColor"}],["path",{d:"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var f=["svg",e,[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2"}],["path",{d:"M3 9h18"}],["path",{d:"M9 21V9"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var D=["svg",e,[["rect",{x:"14",y:"4",width:"4",height:"16",rx:"1"}],["rect",{x:"6",y:"4",width:"4",height:"16",rx:"1"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var L=["svg",e,[["polygon",{points:"6 3 20 12 6 21 6 3"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var l=["svg",e,[["path",{d:"M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2"}],["path",{d:"m15.194 13.707 3.814 1.86-1.86 3.814"}],["path",{d:"M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var y=["svg",e,[["circle",{cx:"6",cy:"19",r:"3"}],["path",{d:"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"}],["circle",{cx:"18",cy:"5",r:"3"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var b=["svg",e,[["path",{d:"M2 20h.01"}],["path",{d:"M7 20v-4"}],["path",{d:"M12 20v-8"}],["path",{d:"M17 20V8"}],["path",{d:"M22 4v16"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var R=["svg",e,[["circle",{cx:"12",cy:"12",r:"4"}],["path",{d:"M12 2v2"}],["path",{d:"M12 20v2"}],["path",{d:"m4.93 4.93 1.41 1.41"}],["path",{d:"m17.66 17.66 1.41 1.41"}],["path",{d:"M2 12h2"}],["path",{d:"M20 12h2"}],["path",{d:"m6.34 17.66-1.41 1.41"}],["path",{d:"m19.07 4.93-1.41 1.41"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var v=["svg",e,[["path",{d:"M12 20h.01"}],["path",{d:"M2 8.82a15 15 0 0 1 20 0"}],["path",{d:"M5 12.859a10 10 0 0 1 14 0"}],["path",{d:"M8.5 16.429a5 5 0 0 1 7 0"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var T=["svg",e,[["path",{d:"M12.8 19.6A2 2 0 1 0 14 16H2"}],["path",{d:"M17.5 8a2.5 2.5 0 1 1 2 4H2"}],["path",{d:"M9.8 4.4A2 2 0 1 1 11 8H2"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var q=["svg",e,[["path",{d:"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"}]]];/**
+ * @license lucide v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */return E(W);})();
+
 const $=id=>document.getElementById(id);
 function icon(id){
   const [tag,atts,list]=icons[id.replace(/(^|-)(\w)/g,(_,a,b)=>b.toUpperCase())];
@@ -22,6 +178,7 @@ const heights=[['ArrowUpFromLine','高位','+ 40 mm'],['Equal','标准','0 mm'],
 const mm=[40,0,-20],tires=['左前轮','右前轮','左后轮','右后轮'],pressure=[2.6,2.6,2.7,2.7];
 const s={...preferences,page:'drive',seatSide:0,mode:1,regen:1,creep:false,ride:1,damp:1,adapt:true,charge:0,limit:80,charging:false,started:false,light:0,lampMode:2,turn:0,fog:false,fx:true,front:true,rear:true,autoLight:true,wheel:0,paint:3,view:0,sideView:0,cabin:0,privacy:1,finish:0,stageTint:"#617995"};
 let result,car,timer=0,step=0;
+s.stageTint=$('stage').style.getPropertyValue('--stage')||s.stageTint;
 const checked=b=>b?' class="active" aria-pressed="true"':' aria-pressed="false"';
 function options(key,rows){
   return '<div class="stack">'+rows.map(([ico,name,desc],i)=>'<button class="option '+(i===s[key]?'active':'')+'" aria-pressed="'+(i===s[key])+'" data-key="'+key+'" data-value="'+i+'">'+icon(ico)+'<span><b>'+name+'</b><small>'+desc+'</small></span></button>').join('')+'</div>';
@@ -177,16 +334,36 @@ $('panel').addEventListener('input',e=>{if(e.target.id==='paint10'){
 $('about').querySelector('button').onclick=()=>$('about').close();
 function clock(){ $('time').textContent=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}) }
 clock();setInterval(clock,15000);
-const tools=panelTools(s,{group,segment,toggle,setCaption,apply:applySurface,car:()=>car,redraw:drawPanel});
+const pending={},pendingPose={};
+const pendingRig={info:()=>({goal:pendingPose}),enter:values=>Object.assign(pendingPose,values),save:persist};
+const tools=panelTools(s,{group,segment,toggle,setCaption,apply:applySurface,car:()=>car,redraw:drawPanel,pendingRig});
 const entry=location.hash.slice(1);
 if(menus.some(m=>m[0]===entry))s.page=entry;
 if(entry==='ambient'){s.page='light';s.light=2}
 drawPanel();
-initScene($('viewport'),frame).then(async api=>{
+// Keep edits made while the vehicle transfer is in progress.
+const vehiclePrefs=[...Object.keys(preferences),'mode','regen','creep','ride','damp','adapt','limit','charge','hour','autoLight'];
+let initialSync=true;
+function persist(patch){
+  if(initialSync)Object.assign(pending,patch);
+  else car.mechanics.save(patch);
+}
+for(const id of ['input','click'])document.addEventListener(id,e=>{
+  const el=e.target;
+  if(id==='input'){
+   if(el.id==='limit'||el.id==='startHour')persist({[el.id==='limit'?'limit':'hour']:+el.value});
+   if(el.id==='stageTint'||el.id==='paint10')persist({[el.id==='stageTint'?'stageTint':'paintHex']:el.value});
+   return;
+  }
+  const d=el.closest('button')?.dataset;if(!d)return;
+  const key=d.key||d.toggle;
+  if(key==='paint')persist({paintHex:paints[s.paint]});
+  else if([...vehiclePrefs,'cabin','privacy','finish','lampMode','turn','rear','fog','fx'].includes(key))persist({[key]:s[key]});
+});
+engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
   car=api;
- let initialSync=true;
- const vehiclePrefs=[...Object.keys(preferences),'mode','regen','creep','ride','damp','adapt','limit','charge','hour','autoLight'];
  await car.mechanics.connect(delta=>{
+  if(initialSync)delta={...delta,...pending};
   if(!initialSync&&('charge' in delta||'hour' in delta))s.charging=false;
   for(const k of [...vehiclePrefs,'stageTint','finish','cabin','privacy','density','exposure','az','mix','lampMode','turn','rear','fog','fx'])if(k in delta)s[k]=delta[k];
   if('paintHex' in delta){
@@ -202,19 +379,10 @@ initScene($('viewport'),frame).then(async api=>{
   }
  });
  initialSync=false;
- for(const id of ['input','click'])document.addEventListener(id,e=>{
-  const el=e.target;
-  if(id==='input'){
-   if(el.id==='limit'||el.id==='startHour')car.mechanics.save({[el.id==='limit'?'limit':'hour']:+el.value});
-   if(el.id==='stageTint'||el.id==='paint10')car.mechanics.save({[el.id==='stageTint'?'stageTint':'paintHex']:el.value});
-   return;
-  }
-  const d=el.closest('button')?.dataset;if(!d)return;
-  const key=d.key||d.toggle;
-  if(key==='paint')car.mechanics.save({paintHex:paints[s.paint]});
-  else if([...vehiclePrefs,'cabin','privacy','finish','lampMode','turn','rear','fog','fx'].includes(key))car.mechanics.save({[key]:s[key]});
- });
-
- $('loading').remove();$('tour').disabled=false;update();window.__spatial={car,state:()=>({...s,result})};
-}).catch(err=>{$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
+ if(Object.keys(pendingPose).length)car.mechanics.enter(pendingPose,true);
+ if(Object.keys(pending).length)car.mechanics.save(pending);
+ if($('menus').inert)car.wide(true);
+ update();$('tour').disabled=false;window.__spatial={car,state:()=>({...s,result})};
+ window.pharosPreview?.ready();
+}).catch(err=>{window.pharosPreview?.fail();$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
 

@@ -7,11 +7,17 @@ const files=[
 const total=files.reduce((sum,[,n])=>sum+n,0);
 const sizes=files.map(()=>0);
 const progress=document.getElementById('loading');
-let last=0;
+let last=0,refresh;
 function display(status){
-  if(!progress)return;
+  if(!progress||document.getElementById('app')?.classList.contains('load-error'))return;
   const amount=sizes.reduce((a,b)=>a+b,0),fraction=amount/total;
-  if(!status&&fraction<1&&performance.now()-last<90)return;
+  clearTimeout(refresh);
+  const remaining=90-(performance.now()-last);
+  if(!status&&fraction<1&&remaining>0){
+    // Flush the last chunk even when a connection stalls before the next one.
+    refresh=setTimeout(display,remaining);
+    return;
+  }
   last=performance.now();
   progress.style.setProperty('--loaded',fraction*100+'%');
   progress.textContent=fraction===1?'正在准备光照与材质…':

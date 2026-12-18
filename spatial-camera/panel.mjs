@@ -45,7 +45,7 @@ const field=s=>s.focusX===0&&s.focusY===0?'全车均衡':s.focusY>32?'后排中�
 const fmt=(k,v,u)=>k.startsWith('temp')?v.toFixed(1)+'°':v+u;
 export function panelTools(s,api){
  const {group,segment,toggle,setCaption,apply,car,redraw}=api;
- const rig=()=>car()?.mechanics;
+ const rig=()=>car()?.mechanics??api.pendingRig;
  const range=(key,label,u='',type='range')=>{
    const [init,lo,hi,step]=rules[key]||[0,...({X:[-55,105],Z:[0,45],A:[-9,16],d:[0,100]}[key.at(-1)]),1];
    const value=s[key]??rig()?.info().goal[key]??init;
