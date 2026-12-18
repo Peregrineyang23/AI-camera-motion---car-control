@@ -2,10 +2,12 @@
 
 [Open the portfolio](https://sarart.top/) · [中文](https://sarart.top/?lang=zh) · [English](https://sarart.top/?lang=en)
 
-Two interactive projects share this GitHub Pages site.
+Explore four projects. On small screens, swipe through the cards or use the arrows beside Selected Works. Hover over a video card or focus it with the keyboard for a silent preview. Pause and reduced motion keep the still cover.
 
 - [AI Spatial Camera](https://sarart.top/spatial-camera/) explores camera movement in a simulated car. Hover over its card or focus it with the keyboard to see a silent 5.6-second orbit of the new Model 3. The clip loads on demand and respects the motion controls. Open the project to interact with the live 3D model.
 - [Fifth Avenue 4DGS](https://sarart.top/nyc-4dgs-preview/) opens the New York street reconstruction. Its viewer, service worker and asset manifest remain scoped to that directory. Existing scene links with layout, time, camera parameters or a preview fragment still work.
+- [RealityView Live](https://sarart.top/realityview-live/) is a web preview of the v0.2.0 vehicle and camera component. Orbit the R13 car, adjust distance, try the movement demo and export a camera pose. The neutral scene has no environment generation. The preview and cover use the same [vehicle assets](spatial-camera/credits.txt) as AI Spatial Camera and [Three.js](realityview-live/LICENSE-three.txt).
+- [AIOS Pets](https://sarart.top/aios-pets/) opens the [AIOS Pets cockpit](https://github.com/Oceanusyang23/AIOS-Pets) in an isolated frame. Its four companions and vehicle load from the public project, with a second GitHub download path for slow or interrupted transfers. The models total about 237 MB. Try the on-screen commands in Chinese. The portfolio preview features the project's four animated characters.
 
 Use [sound](https://sarart.top/spatial-camera/#sound) to move the listening position. Change the [cabin lighting](https://sarart.top/spatial-camera/#ambient) or explore [driver assistance](https://sarart.top/spatial-camera/#assist) in a lane and following-distance simulation. Preferences stay in this browser. None of these controls connect to a vehicle.
 
@@ -17,7 +19,7 @@ The studio uses an HDR light tent. Six additional HDR probes capture the virtual
 
 Twenty-five shots in twelve chapters follow the car from sunrise through a cabin cutaway, a city, a tunnel, the coast and a charging bay. The transparent battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the journey on the original vehicle canvas while Web Audio plays the English narration and generates the score. The controls and subtitles are in Chinese.
 
-Click **PHAROS** in the upper left to return from either prototype, including the immersive vehicle view and the full-screen street preview.
+Click **PHAROS** in the upper left to return from any of the four projects, including the immersive vehicle view and the full-screen street preview.
 
 Two horizontal beams rotate together, 180° apart, completing a full turn every 18 seconds. They catch airborne particles on both sides of the lighthouse. As each beam sweeps past the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.
 

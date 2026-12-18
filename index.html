@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#030b14">
-<meta name="description" content="Pharos · SARART interactive portfolio. Explore AI Spatial Camera and an interactive 4DGS reconstruction of Fifth Avenue.">
+<meta name="description" content="Pharos · SARART interactive portfolio. Explore AI Spatial Camera, Fifth Avenue 4DGS, RealityView Live and AIOS Pets.">
 <title>PHAROS — SARART</title>
 <script>
   const params=new URLSearchParams(location.search);
@@ -15,7 +15,7 @@
 </script>
 <link rel="preload" href="./sedan.bin" as="fetch" crossorigin>
 <link rel="icon" href="./pharos.svg">
-<link rel="stylesheet" href="./pharos.css?v=tilt1">
+<link rel="stylesheet" href="./pharos.css?v=works4">
 </head>
 <body>
 <div class="frame">
@@ -46,9 +46,15 @@
       <p class="tag" data-zh="智能座舱交互与实时三维重建">Automotive interfaces &amp; real-time 3D reconstruction</p>
     </section>
     <nav aria-label="Selected works" id="work">
-      <div class="section-label"><span data-zh="精选作品">Selected works</span><i></i><span class="edition">2026</span></div>
-      <div class="entries">
-        <a class="project" id="camera-project" href="./spatial-camera/">
+      <div class="section-label"><span data-zh="精选作品">Selected works</span><i></i><span class="edition">2026</span>
+        <div class="pager" hidden>
+          <button id="previous-work" aria-label="Previous projects" aria-controls="works-list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6"/></svg></button>
+          <span id="work-page" aria-live="polite"></span>
+          <button id="next-work" aria-label="Next projects" aria-controls="works-list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="entries" id="works-list">
+        <a class="project has-preview" id="camera-project" href="./spatial-camera/">
           <div class="thumb">
             <img src="./camera.jpg?v=orbit13" alt="" width="800" height="500">
             <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./camera-orbit.mp4?v=orbit13"></video>
@@ -59,6 +65,22 @@
         <a class="project" id="nyc" href="./nyc-4dgs-preview/">
           <div class="thumb"><img src="./avenue.webp" alt="" width="480" height="300"></div>
           <div><span class="category">02 <i></i> NEW YORK</span><h2 data-zh="第五大道 4DGS">Fifth Avenue 4DGS</h2></div>
+          <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
+        </a>
+        <a class="project has-preview" id="reality-project" href="./realityview-live/">
+          <div class="thumb">
+            <img src="./reality.jpg?v=020" alt="" width="800" height="500">
+            <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./reality.mp4?v=020"></video>
+          </div>
+          <div><span class="category">03 <i></i> ORBIT</span><h2 data-zh="RealityView 自车视角">RealityView Live</h2></div>
+          <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
+        </a>
+        <a class="project has-preview" id="pets-project" href="./aios-pets/">
+          <div class="thumb">
+            <img src="./aios.jpg?v=0fce18a" alt="" width="800" height="500">
+            <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./aios.mp4?v=0fce18a"></video>
+          </div>
+          <div><span class="category">04 <i></i> AGENTS</span><h2 data-zh="AIOS 座舱伙伴">AIOS Pets</h2></div>
           <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
         </a>
       </div>
@@ -73,6 +95,6 @@
 <script src="./kinetic.js?v=coast1"></script>
 <script src="./optics.js?v=lamp1"></script>
 <script src="./lantern.js?v=lamp2"></script>
-<script src="./beacon.js?v=tilt1"></script>
-<script src="./camera-card.js?v=orbit13"></script>
+<script src="./beacon.js?v=works4"></script>
+<script src="./camera-card.js?v=works4"></script>
 </body></html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RealityView Live · PHAROS</title>
+<link rel="icon" href="../pharos.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 0,#132638,#060f1a 78%);color:#f8f7f1;font:14px "Segoe UI","Microsoft YaHei",sans-serif;min-height:100svh}
+main{width:min(92%,1390px,max(845px,calc((100svh - 270px)*1.77778)));margin:auto;padding:clamp(15px,3vh,44px) 0}
+header,nav,.brand,.tools,.readouts,footer{display:flex;align-items:center}
+header,nav,footer{justify-content:space-between;gap:12px}
+.brand{font:18px Georgia,serif;letter-spacing:.17em;gap:11px}.brand img{width:29px}
+a,button{color:inherit;text-decoration:none}a:hover{color:#f4ce8c}a:focus-visible,button:focus-visible,canvas:focus-visible{outline:2px solid #ffd080;outline-offset:2px}
+h1{font-size:clamp(18px,1.7vw,25px);letter-spacing:.035em;font-weight:500;margin:0}
+h1 span{color:#efc68a;font:12px monospace;letter-spacing:.07em;margin-left:10px}
+nav{margin:clamp(15px,2.7vh,36px) 0 13px}
+.tools{gap:8px;flex-wrap:wrap}
+button{font:inherit;background:#a1cde40d;border:1px solid #a1cde43d;border-radius:22px;padding:9px 16px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#f2cf94;color:#08121d}button:disabled{opacity:.45;cursor:default}
+.stage{position:relative;aspect-ratio:16/9}canvas{display:block;width:100%;height:100%;border-radius:13px;background:#b9c3ca;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}.zoom button{background:#0b1726cc;font-size:21px;width:38px;height:38px;padding:0;line-height:1}.zoom button:hover{background:#f2cf94}
+#loading{position:absolute;inset:0;background:#d6dfe6;color:#1a3449;border-radius:12px;display:grid;place-content:center;text-align:center;padding:18px}
+.readouts{gap:14px;justify-content:space-between;padding:18px 0;border-bottom:1px solid #96b9ca38}
+small,footer,nav>span{font-size:12px;letter-spacing:.035em;color:#aabdce}
+strong{display:block;font-weight:500;margin-top:6px;font-variant-numeric:tabular-nums}
+footer{padding:14px 0;flex-wrap:wrap;line-height:1.6}footer a{color:#f2cf94}
+@media(max-width:880px){main{width:94%;padding:14px 0}nav{align-items:start;flex-direction:column;gap:8px}.brand{font-size:14px;gap:6px}.brand img{width:24px}.readouts{display:grid;grid-template-columns:1fr 1fr}.readouts div:last-child{grid-column:span 2}h1 span{display:none}button{font-size:12px;padding:10px 11px}.tools{gap:5px}.zoom{right:7px;bottom:7px}.zoom button{width:32px;height:32px}footer{gap:5px}}
+@media(max-height:540px) and (orientation:landscape){main{width:90%}nav{flex-direction:row;align-items:center;margin:10px 0}nav>span{display:none}.stage{max-width:125svh;margin:auto}}
+</style>
+</head>
+<body>
+<main>
+<header><a class="brand" href="../"><img src="../pharos.svg" alt="">PHAROS</a><h1>RealityView Live <span>v0.2.0</span></h1></header>
+<nav><div class="tools"><button id="reset" data-zh="恢复后视">Rear view</button><button id="move" aria-pressed="false" data-zh="演示移动">Play motion</button><button id="export" data-zh="导出相机 JSON">Export camera JSON</button></div>
+<span id="hints" data-zh="拖动环绕 · 滚轮或 ± 缩放 · 双击复位">Drag to orbit · Scroll or use ± to zoom · Double-click to reset</span></nav>
+<div class="stage">
+<canvas id="view" tabindex="0" aria-label="Model 3" aria-describedby="hints"></canvas>
+<div class="zoom"><button id="far" aria-label="Zoom out">−</button><button id="near" aria-label="Zoom in">+</button></div>
+<div id="loading" role="status" data-zh="正在载入 Model 3…">Loading Model 3…</div>
+</div>
+<section class="readouts">
+<div><small data-zh="环绕角 / 仰角">Orbit / elevation</small><strong id="angles">—</strong></div>
+<div><small data-zh="相机距离">Distance</small><strong id="radius">—</strong></div>
+<div><small data-zh="画布尺寸">Canvas</small><strong>1920 × 1080</strong></div>
+<div><small data-zh="移动演示帧率">Motion FPS</small><strong id="fps">—</strong></div>
+<div><small data-zh="时间 / 位姿">Time / pose</small><strong id="pose">—</strong></div>
+</section>
+<footer><span data-zh="自车与相机演示 · 中性光照，未接入环境生成">Vehicle and camera study · Neutral lighting with no generated environment</span><a href="../spatial-camera/credits.txt">Model 3 · PHAROS R13 ↗</a></footer>
+</main>
+<script type="module">
+const $=s=>document.querySelector(s),param=new URLSearchParams(location.search).get('lang');
+let lang=param;
+try{lang||=localStorage.getItem('pharos-site-language')}catch{}
+if(param==='en'||param==='zh')$('.brand').href='../?lang='+param;
+const zh=lang==='zh';
+if(zh){
+  document.documentElement.lang='zh-CN';
+  for(const e of document.querySelectorAll('[data-zh]'))e.textContent=e.dataset.zh;
+  $('#near').setAttribute('aria-label','放大');$('#far').setAttribute('aria-label','缩小');
+}
+new MutationObserver(()=>{
+  const playing=$('#move').getAttribute('aria-pressed')==='true';
+  $('#move').textContent=zh?(playing?'暂停移动':'演示移动'):(playing?'Pause motion':'Play motion');
+}).observe($('#move'),{attributes:true,attributeFilter:['aria-pressed']});
+window.loadFailure=()=>{
+  $('#loading').textContent=zh?'无法载入三维预览，请检查网络和 WebGL 后刷新。':'3D preview unavailable. Check your connection and WebGL, then refresh.';
+  document.querySelectorAll('button').forEach(e=>e.disabled=true);
+};
+import('./viewer.js?v=020').catch(window.loadFailure);
+</script>
+</body>
+</html>

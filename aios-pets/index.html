@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AIOS Pets · PHAROS</title>
+<link rel="icon" href="../pharos.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#060f1b;color:#f1f3f6;font:14px "Segoe UI","Microsoft YaHei",sans-serif;height:100dvh;display:grid;grid-template-rows:auto 1fr}
+header{display:flex;align-items:center;gap:18px;padding:0 max(17px,3vw);min-height:50px;background:#08111d}
+a{color:inherit;text-decoration:none}
+a:focus-visible,a:hover{color:#f4ce8c}
+.home{display:flex;align-items:center;gap:9px;font:17px Georgia,serif;letter-spacing:.16em}
+.home img{width:26px}
+h1{font-weight:500;letter-spacing:.06em;font-size:14px;margin:0;border-left:1px solid #ffffff35;padding-left:18px}
+#state{margin-left:auto;font-size:12px;color:#d0dce8}
+#retry{color:#f4ce8c}
+main{min-height:0;min-width:0;overflow:auto;position:relative}
+body{grid-template-columns:minmax(0,1fr)}
+iframe{position:absolute;left:0;top:0;border:0;display:block;width:100%;height:100%;background:#f2f6fc;transform-origin:top left}
+#screen{position:relative;overflow:hidden}
+#zoom{color:#f2cf94;cursor:pointer;background:none;border:1px solid #e4bf7b66;border-radius:18px;font:inherit;font-size:12px;white-space:nowrap;padding:6px 10px}
+#rotation{position:absolute;left:0;right:0;top:calc(50% + 36vw);text-align:center;color:#b9cbdd;font-size:13px;padding:0 18px}
+@media(max-width:500px){header:has(#zoom:not([hidden])) h1{display:none}}
+@media(max-width:600px){header{gap:10px;min-height:44px}.home{font-size:14px}.home img{width:21px}h1{font-size:12px;padding-left:10px}#state{font-size:11px}}
+@media(max-width:420px){header:has(#retry:not([hidden])) h1{display:none}}
+</style>
+</head>
+<body>
+<header><a class="home" href="../"><img src="../pharos.svg" alt="">PHAROS</a><h1>AIOS Pets</h1><span id="state" role="status"></span><a id="retry" hidden href=""></a><button id="zoom" hidden></button></header>
+<main><div id="screen"><iframe title="AIOS Pets" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div><span id="rotation" hidden></span></main>
+<template id="player">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://oceanusyang23.github.io/AIOS-Pets/assets/; style-src 'unsafe-inline' https://oceanusyang23.github.io/AIOS-Pets/assets/ https://fonts.googleapis.com; connect-src https://oceanusyang23.github.io/AIOS-Pets/ https://api.github.com/repos/Oceanusyang23/AIOS-Pets/contents/cockpit-agents/public/models/ blob: data:; img-src blob: data: https://oceanusyang23.github.io/AIOS-Pets/; font-src data: https://fonts.gstatic.com https://oceanusyang23.github.io/AIOS-Pets/">
+<div id="root"></div>
+<script>
+(async()=>{
+  const source='https://oceanusyang23.github.io/AIOS-Pets/';
+  const report=state=>parent.postMessage({pets:state},'*');
+  const request=fetch.bind(window);
+  let loaded=0;
+  // The published cockpit asks for /models from the account root on Pages.
+  // Resolve only those public GLBs inside its own project, in this sandbox.
+  window.fetch=async (input,init)=>{
+    const url=new URL(input instanceof Request?input.url:input,document.baseURI);
+    if(!/^\/models\/[\w.-]+\.glb$/.test(url.pathname))return request(input,init);
+    try{
+      const file=url.pathname.slice(1);
+      async function get(url,options){
+        const res=await request(url,{credentials:'omit',...options});
+        if(!res.ok)throw Error('Model unavailable');
+        const bytes=await res.arrayBuffer();
+        const header=new DataView(bytes);
+        if(header.getUint32(0,true)!==0x46546c67||header.getUint32(8,true)!==bytes.byteLength)throw Error('Incomplete model');
+        return bytes;
+      }
+      // A slow Pages edge can drop large transfers. Use the same public model
+      // through GitHub's contents endpoint if the primary download stalls.
+      const controller=new AbortController();
+      let timer;
+      const first=get(new URL(file+url.search,source),{signal:controller.signal});
+      const fallback=()=>get('https://api.github.com/repos/Oceanusyang23/AIOS-Pets/contents/cockpit-agents/public/'+file,
+        {headers:{Accept:'application/vnd.github.raw+json'},signal:controller.signal});
+      const backup=new Promise(resolve=>{
+        timer=setTimeout(resolve,20000);
+        first.catch(()=>resolve());
+      }).then(fallback);
+      const bytes=await Promise.any([first,backup]).finally(()=>{clearTimeout(timer);controller.abort()});
+      report(++loaded);
+      return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary'}});
+    }catch(e){console.warn('Model request failed',e.message);report('error');throw e}
+  };
+  try{
+    const response=await request(source,{credentials:'omit'});
+    if(!response.ok)throw Error();
+    const html=await response.text();
+    for(const type of ['css','js']){
+      const path=(html.match(/\.\/assets\/index-[\w-]+\.(?:css|js)"/g)||[]).find(name=>name.endsWith('.'+type+'"'));
+      if(!path)throw Error();
+      const asset=document.createElement(type==='css'?'link':'script');
+      const url=new URL(path.slice(0,-1),source);
+      if(type==='css'){asset.rel='stylesheet';asset.href=url}
+      else {asset.type='module';asset.src=url}
+      asset.crossOrigin='anonymous';
+      asset.onerror=()=>{console.warn('Cockpit asset failed',type);report('error')};
+      document.head.append(asset);
+    }
+  }catch{report('error')}
+})();
+</script>
+</template>
+<script>
+const param=new URLSearchParams(location.search).get('lang');
+let lang=param;
+try{lang||=localStorage.getItem('pharos-site-language')}catch{}
+const zh=lang==='zh',frame=document.querySelector('iframe'),statusText=document.querySelector('#state'),retry=document.querySelector('#retry');
+document.documentElement.lang=zh?'zh-CN':'en';
+if(param==='en'||param==='zh')document.querySelector('.home').href='../?lang='+param;
+statusText.textContent=zh?'载入角色中…':'Loading models…';
+retry.textContent=zh?'重试':'Retry';
+window.addEventListener('message',e=>{
+  if(e.source!==frame.contentWindow||!retry.hidden)return;
+  const n=e.data?.pets;
+  if(n==='error'){
+    statusText.textContent=zh?'部分资源未加载':'Assets unavailable';
+    retry.hidden=false;
+  }else if(Number.isInteger(n)&&n>0){
+    statusText.textContent=n>=5?'':(zh?'载入模型 ':'Models ')+n+' / 5';
+  }
+});
+const viewport=document.querySelector('main'),screenBox=document.querySelector('#screen'),zoom=document.querySelector('#zoom'),hint=document.querySelector('#rotation');
+let enlarged=false;
+function fit(){
+  const width=viewport.clientWidth,height=viewport.clientHeight;
+  const compact=width<1200||height<630;
+  const w=compact?Math.max(1280,width):width;
+  const h=compact?Math.min(w*.68,Math.max(680,height*w/width)):height;
+  const scale=compact&&!enlarged?Math.min(width/w,height/h):1;
+  zoom.hidden=!compact;
+  zoom.textContent=enlarged?(zh?'适应屏幕':'Fit screen'):(zh?'放大':'Zoom in');
+  zoom.setAttribute('aria-pressed',String(enlarged));
+  hint.hidden=!compact||enlarged||height<w*scale*1.12;
+  hint.textContent=zh?'横屏或放大查看座舱':'Rotate your device or zoom in to explore the cockpit';
+  Object.assign(frame.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
+  Object.assign(screenBox.style,{width:w*scale+'px',height:h*scale+'px',margin:Math.max(0,(height-h*scale)/2)+'px auto 0'});
+}
+zoom.onclick=()=>{enlarged=!enlarged;fit();viewport.scrollLeft=(viewport.scrollWidth-viewport.clientWidth)/2;viewport.scrollTop=(viewport.scrollHeight-viewport.clientHeight)/2};
+new ResizeObserver(fit).observe(viewport);
+fit();
+frame.srcdoc='<!doctype html><html lang="zh-CN">'+document.querySelector('#player').innerHTML+'</html>';
+</script>
+</body>
+</html>
