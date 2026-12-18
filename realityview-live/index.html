@@ -67,7 +67,7 @@ window.loadFailure=()=>{
   $('#loading').textContent=zh?'无法载入三维预览，请检查网络和 WebGL 后刷新。':'3D preview unavailable. Check your connection and WebGL, then refresh.';
   document.querySelectorAll('button').forEach(e=>e.disabled=true);
 };
-import('./viewer.js?v=020').catch(window.loadFailure);
+import('./viewer.js?v=020b').catch(window.loadFailure);
 </script>
 </body>
 </html>
