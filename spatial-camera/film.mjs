@@ -270,17 +270,16 @@ function landscape(renderer,cam,scene){
    renderer.clearDepth();
  };
 }
-function production({experience,mechanics,optics,renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighting:probes},lighting,beacon){
+function production({driving,experience,mechanics,optics,renderer,model:car,scene,cam,floor,lamps,wheels,arch,lighting:probes},lighting,beacon){
  const exterior=new T.Scene(),rig=new T.Group();
  exterior.environment=scene.environment;
  const world=makeWorld(exterior),background=landscape(renderer,cam,exterior);
  const studio=scene.children.filter(o=>o.isLight).map(l=>[l,l.intensity]);
  const battery=hardware(rig,mechanics,car,beacon);
  scene.add(rig);
- const parts=[],rollers=[];
+ const parts=arch.map(o=>o.m),rollers=driving.rollers;
    probes.prepare(exterior,world);
    car.userData.wheelCheck=()=>({runningGear:rollers.map(h=>({angle:h.rotation.y,caliperRotates:h.children.some(o=>o.material?.name==='Caliper')})),stationary:Object.keys(wheels).map(id=>car.getObjectByName('wheel_'+id).children.find(o=>o.material?.name==='Caliper')?.rotation.y)});
- const wheelArches=new Set(arch.map(o=>o.m.geometry));
  const shell=new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    uniforms:{strength:{value:0},cut:{value:0}},
@@ -307,15 +306,6 @@ function production({experience,mechanics,optics,renderer,model:car,scene,cam,fl
      const ghost=o.clone();ghost.material=shell;ghost.renderOrder=12;body.add(ghost);xray.push(ghost);
    }
    if(!materials.some(m=>/Head_Lamp|Tail_Lamp/.test(m.name)))parts.push(o);
- }
- for(const [key,c] of Object.entries(wheels)){
-   const group=car.getObjectByName('wheel_'+key),hub=new T.Group();
-   hub.position.copy(c);scene.add(hub);hub.updateMatrixWorld(true);
-   for(const o of [...group.children]){
-     if(wheelArches.has(o.geometry)){parts.push(o);continue}
-     if(o.material?.name==='Caliper')continue;hub.attach(o);
-   }
-   rollers.push(hub);
  }
  const c=document.createElement('canvas');c.width=c.height=128;
  const cx=c.getContext('2d'),grad=cx.createRadialGradient(64,64,0,64,64,64);

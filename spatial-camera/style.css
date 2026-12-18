@@ -517,3 +517,44 @@ nav{gap:.28rem}
   #app.booting #transfer.local div::before{animation:none;width:100%}
   #app.booting #viewport canvas,#app.booting #viewport::before,#transfer,#transfer div::before,#menus button{transition:none}
 }
+
+/* Keep colour cues local to the drive page, with a clear route back to the studio. */
+#app[data-mode=drive]{--accent:122 205 255;--halo:38 104 172}
+#app[data-mode=sport]{--accent:255 157 102;--halo:207 59 30}
+#app[data-mode=eco]{--accent:114 244 194;--halo:10 158 120}
+#app .scenery::after,#app .scenery::before{
+ content:"";position:absolute;inset:0;opacity:0;transition:opacity .6s ease
+}
+#app .scenery::before{
+ background:linear-gradient(178deg,#08152552 28%,#0d183357 53%,#07142ad6 92%);
+}
+#app .scenery::after{
+ background:radial-gradient(ellipse 61% 33% at 74% 66%,rgb(var(--halo)/.31),transparent 86%),
+  linear-gradient(161deg,transparent 12%,rgb(var(--halo)/.17) 44%,transparent 59%);
+}
+#app:not(.guiding,.booting):is([data-mode=drive],[data-mode=sport],[data-mode=eco]) .scenery::before,
+#app:not(.guiding,.booting):is([data-mode=drive],[data-mode=sport],[data-mode=eco]) .scenery::after{opacity:1}
+#app:is([data-mode=drive],[data-mode=sport],[data-mode=eco]) #kicker{
+ color:rgb(var(--accent));transition:color .45s;text-shadow:0 1px 6px #0006
+}
+#app:is([data-mode=drive],[data-mode=sport],[data-mode=eco]) #kicker::before{
+ background:currentColor;box-shadow:0 0 .75rem rgb(var(--accent)/.5)
+}
+#menus .option[data-key=mode].active{
+ border-color:rgb(var(--accent)/.65);
+ background:linear-gradient(120deg,rgb(var(--accent)/.24),rgb(var(--halo)/.18)),#ffffff08;
+ box-shadow:inset 0 1px 1px #ffffff70,inset 0 -1px 1px rgb(var(--accent)/.22),0 .3rem 1rem #08112220;
+}
+#menus .option[data-key=mode].active svg{color:rgb(var(--accent))}
+#menus .option[data-key=mode].active::after{
+ border-color:rgb(var(--accent));background:rgb(var(--accent));box-shadow:inset 0 0 0 .18rem #16263d,0 0 .7rem rgb(var(--accent)/.28)
+}
+#menus .option[data-key=mode].active small{color:#f2f6fd}
+#app .stage.montage #caption{opacity:0;translate:-.65rem 0}
+#app .stage:not(.detail) #caption{transition:left .48s,opacity .32s ease,translate .48s ease}
+@media(max-width:829px){
+ #app .scenery::after{background:radial-gradient(ellipse 98% 23% at 50% 32%,rgb(var(--halo)/.34),transparent)}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .scenery::before,#app .scenery::after,#app .stage:not(.detail) #caption,#app #kicker{transition:none}
+}

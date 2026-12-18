@@ -1,12 +1,13 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
+import {createDriveEffects} from './drive.mjs?v=motion1';
 import {experience as createExperience} from './cabin.mjs?v=r13a';
 import {lightVehicle} from './lighting.mjs?v=r13a';
 import * as T from './vendor.mjs?v=r13a';
-import {createFilm} from './film.mjs?v=r13c';
+import {createFilm} from './film.mjs?v=motion1';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
 import { MeshoptDecoder } from './vendor.mjs?v=r13a';
-import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=r13a';
+import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=motion1';
 const V=T.Vector3,box=o=>new T.Box3().setFromObject(o,true),center=o=>box(o).getCenter(new V());
 function groundShadow(scene,x,y,w,h,alpha,shape=2){
   const size=128,c=document.createElement('canvas');c.width=c.height=size;
@@ -106,6 +107,7 @@ export async function initScene(el,onProgress){
   fitInnerBeads(T,model);
   installCharging(T,scene,model,mechanics);
   const experience=createExperience(scene,model,mechanics);
+  const driving=createDriveEffects(scene,model,wheels,arch);
   const ctrl=director(carBox,wheels);
   let current={...initial},dest='drive',trip=null,from=0,dirty=true,first=true,zoomed=false;
   let savedStyle={},height=0,startHeight=0,toHeight=0,changeTime=0,lastPath;
@@ -141,7 +143,7 @@ export async function initScene(el,onProgress){
     if(trip)stats.interrupted++;
     dest=id;zoomed=false;
     const end=ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight);
-    lastPath=ctrl.route(current,end,v);
+    lastPath=driving.route(id,ctrl,current,end,v,(el.clientWidth-edge())/cam.view.fullHeight,!!trip?.montage);
     if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){
       current=end;trip=null;
     }else{trip=lastPath;from=now}
@@ -153,12 +155,13 @@ export async function initScene(el,onProgress){
     motion(dest,first);first=false;
   }
   // Keep the live camera, projection, suspension and any interrupted control motion.
-  const film=createFilm({experience,mechanics,optics,renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,minRadius:ctrl.radius,
+  const film=createFilm({driving,experience,mechanics,optics,renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,minRadius:ctrl.radius,
     capture(){
-      pointers.clear();
+      driving.suspend();pointers.clear();
       return {pose:{...current},view:{...cam.view},start:performance.now()};
     },
     restore({view,start}){
+      driving.resume();
       const elapsed=performance.now()-start;
       from+=elapsed;changeTime+=elapsed;
       if(shifting)shifting.start+=elapsed;
@@ -209,6 +212,7 @@ export async function initScene(el,onProgress){
     }
     if(mechanics.tick(now))dirty=true;
     if(experience.tick(now))dirty=true;
+    if(driving.tick(now,current.r,trip,from))dirty=true;
       if(shifting){
       const t=clamp((now-shifting.start)/480,0,1);
       offset=shifting.left+(shifting.goal-shifting.left)*t*t*(3-2*t);
@@ -230,12 +234,12 @@ export async function initScene(el,onProgress){
       cam.view.offsetY=-el.clientHeight*(.194-.025*clamp((current.r-5.7)/1.7,0,1));
       setCamera(cam,current);optics.update(cam,now,{factor:experience.lightGain()});renderer.render(scene,cam);dirty=false;
       stats.minDistance=Math.min(stats.minDistance,ctrl.envelope.distanceToPoint(cam.position));stats.frames++;
-      onProgress({project,zones:ctrl.zones,wheels,current,mm:height*1000,dest,moving:!!trip||!!shifting,manual:zoomed,stats,offset});
+      onProgress({montage:trip?.montage,project,zones:ctrl.zones,wheels,current,mm:height*1000,dest,moving:!!trip||!!shifting,manual:zoomed,stats,offset});
     }
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
-  return {experience,mechanics,redraw:()=>{dirty=true},optics,style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
+  return {driving,experience,mechanics,redraw:()=>{dirty=true},optics,style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
 }
 
 // All distances in model metres. Lens sprites have no texture or image dependencies.

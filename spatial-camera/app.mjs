@@ -1,4 +1,4 @@
-const engine=import('./scene.mjs?v=cloud1');
+const engine=import('./scene.mjs?v=motion1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=cloud1';
 const names={drive:'整车前侧',sport:'低位前侧',eco:'高位前侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -192,6 +192,7 @@ function setCaption(mode,kicker,title,desc=''){
   $('app').dataset.mode=mode;$('kicker').textContent=kicker;$('headline').textContent=title;$('subline').textContent=desc;
 }
 function drawPanel(){
+  $('status').textContent=s.page==='drive'?'模式预览':'驻车';
   const p=$('panel');
   const y=p.scrollTop;
   let html='';
@@ -249,6 +250,7 @@ function target(){
   return ({climate:['climate','footwell','defrost'][s.airDir],seat:['seat','seatRight','seatRear'][s.seatSide],drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[s.page]||s.page;
 }
 function applySurface(){
+     car?.driving.set(s.page==='drive'?s.mode:-1,s.regen,s.creep);
      $('stage').style.setProperty('--stage',s.stageTint);car?.experience.set(view(s),s);
      car?.style({mm:mm[s.ride],stageTint:s.stageTint,az:s.az,mix:s.mix,exposure:s.exposure,density:s.density,finish:s.finish,cabin:s.cabin,privacy:s.privacy,paint:s.paintHex??paints[s.paint],front:s.lampMode>1,rear:s.rear,lampMode:s.lampMode,turn:s.turn,fog:s.fog,fx:s.fx,autoLight:s.autoLight});
    }
@@ -261,7 +263,8 @@ function applySurface(){
     $('fx').replaceChildren();car.motion(result.id);
   }
 }
-function frame({project,zones,current,mm,dest,moving,manual,offset}){
+function frame({project,zones,current,mm,dest,moving,manual,offset,montage}){
+  $('stage').classList.toggle('montage',!!montage);
   const layer=$('fx');
   $('stage').classList.toggle('detail',manual||current.r<5.2);
   $('hint').textContent=manual?'自由视角':moving?'自动构图中':'拖动环视 · 滚轮缩放';

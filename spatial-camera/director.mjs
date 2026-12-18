@@ -107,7 +107,59 @@ export function director(box=sampleBox,wheels=sampleWheels){
     }
     return {sample,speed,duration,arc,widen};
   }
-  return {plan,route,guard,radius,envelope,zones};
+  // Two live shots share one landmark, one projected scale and one framing
+  // offset at the edit. Never interpolate camera positions across the cut.
+  function montage(id,a,b,velocity={},aspect=1.7){
+    const shot={
+      drive:{subject:new V(2.05,.689,.628),angles:[24,51],rise:[.17,.077],span:2.04,time:2.35,edit:.46},
+      sport:{subject:zones.fl[0].clone().setY(.874),angles:[48,103],rise:[.045,.031],span:1.47,time:1.94,edit:.41},
+      eco:{subject:zones.rl[0].clone().setY(.874),angles:[89,126],rise:[.094,.66],span:1.96,time:2.26,edit:.43}
+    }[id];
+    if(!shot||Math.abs(delta(a.yaw,b.yaw))>1.28||a.pitch>1.08||a.r<5.2)return route(a,b,velocity);
+    const {subject,angles,rise,span,time:duration,edit}=shot;
+    const cut=angles.map((angle,i)=>{
+      const yaw=a.yaw+delta(a.yaw,angle*rad);
+      const q={yaw,pitch:rise[i],x:subject.x,y:subject.y,z:subject.z,r:5.43};
+      const coverage=span*clamp(1.14/aspect,1,1.46);
+      q.fov=2*Math.atan(coverage/(2*eye(q).distanceTo(subject)))/rad;
+      return guard(q);
+    });
+    const [incoming,outgoing]=cut;
+    const end={...b,yaw:outgoing.yaw+delta(outgoing.yaw,b.yaw)};
+    function sample(u){
+      const first=u<edit, start=first?a:outgoing,finish=first?incoming:end;
+      const t=clamp(first?u/edit:(u-edit)/(1-edit),0,1),v=1-t;
+      const smooth=t*t*(3-2*t),bell=16*t*t*v*v;
+      const q={};
+      for(const k of fields){
+        const drift=first?clamp((velocity[k]||0)*duration*edit,-2.5,2.5)*t*v*v*v:0;
+        q[k]=start[k]+(finish[k]-start[k])*smooth+drift;
+      }
+      // Carry the dolly through the edit before releasing into the wide view.
+      const impulse=first?t*t*v*edit:-t*v*v*(1-edit);
+      q.r+=impulse*(id==='sport'?2.9:1.35);
+      if(id==='sport'){
+        q.pitch-=bell*(first?.052:.039);
+        q.fov+=bell*(first?3.2:6.8);
+      }else if(id==='eco'){
+        q.pitch+=bell*(first?.06:.212);
+        q.yaw+=bell*(first?-.085:.12);
+      }else{
+        q.yaw-=bell*(first?.078:.115);
+        q.pitch+=bell*(first?.042:.085);
+      }
+      return guard(q);
+    }
+    function speed(u){
+      // One-sided derivative keeps an interruption from inheriting a whip
+      // across the two sides of the match cut.
+      const h=.0001,lo=clamp(u,0,1-h),sign=lo<edit&&lo+h>=edit?-1:1;
+      const left=sample(lo),right=sample(lo+sign*h);
+      return Object.fromEntries(fields.map(k=>[k,(right[k]-left[k])/(duration*sign*h)]));
+    }
+    return {sample,speed,duration,edit,montage:id,subject,incoming,outgoing};
+  }
+  return {plan,route,montage,guard,radius,envelope,zones};
 }
 export const initial={yaw:Math.PI/4,pitch:.21,r:9,x:0,y:0,z:.8,fov:25};
 
