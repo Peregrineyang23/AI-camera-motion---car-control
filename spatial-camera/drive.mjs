@@ -165,7 +165,7 @@ function trails(mode,low){
 function createMatchLight(scene){
   const material=new T.ShaderMaterial({
     side:T.DoubleSide,transparent:true,depthWrite:false,toneMapped:false,
-    uniforms:{clock:{value:0},mode:{value:0}},
+    uniforms:{clock:{value:0},spin:{value:0},mode:{value:0}},
     vertexShader:`
       varying vec2 p;
       void main(){
@@ -174,11 +174,11 @@ function createMatchLight(scene){
       }`,
     fragmentShader:`
       varying vec2 p;
-      uniform float clock;
+      uniform float clock,spin;
       uniform int mode;
       void main(){
         float f=smoothstep(-.33,-.08,clock)*(1.-smoothstep(.08,.42,clock));
-        vec3 tint=mode==1?vec3(1.,.33,.055):vec3(.13,1.,.69);
+        vec3 tint=vec3(1.,.33,.055);
         float alpha;
         if(mode==0){
           vec2 q=p-vec2(.32*clock,.01*clock);
@@ -187,8 +187,7 @@ function createMatchLight(scene){
           alpha=.46*exp(-18.*d)+.88*exp(-length(q*vec2(9.,254.)))+.84*exp(-90.*d);
         }else{
           float r=length(p);
-          float spin=mode==1?6.2:3.2;
-          float theta=atan(p.y,p.x)+clock*spin+1.16;
+          float theta=atan(p.y,p.x)+spin+1.16;
           float arc=pow(.5+.5*cos(theta),4.);
           float tail=pow(.5+.5*cos(theta-.72),2.);
           float dist=abs(r-.251);
@@ -203,18 +202,88 @@ function createMatchLight(scene){
   material.forceSinglePass=true;
   const mesh=new T.Mesh(new T.PlaneGeometry(.92,.92),material);
   mesh.name='Match light';mesh.visible=false;mesh.renderOrder=9;scene.add(mesh);
-  return (mode,trip,clock)=>{
-    mesh.visible=!!trip?.montage&&clock>-.33&&clock<.42;
+  return (mode,trip,clock,spin)=>{
+    mesh.visible=!!trip?.montage&&mode!==2&&clock>-.33&&clock<.42;
     if(!mesh.visible)return;
     mesh.position.copy(trip.subject);
     if(mode===0){
-      mesh.rotation.set(0,0,0);mesh.rotateZ(-.95);mesh.rotateX(Math.PI*.5);
+      mesh.rotation.set(0,0,0);mesh.rotateZ(-.95*Math.sign(trip.subject.y));mesh.rotateX(Math.PI*.5);
     }else{
-      mesh.position.y=.914; // Just clear of the machined alloy face.
+      mesh.position.y=.914*Math.sign(trip.subject.y); // Just clear of the machined alloy face.
       mesh.rotation.set(Math.PI*.5,0,0);
     }
     material.uniforms.clock.value=clock;
+    material.uniforms.spin.value=spin;
     material.uniforms.mode.value=mode;
+  };
+}
+
+// A narrow, defocused foreground column hides the boundary between two
+// simultaneous takes. Only the overlap needs a second scene draw. The two
+// scissors partition the same colour and depth buffers at device resolution.
+function createPassingColumn(){
+  const layer=new T.Scene(),size=new T.Vector2(),clip=new T.Vector4();
+  const material=new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,transparent:true,toneMapped:false,
+    uniforms:{center:{value:0},width:{value:.072},direction:{value:1},accent:{value:new T.Color()}},
+    vertexShader:`
+      varying vec2 p;
+      void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}
+    `,
+    fragmentShader:`
+      uniform float center,width,direction;
+      uniform vec3 accent;
+      varying vec2 p;
+      void main(){
+        float x=direction*(p.x-center)/width+.29*(p.y-.5);
+        float d=abs(x);
+        float bevel=exp(-pow(abs(x-.55)*6.,2.));
+        float rim=exp(-pow(abs(x+.78)*5.4,2.));
+        float reflection=exp(-pow(abs(x-.25)*2.,2.));
+        float glare=.4+.6*smoothstep(.1,.86,p.y);
+        vec3 face=mix(vec3(.013,.024,.044),vec3(.095,.143,.198),p.y)
+                 + vec3(.05,.064,.092)*reflection;
+        vec3 shade=face+glare*(vec3(.38,.45,.51)*bevel+accent*.65*rim);
+        float opacity=1.-smoothstep(.59,1.56,d);
+        gl_FragColor=vec4(shade,opacity);
+      }`
+  });
+  const column=new T.Mesh(new T.PlaneGeometry(2,2),material);
+  column.frustumCulled=false;column.name='Foreground mullion';layer.add(column);
+  return (renderer,cam,shot,current,draw)=>{
+    renderer.getSize(size);
+    const {x:w,y:h}=size;
+    const left=Math.max(0,-cam.view.offsetX);
+    const {x,direction,before,after}=shot;
+    const split=Math.round(left+(w-left)*x);
+    const edge=T.MathUtils.clamp(split,0,w);
+    const u=material.uniforms;
+    u.center.value=split/w;
+    u.width.value=.085*(w-left)/w;
+    u.direction.value=direction;
+    u.accent.value.setRGB(direction>0?1:.47,direction>0?.54:1,direction>0?.25:.86);
+    const auto=renderer.autoClear,test=renderer.getScissorTest();
+    renderer.getScissor(clip);
+    const part=(pose,isLeft)=>{
+      const width=isLeft?edge:w-edge;
+      if(width<=0)return;
+      renderer.setScissor(isLeft?0:edge,0,width,h);
+      draw(pose);
+    };
+    try{
+      renderer.setScissorTest(true);
+      // End on the controlling pose for projections, lamp sprites and takeover.
+      const {departing}=shot;
+      part(departing?after:before,departing===(direction>0));
+      part(current,departing!==(direction>0));
+      renderer.setScissorTest(false);
+      renderer.autoClear=false;
+      renderer.render(layer,cam);
+    }finally{
+      renderer.autoClear=auto;
+      renderer.setScissor(clip);
+      renderer.setScissorTest(test);
+    }
   };
 }
 
@@ -235,7 +304,23 @@ export function createDriveEffects(scene,model,wheels,arch){
   const low=navigator.hardwareConcurrency<=4||navigator.deviceMemory<=2;
   const ribbons=[0,1,2].map(i=>trails(i,low));
   scene.add(...ribbons);
-  const matchLight=createMatchLight(scene);
+  const matchLight=createMatchLight(scene),column=createPassingColumn();
+  function render(renderer,cam,current,trip,now,from,draw){
+    const shot=!reduce.matches&&trip?.wipe?.((now-from)/1000);
+    // Each lens gets its own attenuation. Sharing last frame's distance
+    // makes the trails on both sides flicker when the main camera changes.
+    function take(q){
+      const strength=T.MathUtils.smoothstep(q.r,3.3,5.85);
+      for(let i=0;i<3;i++){
+        const gain=weights[i]*strength;
+        ribbons[i].visible=gain>.001;
+        ribbons[i].material.uniforms.gain.value=gain;
+      }
+      draw(q);
+    }
+    if(shot)column(renderer,cam,shot,current,take);
+    else take(current);
+  }
   const weights=[0,0,0],start=weights.slice();
   let mode=-1,regen=1,creep=false,change=false,transition=1,started=0,paused=false;
   let seconds=0,travel=0,velocity=0,previous=0,request=true,pulse=0,recirculation=0;
@@ -249,15 +334,15 @@ export function createDriveEffects(scene,model,wheels,arch){
     }
     request=true;
   }
-  function route(id,ctrl,a,b,velocity,aspect,busy){
+  function route(id,ctrl,a,b,velocity,aspect,busy,lift){
     const direct=!change||busy||reduce.matches||id!==['drive','sport','eco'][mode];
     change=false;
-    return direct?ctrl.route(a,b,velocity):ctrl.montage(id,a,b,velocity,aspect);
+    return direct?ctrl.route(a,b,velocity):ctrl.montage(id,a,b,velocity,aspect,lift);
   }
-  function tick(now,distance,trip,from){
+  function tick(now,trip,from){
     if(paused||document.hidden){previous=0;return false}
     if(!request&&(mode<0&&transition===1||reduce.matches))return false;
-    if(!request&&now-previous<1000/(low?24:36)-1)return false;
+    if(!request&&!trip?.montage&&!pulse&&now-previous<1000/(low?24:36)-1)return false;
     const dt=previous?T.MathUtils.clamp((now-previous)/1000,0,.085):0;
     previous=now;request=false;
     transition=reduce.matches?1:T.MathUtils.clamp((now-started)/(mode<0?360:740),0,1);
@@ -268,14 +353,12 @@ export function createDriveEffects(scene,model,wheels,arch){
       seconds+=dt;travel+=dt*velocity;recirculation+=dt*(.128+.066*regen);
     }
     const clock=trip?.montage&&!reduce.matches?(now-from)/1000-trip.edit*trip.duration:Infinity;
-    pulse=Math.exp(-Math.abs(clock)*7);
-    matchLight(mode,trip,clock);
-    const strength=T.MathUtils.smoothstep(distance,3.3,5.85);
+    pulse=Math.abs(clock)<.55?Math.exp(-Math.abs(clock)*7):0;
+    matchLight(mode,trip,clock,travel/.336);
     for(let i=0;i<3;i++){
       weights[i]=T.MathUtils.lerp(start[i],+(mode===i),ease);
-      const obj=ribbons[i],u=obj.material.uniforms;
-      obj.visible=weights[i]*strength>.001;
-      u.seconds.value=seconds;u.travel.value=travel;u.gain.value=weights[i]*strength;
+      const u=ribbons[i].material.uniforms;
+      u.seconds.value=seconds;u.travel.value=travel;
       u.recovery.value=regen*.5;u.beat.value=pulse;u.recirculation.value=recirculation;
     }
     if(mode<0&&transition===1||reduce.matches)velocity=travel=0;
@@ -289,5 +372,5 @@ export function createDriveEffects(scene,model,wheels,arch){
   }
   function resume(){paused=false;previous=0;request=true;travel=velocity=0}
   reduce.addEventListener('change',()=>{request=true;previous=0});
-  return {rollers,set,route,tick,suspend,resume,info:()=>({mode,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
+  return {rollers,set,route,tick,suspend,resume,render,get active(){return mode>=0},get reduced(){return reduce.matches},info:()=>({mode,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
 }

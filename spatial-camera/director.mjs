@@ -11,7 +11,7 @@ export function setCamera(cam,q){
   cam.position.copy(eye(q));cam.up.set(0,0,1);cam.lookAt(aim(q));
   cam.fov=q.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
 }
-export const names={drive:'整车前侧',sport:'低位前侧',eco:'高位前侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
+export const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 export const wheelKeys=['fl','fr','rl','rr'];
 export function landmarks(box,wheels){
   const half=box.getSize(new V()).multiplyScalar(.5);
@@ -41,7 +41,15 @@ export function director(box=sampleBox,wheels=sampleWheels){
   function guard(q){
     return {...q,r:clamp(q.r,radius,24),pitch:clamp(q.pitch,.025,1.38),fov:clamp(q.fov,16,54)};
   }
-  function plan(id,start,aspect=1.7){
+  // Drive presentations only. The paint inspector shares the 'drive' landmark
+  // and should keep the neutral inspection lens and both candidate axes.
+  const heroes={
+    drive:{yaw:36,pitch:14,lens:26,lead:.035},
+    sport:{yaw:-69,pitch:2.4,lens:20,lead:.125},
+    eco:{yaw:116,pitch:65,lens:31,lead:0}
+  };
+  function plan(id,start,aspect=1.7,driving=false){
+    const hero=driving&&heroes[id];
     const [focus,normal]=zones[id],n=new V(...normal).normalize();
     // The orbital guard applies to section views as well as exterior views.
     const special={footwell:[161,67,4.28,27],defrost:[78,43,4.4,30],climate:[25,56,4.65,30],seat:[48,41,4.54,32],seatRight:[-48,41,4.54,32],seatRear:[20,56,4.95,32],sound:[180,78,4.95,31],ambient:[153,51,4.79,32],assist:[153,31,11.8,38]}[id];
@@ -53,16 +61,16 @@ export function director(box=sampleBox,wheels=sampleWheels){
     const full=['drive','eco','sport','ride','roof'].includes(id);
     const wheel=wheelKeys.includes(id),part=wheel||id==='charge';
     const range=wheel?1.46:id==='charge'?.68:1.95;
-    const target=id==='charge'?focus.clone():full?focus:focus.clone().multiplyScalar(part?.79:.69);
+    const target=hero?new V(hero.lead,0,id==='eco'?.86:.8):id==='charge'?focus.clone():full?focus:focus.clone().multiplyScalar(part?.79:.69);
     if(wheel)target.z=.59;
     const candidates=[];
     camera.aspect=aspect;
-    for(const offset of [0,-9,9,-18,18]){
-      for(const tilt of [0,5,-5]){
-        const angle=Math.atan2(n.y,n.x)+offset*rad;
+    for(const offset of (hero?[0]:[0,-9,9,-18,18])){
+      for(const tilt of (hero?[0]:[0,5,-5])){
+        const angle=hero?hero.yaw*rad:Math.atan2(n.y,n.x)+offset*rad;
         let yaw=start.yaw+delta(start.yaw,angle);
-        let pitch=clamp(Math.asin(n.z)+tilt*rad,.042,1.36);
-        const q={yaw,pitch,r:radius,x:target.x,y:target.y,z:target.z,fov:full?25:id==="charge"?18:32};
+        let pitch=hero?hero.pitch*rad:clamp(Math.asin(n.z)+tilt*rad,.042,1.36);
+        const q={yaw,pitch,r:radius,x:target.x,y:target.y,z:target.z,fov:hero?hero.lens:full?25:id==="charge"?18:32};
         // Fit the vehicle or the selected landmark into the usable screen rectangle.
         const visible=full?points:[focus];
         let lo=radius,hi=24;
@@ -70,7 +78,7 @@ export function director(box=sampleBox,wheels=sampleWheels){
           q.r=(lo+hi)/2;setCamera(camera,q);
           const fits=visible.every(v=>{
             const v2=v.clone().project(camera);
-            return Math.abs(v2.x)<.926&&Math.abs(v2.y)<.845&&v2.z<1;
+            return Math.abs(v2.x)<(hero ? .952 : .926)&&Math.abs(v2.y)<(hero ? .918 : .845)&&v2.z<1;
           });
           const fills=full||eye(q).distanceTo(focus)*Math.tan(q.fov*rad/2)>=range/Math.min(aspect,1.6);
           if(fits&&fills)hi=q.r;else lo=q.r;
@@ -107,57 +115,98 @@ export function director(box=sampleBox,wheels=sampleWheels){
     }
     return {sample,speed,duration,arc,widen};
   }
-  // Two live shots share one landmark, one projected scale and one framing
-  // offset at the edit. Never interpolate camera positions across the cut.
-  function montage(id,a,b,velocity={},aspect=1.7){
-    const shot={
-      drive:{subject:new V(2.05,.689,.628),angles:[24,51],rise:[.17,.077],span:2.04,time:2.35,edit:.46},
-      sport:{subject:zones.fl[0].clone().setY(.874),angles:[48,103],rise:[.045,.031],span:1.47,time:1.94,edit:.41},
-      eco:{subject:zones.rl[0].clone().setY(.874),angles:[89,126],rise:[.094,.66],span:1.96,time:2.26,edit:.43}
-    }[id];
-    if(!shot||Math.abs(delta(a.yaw,b.yaw))>1.28||a.pitch>1.08||a.r<5.2)return route(a,b,velocity);
-    const {subject,angles,rise,span,time:duration,edit}=shot;
-    const cut=angles.map((angle,i)=>{
-      const yaw=a.yaw+delta(a.yaw,angle*rad);
-      const q={yaw,pitch:rise[i],x:subject.x,y:subject.y,z:subject.z,r:5.43};
-      const coverage=span*clamp(1.14/aspect,1,1.46);
-      q.fov=2*Math.atan(coverage/(2*eye(q).distanceTo(subject)))/rad;
-      return guard(q);
-    });
-    const [incoming,outgoing]=cut;
-    const end={...b,yaw:outgoing.yaw+delta(outgoing.yaw,b.yaw)};
-    function sample(u){
-      const first=u<edit, start=first?a:outgoing,finish=first?incoming:end;
-      const t=clamp(first?u/edit:(u-edit)/(1-edit),0,1),v=1-t;
-      const smooth=t*t*(3-2*t),bell=16*t*t*v*v;
-      const q={};
-      for(const k of fields){
-        const drift=first?clamp((velocity[k]||0)*duration*edit,-2.5,2.5)*t*v*v*v:0;
-        q[k]=start[k]+(finish[k]-start[k])*smooth+drift;
-      }
-      // Carry the dolly through the edit before releasing into the wide view.
-      const impulse=first?t*t*v*edit:-t*v*v*(1-edit);
-      q.r+=impulse*(id==='sport'?2.9:1.35);
-      if(id==='sport'){
-        q.pitch-=bell*(first?.052:.039);
-        q.fov+=bell*(first?3.2:6.8);
-      }else if(id==='eco'){
-        q.pitch+=bell*(first?.06:.212);
-        q.yaw+=bell*(first?-.085:.12);
-      }else{
-        q.yaw-=bell*(first?.078:.115);
-        q.pitch+=bell*(first?.042:.085);
-      }
-      return guard(q);
+  // The master, insert and reveal have separate camera positions. A cut
+  // aligns the visual scale at its subject, not the distance to the pivot.
+  function montage(id,a,b,velocity={},aspect=1.7,lift=0){
+    if(!heroes[id]||a.r<5.2||a.pitch>1.3)return route(a,b,velocity);
+    const side=Math.sin(a.yaw)<0?-1:1;
+    const cuts=[];
+    function joint(time,subject,span,left,right,kind,turn,push,nextSubject=subject){
+      const frame=([angle,tilt,r],pt)=>{
+        const q={yaw:a.yaw+delta(a.yaw,angle*rad),pitch:tilt*rad,r,
+          x:pt.x,y:pt.y,z:pt.z};
+        return {q,d:eye(q).distanceTo(pt)};
+      };
+      const pair=[frame(left,subject),frame(right,nextSubject)];
+      // Both lenses must cover the SAME height, even on a narrow display
+      // where clamping one FOV independently would make the subject jump.
+      const height=clamp(span*clamp(1.09/aspect,1,1.44),
+        Math.max(...pair.map(p=>2*p.d*Math.tan(8*rad))),
+        Math.min(...pair.map(p=>2*p.d*Math.tan(27*rad))));
+      const [incoming,outgoing]=pair.map(({q,d})=>guard({...q,fov:2*Math.atan(height/(2*d))/rad}));
+      cuts.push({time,subject,nextSubject,incoming,outgoing,kind,rate:{yaw:turn*rad,r:push}});
     }
+    let duration;
+    if(id==='sport'){
+      // Dolly along the departing flank, cross the axis behind a passing
+      // upright, then carry one spinning wheel through the second cut.
+      const near=zones[(Math.cos(a.yaw)<0?'r':'f')+(side>0?'l':'r')][0].clone().setY(.874*side);
+      const front=zones.fr[0].clone().setY(-.874);
+      const bearing=near.x<0?111:59;
+      joint(.65,near,1.38,[bearing*side,9,5.11],[-53,3,4.28],'pillar',-22,-1.8,front);
+      joint(1.24,front,.91,[-68,1.6,3.95],[-89,2.6,3.95],'wheel',0,1.1);
+      duration=2.34;
+    }else if(id==='drive'){
+      // Track one DRL to the badge. A neutral head-on shot bridges the
+      // right/left reversal without showing a half orbit around the car.
+      const lamp=new V(2.05,.689*side,.628+lift),badge=new V(2.198,0,.64+lift);
+      joint(.93,lamp,.82,[(a.pitch>.8?49:36)*side,10,4.36],[19*side,4.4,4.19],'lamp',-19*side,-.85);
+      joint(1.60,badge,1.16,[0,9,4.45],[7,15,4.38],'badge',side<0?16:0,1.25);
+      duration=2.76;
+    }else{
+      // Rise along the windscreen. Transfer angular velocity over two pitch
+      // changes so the roof rotates continuously into the aerial composition.
+      const glass=new V(.19,0,1.342+lift);
+      joint(.83,glass,2.46,[side>0?60:-116,42,5.35],[60,58,5.1],side>0?'glass':'pillar',39,-1.16);
+      joint(1.55,glass,2.1,[94,72,4.89],[96,67,4.89],'roof',43,2.1);
+      duration=2.67;
+    }
+    const [first,second]=cuts;
+    // A manually selected rear view shouldn't whip back across the bonnet.
+    if(Math.abs(delta(a.yaw,first.incoming.yaw))>1.44)return route(a,b,velocity);
+    const align=(q,ref)=>({...q,yaw:ref.yaw+delta(ref.yaw,q.yaw)});
+    // Seconds, not frame counts. Extend the two live takes through the
+    // foreground wipe with their endpoint velocities, never a frozen frame.
+    function take(start,finish,begin,end,vin,vout){
+      return time=>{
+        const length=end-begin,t=clamp((time-begin)/length,0,1),v=1-t;
+        const smooth=t*t*(3-2*t),q={};
+        for(const k of fields){
+          const p=vin[k]||0,n=vout[k]||0;
+          q[k]=start[k]+(finish[k]-start[k])*smooth
+            +length*t*v*(v*p-t*n)+Math.min(0,time-begin)*p+Math.max(0,time-end)*n;
+        }
+        return guard(q);
+      };
+    }
+    const carry=Object.fromEntries(fields.map(k=>[k,clamp(velocity[k]||0,-1.8,1.8)]));
+    const approach=first.kind==='pillar'?{...first.rate,yaw:clamp(delta(a.yaw,first.incoming.yaw),-.54,.54)}:first.rate;
+    const shots=[
+      take(a,first.incoming,0,first.time,carry,approach),
+      take(first.outgoing,align(second.incoming,first.outgoing),first.time,second.time,first.rate,second.rate),
+      take(align(second.outgoing,b),b,second.time,duration,second.rate,{})
+    ];
+    const index=time=>time<first.time?0:time<second.time?1:2;
+    const sample=u=>{
+      const time=clamp(u,0,1)*duration;
+      return shots[index(time)](time);
+    };
     function speed(u){
-      // One-sided derivative keeps an interruption from inheriting a whip
-      // across the two sides of the match cut.
-      const h=.0001,lo=clamp(u,0,1-h),sign=lo<edit&&lo+h>=edit?-1:1;
-      const left=sample(lo),right=sample(lo+sign*h);
-      return Object.fromEntries(fields.map(k=>[k,(right[k]-left[k])/(duration*sign*h)]));
+      // Derivatives belong to a single take even at a discontinuous cut.
+      const t=clamp(u,0,1)*duration,h=.0001,shot=shots[index(t)],l=shot(t-h),r=shot(t+h);
+      return Object.fromEntries(fields.map(k=>[k,(r[k]-l[k])/(2*h)]));
     }
-    return {sample,speed,duration,edit,montage:id,subject,incoming,outgoing};
+    function wipe(time){
+      if(first.kind!=='pillar')return null;
+      const half=id==='sport'?.19:.215;
+      const t=.5+.5*(time-first.time)/half;
+      if(t<=0||t>=1)return null;
+      const x=-.16+1.32*(t-.042*Math.sin(t*tau));
+      return {x:side>0?x:1-x,direction:side,departing:time<first.time,before:shots[0](time),after:shots[1](time)};
+    }
+    const accent=id==='sport'?second:first;
+    return {sample,speed,duration,montage:id,cuts,wipe,edit:accent.time/duration,subject:accent.subject,
+      incoming:accent.incoming,outgoing:accent.outgoing};
   }
   return {plan,route,montage,guard,radius,envelope,zones};
 }

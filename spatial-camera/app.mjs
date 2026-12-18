@@ -1,6 +1,6 @@
-const engine=import('./scene.mjs?v=motion1');
+const engine=import('./scene.mjs?v=camera2');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=cloud1';
-const names={drive:'整车前侧',sport:'低位前侧',eco:'高位前侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
+const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
 var icons=(()=>{var s=Object.defineProperty;var O=Object.getOwnPropertyDescriptor;var H=Object.getOwnPropertyNames;var G=Object.prototype.hasOwnProperty;var V=(r,a)=>{for(var o in a)s(r,o,{get:a[o],enumerable:!0})},I=(r,a,o,U)=>{if(a&&typeof a=="object"||typeof a=="function")for(let t of H(a))!G.call(r,t)&&t!==o&&s(r,t,{get:()=>a[t],enumerable:!(U=O(a,t))||U.enumerable});return r};var E=r=>I(s({},"__esModule",{value:!0}),r);var W={};V(W,{Armchair:()=>u,ArrowDownToLine:()=>d,ArrowUpDown:()=>p,ArrowUpFromLine:()=>m,AudioLines:()=>x,BatteryCharging:()=>i,Bluetooth:()=>n,CarFront:()=>c,Disc3:()=>h,Equal:()=>C,Flag:()=>g,Gauge:()=>S,Info:()=>w,Leaf:()=>A,Lightbulb:()=>P,Maximize2:()=>M,Minimize2:()=>k,MoveVertical:()=>B,Palette:()=>F,PanelsTopLeft:()=>f,Pause:()=>D,Play:()=>L,Rotate3d:()=>l,Route:()=>y,Signal:()=>b,Sun:()=>R,Wifi:()=>v,Wind:()=>T,Zap:()=>q});/**
  * @license lucide v0.468.0 - ISC
@@ -254,13 +254,13 @@ function applySurface(){
      $('stage').style.setProperty('--stage',s.stageTint);car?.experience.set(view(s),s);
      car?.style({mm:mm[s.ride],stageTint:s.stageTint,az:s.az,mix:s.mix,exposure:s.exposure,density:s.density,finish:s.finish,cabin:s.cabin,privacy:s.privacy,paint:s.paintHex??paints[s.paint],front:s.lampMode>1,rear:s.rear,lampMode:s.lampMode,turn:s.turn,fog:s.fog,fx:s.fx,autoLight:s.autoLight});
    }
-   function update(reframe=true){
+   function update(reframe=true,instant=false){
   const previous=result?.id;
   result={id:target()};drawPanel();
   if(!car)return;
   applySurface();
   if(reframe||previous!==result.id){
-    $('fx').replaceChildren();car.motion(result.id);
+    $('fx').replaceChildren();car.motion(result.id,instant);
   }
 }
 function frame({project,zones,current,mm,dest,moving,manual,offset,montage}){
@@ -300,7 +300,11 @@ $('app').addEventListener('click',e=>{
   const d=b.dataset;
   if(b.id==='auto'){
     if(timer){halt();return}
-    const seq=[['drive','mode',1],['ride','ride',0],['charge','charge',0],['climate','airDir',0],['seat','seatSide',0],['sound','sideView',0],['light','light',2],['assist','sideView',0],['light','light',0],['drive','mode',2]];
+    // Show all three camera transitions before the existing controls tour.
+    const order=[1,0,2],start=s.page==='drive'?order.indexOf(s.mode):0;
+    const modes=Array.from({length:3},(_,i)=>['drive','mode',order[(start+i+1)%3]]);
+    if(s.page!=='drive')modes.unshift(['drive','mode',1]);
+    const seq=[...modes,['ride','ride',0],['charge','charge',0],['climate','airDir',0],['seat','seatSide',0],['sound','sideView',0],['light','light',2],['assist','sideView',0],['light','light',0],['drive','mode',2]];
     step=0;
     const next=()=>{if(step>=seq.length)return halt();const [page,key,v]=seq[step++];s[key]=v;s.charging=page==='charge';s.started=s.charging;jump(page)};
     next();timer=setInterval(next,3420);b.innerHTML=icon('Pause')+'停止';return;
@@ -385,7 +389,7 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
  if(Object.keys(pendingPose).length)car.mechanics.enter(pendingPose,true);
  if(Object.keys(pending).length)car.mechanics.save(pending);
  if($('menus').inert)car.wide(true);
- update();$('tour').disabled=false;window.__spatial={car,state:()=>({...s,result})};
+ update(true,s.page==='drive');$('tour').disabled=false;window.__spatial={car,state:()=>({...s,result})};
  window.pharosPreview?.ready();
 }).catch(err=>{window.pharosPreview?.fail();$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
 

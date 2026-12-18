@@ -1,13 +1,13 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createDriveEffects} from './drive.mjs?v=motion1';
+import {createDriveEffects} from './drive.mjs?v=camera2';
 import {experience as createExperience} from './cabin.mjs?v=r13a';
 import {lightVehicle} from './lighting.mjs?v=r13a';
 import * as T from './vendor.mjs?v=r13a';
-import {createFilm} from './film.mjs?v=motion1';
+import {createFilm} from './film.mjs?v=camera2';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
 import { MeshoptDecoder } from './vendor.mjs?v=r13a';
-import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=motion1';
+import { director,initial,setCamera,eye,wheelKeys,clamp } from './director.mjs?v=camera2';
 const V=T.Vector3,box=o=>new T.Box3().setFromObject(o,true),center=o=>box(o).getCenter(new V());
 function groundShadow(scene,x,y,w,h,alpha,shape=2){
   const size=128,c=document.createElement('canvas');c.width=c.height=size;
@@ -142,8 +142,8 @@ export async function initScene(el,onProgress){
     const now=performance.now(),v=trip?trip.speed((now-from)/1000/trip.duration):{};
     if(trip)stats.interrupted++;
     dest=id;zoomed=false;
-    const end=ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight);
-    lastPath=driving.route(id,ctrl,current,end,v,(el.clientWidth-edge())/cam.view.fullHeight,!!trip?.montage);
+    const end=ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight,driving.active);
+    lastPath=driving.route(id,ctrl,current,end,v,(el.clientWidth-edge())/cam.view.fullHeight,!!trip?.montage,toHeight);
     if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){
       current=end;trip=null;
     }else{trip=lastPath;from=now}
@@ -212,14 +212,14 @@ export async function initScene(el,onProgress){
     }
     if(mechanics.tick(now))dirty=true;
     if(experience.tick(now))dirty=true;
-    if(driving.tick(now,current.r,trip,from))dirty=true;
+    if(driving.tick(now,trip,from))dirty=true;
       if(shifting){
       const t=clamp((now-shifting.start)/480,0,1);
       offset=shifting.left+(shifting.goal-shifting.left)*t*t*(3-2*t);
       composition(offset);dirty=true;if(t===1)shifting=null;
     }
     if(trip){
-      const u=(now-from)/1000/trip.duration;current=trip.sample(u);if(u>=1)trip=null;dirty=true;
+      const u=driving.reduced?1:(now-from)/1000/trip.duration;current=trip.sample(u);if(u>=1)trip=null;dirty=true;
     }
     if(height!==toHeight){
       const u=clamp((now-changeTime)/680,0,1);
@@ -231,8 +231,10 @@ export async function initScene(el,onProgress){
     if(optics.blinkDue(now))dirty=true;
     if(dirty){mechanics.dock(body.position.z);
       // Keep wide shots clear of the toolbar while leaving room for captions in close-ups.
-      cam.view.offsetY=-el.clientHeight*(.194-.025*clamp((current.r-5.7)/1.7,0,1));
-      setCamera(cam,current);optics.update(cam,now,{factor:experience.lightGain()});renderer.render(scene,cam);dirty=false;
+      driving.render(renderer,cam,current,trip,now,from,pose=>{
+        cam.view.offsetY=-el.clientHeight*(.194-.025*clamp((pose.r-5.7)/1.7,0,1));
+        setCamera(cam,pose);optics.update(cam,now,{factor:experience.lightGain()});renderer.render(scene,cam);
+      });dirty=false;
       stats.minDistance=Math.min(stats.minDistance,ctrl.envelope.distanceToPoint(cam.position));stats.frames++;
       onProgress({montage:trip?.montage,project,zones:ctrl.zones,wheels,current,mm:height*1000,dest,moving:!!trip||!!shifting,manual:zoomed,stats,offset});
     }
