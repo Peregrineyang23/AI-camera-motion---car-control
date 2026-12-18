@@ -838,13 +838,9 @@ function inlet11(T,model,lighting){
  const up=new V(-.18,.924,.337).cross(right).normalize();
  const outer=right.clone().cross(up),frame=new T.Matrix4().makeBasis(right,up,outer);
  const positions=[],faces=[],finish=[];
- const circle=(x,y,r,n=32)=>Array.from({length:n},(_,j)=>{const a=j*2*Math.PI/n;return [x+r*Math.cos(a),y+r*Math.sin(a)]});
+ const circle=(x,y,r,n=20)=>Array.from({length:n},(_,j)=>{const a=j*2*Math.PI/n;return [x+r*Math.cos(a),y+r*Math.sin(a)]});
  function path(p){const pts=p.getPoints(16);if(pts[0].equals(pts.at(-1)))pts.pop();return pts.map(a=>[a.x,a.y])}
  function scaled(poly,f,x=0,y=0){return poly.map(([a,b])=>[x+(a-x)*f,y+(b-y)*f])}
- function capsule(x,y,w,h){
-  const r=h/2,d=(w-h)/2;
-  return Array.from({length:34},(_,i)=>{const k=i%17,a=k*Math.PI/16+(i>=17?.5:-.5)*Math.PI;return [x+(i>=17?-d:d)+r*Math.cos(a),y+r*Math.sin(a)]});
- }
  function row(poly,z,type,level=1){
   const start=positions.length/3;
   for(const [x,y] of poly){
@@ -874,7 +870,7 @@ function inlet11(T,model,lighting){
  function edge(type,loop,x,y,profile){
   sweep(type,profile.map(([f,z,k])=>[scaled(loop,f,x,y),z,k]));
  }
- function bore(type,x,y,profile,n=32){
+ function bore(type,x,y,profile,n=20){
   sweep(type,profile.map(([r,z,k])=>[circle(x,y,r,n),z,k]));
  }
  // 0 fine grained surround, 1 rubber, 2 moulded graphite, 3 pins, 4 indicator, 5 inner shadow.
@@ -882,48 +878,52 @@ function inlet11(T,model,lighting){
   .bezierCurveTo(-139,56,-125,66,-100,68).lineTo(45,66)
   .bezierCurveTo(58,66,65,50,65,22).bezierCurveTo(65,-15,54,-67,49,-92)
   .bezierCurveTo(24,-94,-24,-79,-64,-53).bezierCurveTo(-95,-34,-139,7,-139,36));
- const slot=path(new T.Path().moveTo(-18,52).lineTo(21,52)
-  .bezierCurveTo(38,46,39,14,22,1).bezierCurveTo(20,-1,20,-3,23,-5)
-  .bezierCurveTo(40,-12,39,-45,17,-46).lineTo(-14,-46)
-  .bezierCurveTo(-36,-46,-38,-14,-21,-5).bezierCurveTo(-18,-3,-18,-1,-20,1)
-  .bezierCurveTo(-37,16,-35,45,-18,52));
- const nose=path(new T.Path().moveTo(-11,45).lineTo(15,45)
-  .bezierCurveTo(29,45,35,0,2,0).bezierCurveTo(-31,0,-25,45,-11,45));
- const dc=capsule(1.5,-25,52,24);
- const top=[[-5.7,38,5.4],[9.7,38,5.4],[-13.3,25.5,7.05],[2,25.5,7.05],[17.3,25.5,7.05],[-5.65,12,6.96],[9.65,12,6.96]];
- const low=[[-11.3,-25,10.65],[14.3,-25,10.65]];
+ const cy=8;
+ // A single keyed recess. The nose of the DC handle is generated from the
+ // very same outline and terminal centres, including on the approach shot.
+ const profile=Array.from({length:48},(_,i)=>{
+  const a=i*2*Math.PI/48,c=Math.cos(a),s=Math.sin(a);
+  return [22.8*c*(1+.125*s),cy+20.6*s];
+ });
+ const slot=scaled(profile,1.255,0,cy);
+ const pins=[[-10,cy+6.6,6.35,3.05],[10,cy+6.6,6.35,3.05],
+             [-11.8,cy-6.3,3.25,1.03],[11.8,cy-6.3,3.25,1.03],[0,cy-10.1,5.53,2.62]];
  const rim=(x,y)=>-2.95-Math.pow(Math.max(0,y-29),2)*.010-Math.pow(Math.max(0,x-28),2)*.003;
  const flange=scaled(liner,.962,-26,-1);
- front(flange,-5.45,0,1,[slot]);
- sweep(1,[[scaled(liner,1.055,-26,-1),-29,.29],[scaled(liner,1.025,-26,-1),rim,.68],[liner,rim,1],[flange,-5.45,.78]]);
- edge(2,slot,1,0,[[1,-5.45,.78],[.987,-3.48,1.3],[.967,-3.65,1.18],[.95,-4.45,.69]]);
- edge(1,slot,1,0,[[.95,-4.45,1],[.923,-7,.58],[.92,-24,.12]]);
- front(scaled(slot,.92,1,0),-24,5);
- for(const [plate,cy,points] of [[nose,23,top],[dc,-25,low]]){
-  const face=scaled(plate,.985,2,cy);
-  edge(2,plate,2,cy,[[1.014,-19,.20],[1.014,-6.8,.46],[1.009,-5.78,.91],[1,-5.32,1.22],[.985,-5.18,1]]);
-  front(face,-5.18,2,1,points.map(([x,y,r])=>circle(x,y,r)));
-  for(const [x,y,r] of points){
-   const radius=r>9?1.96:r<6?.72:x===2?1.93:1.15;
-   bore(2,x,y,[[r,-5.18,1],[r-.22,-5.31,1.12],[r-.44,-5.7,.62]]);
-   bore(1,x,y,[[r-.44,-5.7,.52],[r-.6,-8,.46],[r-.77,-19,.19]]);
-   front(circle(x,y,r-.77),-19,5);
-   bore(1,x,y,[[radius+1.12,-18.98,.5],[radius+.62,-16.8,.92],[radius+.28,-16.48,.55]],16);
-   const tip=x===2?-7.1:r<6?-9.3:-10;
-   bore(3,x,y,[[radius,-18,.38],[radius,tip-.5,.74],[radius*.9,tip-.08,.97],[radius*.68,tip,1.12]],16);
-   front(circle(x,y,radius*.68,16),tip,3,x===2?1.1:r<6?.76:.27);
+ function rounded(x,y,w,h,r,n=4){
+  const outline=[];
+  for(let j=0;j<4;j++)for(let i=0;i<=n;i++){
+   const a=(j+i/n)*Math.PI/2;
+   outline.push([x+(j===0||j===3?1:-1)*(w/2-r)+r*Math.cos(a),
+                 y+(j<2?1:-1)*(h/2-r)+r*Math.sin(a)]);
   }
+  return outline;
  }
- const inset=path(new T.Path().moveTo(-103,32).lineTo(-103,39).lineTo(-78,39).lineTo(-78,32));
- edge(1,inset,-90.5,35.5,[[1.16,-5.45,.54],[1.06,-3.45,1.13],[1,-3.8,.91]]);
- front(inset,-3.8,5);
+ // The slot is cut through the liner. It accommodates the lid's existing
+ // 12 mm outward and 9 mm vertical translation as well as the 113° rotation.
+ const inset=rounded(-90.4,35.35,38.6,18.2,3);
+ front(flange,-5.45,0,1,[slot,inset]);
+ sweep(1,[[scaled(liner,1.055,-26,-1),-29,.29],[scaled(liner,1.025,-26,-1),rim,.68],[liner,rim,1],[flange,-5.45,.78]]);
+ edge(1,inset,-90.4,35.35,[[1,-5.45,.91],[.984,-4.48,1],[.95,-4.14,1.15],[.928,-4.35,.82],[.912,-5.2,.48],[.912,-11,.11]]);
+ front(scaled(inset,.912,-90.4,35.35),-11,5);
+ edge(2,slot,0,cy,[[1,-5.45,.62],[.98,-4,1.14],[.954,-3.5,1.24],[.931,-3.48,1],[.908,-3.85,.71]]);
+ edge(1,slot,0,cy,[[.908,-3.85,1],[.848,-5.26,.73],[.828,-6.85,.82],[.824,-11,.45],[.816,-32,.21]]);
+ front(scaled(slot,.816,0,cy),-32,5,1,pins.map(([x,y,r])=>circle(x,y,r)));
+ for(const [x,y,r,pin] of pins){
+   const tip=r>6?-14.5:r>4?-10.8:-16;
+   bore(1,x,y,[[r,-32,.32],[r-.5,-30,.63],[pin+.86,-28.7,.93],[pin+.18,-28.8,.71]]);
+   const n=pin<1.5?12:16;
+   bore(3,x,y,[[pin,-29,.31],[pin,tip-2.2,.8],[pin*.98,tip-2,.96]],n);
+   bore(1,x,y,[[pin*.98,tip-2,.8],[pin*.98,tip-.7,.89],[pin*.87,tip-.16,1.13],[pin*.68,tip,1]],n);
+   front(circle(x,y,pin*.68,n),tip,2,.62);
+ }
  // Narrow glowing badge under the hinge. The two contours leave a dark cut.
  const badge=path(new T.Path().moveTo(-7.7,4.2).quadraticCurveTo(-4,5.4,-1,5.2)
   .lineTo(0,3.65).lineTo(1,5.2).quadraticCurveTo(4,5.4,7.7,4.2)
   .lineTo(5.58,2.08).quadraticCurveTo(4,3.38,1.41,3.34).lineTo(0,-7.9)
   .lineTo(-1.41,3.34).quadraticCurveTo(-4,3.38,-5.58,2.08));
  const bar=path(new T.Path().moveTo(-8.52,5.72).quadraticCurveTo(0,8.29,8.52,5.72).lineTo(8,4.74).quadraticCurveTo(0,7.06,-8,4.74));
- for(const logo of [badge,bar])front(logo.map(([x,y])=>[x-91,y+19]),-3.89,4);
+ for(const logo of [badge,bar])front(logo.map(([x,y])=>[x-91,y+15.1]),-3.89,4);
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geometry.setAttribute('inletFinish',new T.Float32BufferAttribute(finish,2));
@@ -936,38 +936,111 @@ function inlet11(T,model,lighting){
  const body=model.getObjectByName('body');body.add(panel);
  const tone={value:new T.Vector4(1,.63,1,1)},status={value:new T.Vector2()};
  lighting.inlet(material,tone,status);
- const armG=new T.BufferGeometry(),samples=12;
- const section=[[-10,-3.4],[-9.1,-4.3],[9.1,-4.3],[10,-3.4],[10,3.4],[9.1,4.3],[-9.1,4.3],[-10,3.4]];
- const points=new T.Float32BufferAttribute(new Float32Array((samples+1)*section.length*3),3),indices=[];
- for(let i=0;i<samples;i++)for(let j=0;j<8;j++){
-  const a=i*8+j,b=i*8+(j+1)%8;indices.push(a,b,a+8,a+8,b,b+8);
+ // The moving strap and handle are absent from the underlying GLB bake.
+ // Put their soft contact shadows on the liner, never on the illuminated T.
+ const shadeInlet=material.onBeforeCompile;
+ material.customProgramCacheKey=()=> 'pharos-single-inlet';
+ material.onBeforeCompile=(shader,renderer)=>{
+  shadeInlet(shader,renderer);
+  const hook='outgoingLight=surface11*shade11;';
+  if(!shader.fragmentShader.includes(hook))throw Error('Missing inlet shader');
+  shader.fragmentShader=shader.fragmentShader.replace(hook,`
+    if(section<.5){
+      vec2 delta=pLocal.xy-vec2(-90.,35.);
+      vec2 pad=max(abs(delta)-vec2(16.,6.),vec2(0.));
+      float contact=exp(-.108*length(pad));
+      float arm=exp(-length((delta+vec2(2.,10.))*vec2(.044,.032)));
+      vec2 ring=(pLocal.xy-vec2(0.,8.))/vec2(28.5,25.6);
+      float collar=exp(-max(length(ring)-1.,0.)*4.5);
+      float plugShadow=exp(-.038*length(pLocal.xy-vec2(-6.,-9.)));
+      float seated=smoothstep(.54,1.,portState.y);
+      shade11*=.83*(1.-.41*contact)*(1.-.45*arm);
+      shade11*=(1.-(.17+.34*seated)*collar)*(1.-.91*seated*plugShadow);
+      shade11*=.61+.39*smoothstep(-92.,-12.,pLocal.y);
+    }
+    outgoingLight=surface11*shade11;`);
+ };
+ panel.userData.mate={profile,pins,cy};
+ // Build the strap as a constant-radius band concentric with the original lid
+ // pivot. Only the exposed arc changes. Both ends terminate inside real seats.
+ const inverse=frame.clone().invert();
+ const pivot=new V(-1.899,.734,.958).sub(origin).applyMatrix4(inverse).multiplyScalar(1000);
+ const rise=new V(0,12,9).applyMatrix4(inverse);
+ const center=-89.2,joinY=34,joinZ=-1.04;
+ const radius=Math.hypot(pivot.y-joinY,joinZ-pivot.z);
+ const section=rounded(0,0,29.6,8.45,1.36,4);
+ const count=section.length,steps=25,ids=[],verts=[],normals=[],colors=[];
+ const graphite=new T.MeshStandardMaterial({color:0x16171a,roughness:.5,metalness:.07,envMapIntensity:.38,vertexColors:true});
+ graphite.name='Moulded graphite';
+ // X spans the width, +Y in the section is radially out. Arc direction
+ // runs from the body to the lid. Face normals do not bleed over the flats.
+ for(let i=0;i<=steps;i++)for(let j=0;j<count;j++){
+  const a=i*count+j,b=i*count+(j+1)%count;
+  if(i<steps)ids.push(a,a+count,b,b,a+count,b+count);
+  verts.push(0,0,0);normals.push(0,0,1);
+  const gain=.34+.66*Math.sin(Math.PI*i/steps)**.48;
+  colors.push(gain,gain,gain);
  }
- armG.setAttribute('position',points);armG.setIndex(indices);
- const arm=new T.Mesh(armG,new T.MeshStandardMaterial({color:0x28282c,roughness:.56,metalness:.15,side:T.DoubleSide}));
- arm.name='ChargingHinge';body.add(arm);
+ const armG=new T.BufferGeometry();
+ armG.setIndex(ids);
+ const points=new T.Float32BufferAttribute(verts,3),ns=new T.Float32BufferAttribute(normals,3);
+ armG.setAttribute('position',points.setUsage(T.DynamicDrawUsage));
+ armG.setAttribute('normal',ns.setUsage(T.DynamicDrawUsage));
+ armG.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ const arm=new T.Mesh(armG,graphite);arm.name='ChargingHinge';panel.add(arm);
+ const mount=new T.Group();mount.name='LidMount';panel.add(mount);
+ // The backing and pedestal follow the inner skin rigidly. Dimensions are in
+ // millimetres in the closed cover's coordinates. The socket is below them.
+ const padV=[],padI=[],padC=[];
+ for(const [i,[w,h,r,z,k]] of [[45,22,5,4.3,.32],[45,22,5,1.97,.42],[44.2,21.2,4.7,1.24,.82],
+   [42.4,19.4,4,.95,1.17],[38,16,3,.95,.88],[35.5,14.1,2.8,.3,.63],
+   [33.4,12.2,2.2,-1.58,.96],[32.4,11.2,2,-2.04,1],[30.8,10.1,1.7,-2.17,.58]].entries()){
+  const band=rounded(center,joinY,w,h,r);
+  const start=padV.length/3;
+  for(const [j,[x,y]] of band.entries()){
+   padV.push(x-pivot.x,y-pivot.y,z-pivot.z);padC.push(k,k,k);
+   if(i>0){
+    const a=start+j,b=start+(j+1)%count;
+    padI.push(a-count,a,b-count,a,b,b-count);
+   }
+  }
+  if(i===8)for(let j=1;j<count-1;j++)padI.push(start,start+j+1,start+j);
+ }
+ const mounting=new T.BufferGeometry();
+ mounting.setAttribute('position',new T.Float32BufferAttribute(padV,3));
+ mounting.setAttribute('color',new T.Float32BufferAttribute(padC,3));
+ mounting.setIndex(padI);mounting.computeVertexNormals();
+ const foot=new T.Mesh(mounting,graphite);foot.name='HingeShoe';mount.add(foot);
+ const radial=section.map(([x,y],j)=>{
+   const angle=(Math.floor(j/5)+(j%5)*.25)*Math.PI/2;
+   const r=radius+y;
+   return {x:center+x,r,nx:Math.cos(angle),nr:Math.sin(angle),end:Math.asin((joinZ-pivot.z)/r)};
+ });
  let lastProgress;
  function update(progress,connection){
   status.value.set(progress,connection);
-  if(lastProgress===progress)return;
+  if(progress===lastProgress)return;
   lastProgress=progress;
-  arm.visible=panel.visible=progress>.001;
-  arm.userData.closed=panel.userData.closed=!panel.visible;
-  if(!panel.visible)return;
-  const anchor=origin.clone().addScaledVector(right,-.0905).addScaledVector(up,.0355).addScaledVector(outer,-.011);
-  const pivot=new V(-1.899,.734,.958),axis=right.clone().negate();
-  const end=new V(-1.882,.771,.918).sub(pivot).applyAxisAngle(axis,113*progress*Math.PI/180).add(pivot);
-  end.y+=.012*progress;end.z+=.009*progress;
-  const curve=new T.CubicBezierCurve3(anchor,anchor.clone().addScaledVector(outer,.044*progress),end.clone().addScaledVector(outer,.044*progress).addScaledVector(up,-.009*progress),end);
-  for(let i=0;i<=samples;i++){
-   const p=curve.getPoint(i/samples),t=curve.getTangent(i/samples),w=t.cross(right).normalize();
-   section.forEach(([x,y],j)=>{
-    const v=p.clone().addScaledVector(right,x*.001).addScaledVector(w,y*.001);points.setXYZ(8*i+j,v.x,v.y,v.z);
-   });
+  const open=progress>.001;
+  for(const m of [panel,arm,foot]){m.visible=open;m.userData.closed=!open}
+  if(!open)return;
+  const angle=progress*113*Math.PI/180;
+  const p=mount.position.copy(pivot).addScaledVector(rise,progress);
+  mount.rotation.x=-angle;
+  for(let j=0;j<count;j++){
+   const {x,r,nx,nr,end}=radial[j];
+   const start=Math.asin((-8.35-p.z)/r);
+   for(let i=0;i<=steps;i++){
+    const theta=start+(end+angle-start)*i/steps;
+    const c=Math.cos(theta),s=Math.sin(theta),v=i*count+j;
+    points.setXYZ(v,x+rise.x*progress,p.y-r*c,p.z+r*s);
+    ns.setXYZ(v,nx,-nr*c,nr*s);
+   }
   }
-  points.needsUpdate=true;armG.computeVertexNormals();armG.computeBoundingSphere();
+  points.needsUpdate=ns.needsUpdate=true;armG.computeBoundingSphere();
  }
  update(0,0);
- return {update,tune:v=>tone.value.set(v.portTone,v.portRough,v.portRim,v.portLight),triangles:(indices.length+faces.length)/3};
+ return {update,tune:v=>tone.value.set(v.portTone,v.portRough,v.portRim,v.portLight),triangles:(ids.length+padI.length+faces.length)/3};
 }
 
 // A rigid-motion overlay on the existing indexed meshes. Each control has a single

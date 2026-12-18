@@ -1,4 +1,4 @@
-const engine=import('./scene.mjs?v=glow3');
+const engine=import('./scene.mjs?v=dc1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=cloud1';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -205,7 +205,7 @@ function drawPanel(){
   }else if(s.page==='charge'){
     html='<h2>充电管理</h2>'+segment('charge',['即插即充','预约充电'])+
       group('','<label for="limit" class="row"><b>充电上限</b><b id="limitValue">'+s.limit+'%</b></label><input type="range" id="limit" min="70" max="100" step="5" value="'+s.limit+'"><div class="row"><small>70%</small><small>100%</small></div>')+
-      (s.charge?group('预约时间','<label for="startHour">开始充电</label><select id="startHour">'+[20,21,22,23,0,1,2,3,4,5,6,7].map(h=>'<option value="'+h+'" '+(h===(s.hour??22)?'selected':'')+'>'+String(h).padStart(2,'0')+':00</option>').join('')+'</select>'):group('充电状态','<div class="chargeStats"><div class="row"><span>电池电量</span><b>68%</b></div><div class="row"><span>充电功率</span><b>'+(s.charging&&s.power?'7.2 kW':'0 kW')+'</b></div></div>'))+
+      (s.charge?group('预约时间','<label for="startHour">开始充电</label><select id="startHour">'+[20,21,22,23,0,1,2,3,4,5,6,7].map(h=>'<option value="'+h+'" '+(h===(s.hour??22)?'selected':'')+'>'+String(h).padStart(2,'0')+':00</option>').join('')+'</select>'):group('充电状态','<div class="chargeStats"><div class="row"><span>电池电量</span><b>68%</b></div><div class="row"><span>充电功率</span><b>'+(s.charging&&s.power?'DC · 72 kW':'0 kW')+'</b></div></div>'))+
       '<button data-toggle="charging" class="primary">'+(s.charge?(s.charging?'取消预约':'确认预约'):(s.charging?'暂停充电':s.started?'继续充电':'开始充电'))+'</button><small>仅模拟充电，不连接车辆。</small>';
     setCaption('charge','Charging',s.charge?(s.charging?'已预约充电':'设置预约'):(s.charging?(s.power?'正在充电':'连接充电枪'):s.started?'充电已暂停':'准备充电'),(s.charge&&s.charging?String(s.hour??22).padStart(2,'0')+':00 开始  ·  ':'当前 68%  ·  ')+'目标 '+s.limit+'%');
   }else if(s.page==='light'){

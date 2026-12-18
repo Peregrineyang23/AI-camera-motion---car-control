@@ -1,4 +1,5 @@
 import * as T from './vendor.mjs?v=r13a';
+import {fastLead} from './fast-charge.mjs?v=dc1';
 import {makeWorld,worldLights} from './locations.mjs?v=r13a';
 import {soundtrack,length} from './score.mjs?v=r13a';
 
@@ -101,61 +102,7 @@ function hardware(scene,mechanics,car,beacon){
  rect(station,dark,-3.214,1.55,.79,.049,.414,1.36);
  rect(station,neon,-3.27,1.77,.84,.038,.02,1.28);
  rect(station,neon,-3.183,1.55,1.34,.013,.277,.031);
- // Shared by the live charge control and the guided shot. Dimensions in metres.
-// Match the inlet plane so the skirt covers the AC and DC contacts together.
- const port=new V(-1.97,.761,.887),source=new V(-3.26,1.55,1.08);
- const normal=new V(-.18,.924,.337).normalize();
- const lead=new T.Group(),plug=new T.Group();station.add(lead);lead.add(plug);
- const outlet=(()=>{
-  const black=new T.MeshStandardMaterial({color:0x17171b,metalness:.11,roughness:.49});
-  const silver=new T.MeshStandardMaterial({color:0x969597,metalness:.60,roughness:.355});
-  const right=new V(-1,-.194,0).normalize(),up=normal.clone().cross(right).normalize();
-  const frame=new T.Matrix4().makeBasis(right,up,normal);
-  const seal=new T.Shape().moveTo(-.019,.052).lineTo(.022,.052)
-   .bezierCurveTo(.04,.048,.041,.012,.023,.001).quadraticCurveTo(.019,-.002,.024,-.005)
-   .bezierCurveTo(.04,-.012,.04,-.047,.016,-.047).lineTo(-.015,-.047)
-   .bezierCurveTo(-.039,-.047,-.039,-.014,-.021,-.005).quadraticCurveTo(-.017,-.002,-.021,.001)
-   .bezierCurveTo(-.037,.012,-.037,.045,-.019,.052);
-  const backing=add(plug,new T.ExtrudeGeometry(seal,{depth:.02,bevelSize:.002,bevelThickness:.003,bevelSegments:3,curveSegments:10}),black);
-  backing.quaternion.setFromRotationMatrix(frame);
-  const pad=add(plug,new T.SphereGeometry(1,32,16),new T.MeshStandardMaterial({color:0x636265,metalness:.29,roughness:.46}));
-  pad.quaternion.copy(backing.quaternion);pad.scale.set(.031,.027,.01);
-  pad.position.copy(normal).multiplyScalar(.019).addScaledVector(up,-.019).addScaledVector(right,.0015);
-  // Smooth curved shell with a narrower satin spine and a separate elastomer boot.
-  const start=up.clone().multiplyScalar(.021).addScaledVector(normal,.012);
-  const line=new T.CatmullRomCurve3([start,start.clone().addScaledVector(normal,.029),
-    new V(.004,.070,.037),new V(.025,.097,.028),new V(.065,.130,-.003),
-    new V(.107,.161,-.045),new V(.135,.18,-.077)]);
-  const point=line.getPointAt(1),axis=line.getTangentAt(1);
-  const rings=[[0,.033,.032],[.13,.035,.031],[.26,.034,.029],[.42,.029,.023],[.56,.024,.021],[.8,.022,.0205],[1,.021,.020]];
-  const count=32,steps=32,coords=[],index=[],shades=[];
-  let cross=right.clone();
-  for(let i=0;i<=steps;i++){
-   const t=i/steps,p=line.getPointAt(t),n=line.getTangentAt(t);
-   cross.addScaledVector(n,-n.dot(cross)).normalize();
-   const vertical=n.clone().cross(cross);
-   const b=rings.findIndex(a=>a[0]>=t&&a[0]>0),a=b-1;
-   const k=(t-rings[a][0])/(rings[b][0]-rings[a][0]);
-   const r=j=>rings[a][j]+k*(rings[b][j]-rings[a][j]);
-   for(let j=0;j<count;j++){
-    const theta=(j-8)*2*Math.PI/count;
-    const v=p.clone().addScaledVector(cross,r(1)*Math.cos(theta)).addScaledVector(vertical,r(2)*Math.sin(theta));
-    coords.push(v.x,v.y,v.z);
-    if(i===steps)continue;
-    const u=i*count+j,w=i*count+(j+1)%count;
-    (j>=10&&j<22?shades:index).push(u,w,u+count,u+count,w,w+count);
-   }
-  }
-  const shell=new T.BufferGeometry();
-  shell.setAttribute('position',new T.Float32BufferAttribute(coords,3));shell.setIndex(index.concat(shades));
-  shell.addGroup(0,index.length,0);shell.addGroup(index.length,shades.length,1);shell.computeVertexNormals();
-  add(plug,shell,[black,silver]);
-  const collar=add(plug,new T.CylinderGeometry(.0165,.0215,.033,32),black);
-  collar.position.copy(point).addScaledVector(axis,.015);collar.quaternion.setFromUnitVectors(new V(0,1,0),axis);
-  return point.clone().add(port).addScaledVector(axis,.029);
- })();
- const wire=new T.CatmullRomCurve3([source,new V(-3.01,1.63,.61),new V(-2.55,1.69,.135),new V(-1.91,1.52,.148),new V(-1.68,1.23,.423),outlet.clone().add(new V(.052,.035,-.069)),outlet]);
-
+ const {lead,port,wire,gauge,align}=fastLead(T,station,car,true);
  const flow={coverage:{value:1},time:{value:0},power:{value:0}};
  function energy(parent,curve,thick){
    add(parent,new T.TubeGeometry(curve,92,thick,18,false),new T.ShaderMaterial({
@@ -174,11 +121,8 @@ function hardware(scene,mechanics,car,beacon){
      }`
    }));
  }
- energy(lead,wire,.016);
- const cable=lead.children.at(-1),path=cable.geometry.attributes.position,uv=cable.geometry.attributes.uv;
- cable.frustumCulled=false;
- const baseLine=path.array.slice(),delta=new V();
- let lastShift='';
+ energy(lead,wire,gauge);
+ const moveHandle=align(lead.children.at(-1));
  function dock(t,amount,bodyZ){
    // Seek and pause are deterministic. The same absolute time drives both the
    // geometry and the energy trace; disconnect before the lid starts to close.
@@ -190,19 +134,8 @@ function hardware(scene,mechanics,car,beacon){
    const home=returnMix===1?0:mechanics.info().valuesUser;
    mechanics.movie(100*raised*returnMix+home*(1-returnMix),present?seated:0);
    if(!present)return;
-   const away=1-seated;
-   delta.copy(normal).multiplyScalar(.221*away);
    const lift=1-smooth(42.68,43.09,t)+smooth(61.60,62.03,t);
-   delta.x+=car.position.x-.34*lift;delta.y+=car.position.y;delta.z+=bodyZ+car.position.z-.087*away-.49*lift;
-   plug.position.copy(port).add(delta);
-   const key=delta.toArray().join(',');
-   if(lastShift===key)return;
-   lastShift=key;
-   for(let j=0;j<path.count;j++){
-     const influence=smooth(.59,.959,uv.getX(j)),k=3*j;
-     path.setXYZ(j,baseLine[k]+delta.x*influence,baseLine[k+1]+delta.y*influence,baseLine[k+2]+delta.z*influence);
-   }
-   path.needsUpdate=true;
+   moveHandle(seated,lift,bodyZ);
  }
 
  const wireIn=new T.Group();pack.add(wireIn);
