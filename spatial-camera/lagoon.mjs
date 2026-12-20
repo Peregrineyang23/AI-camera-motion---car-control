@@ -296,8 +296,17 @@ export function landscape(u){
       c+=vec3(1.,.8,.58)*(1.-period.w)*(.33*exp(-spec*14.)+.38*exp(-spec*62.))*sunGain;
       if(bake<.5){
         vec2 st=gl_FragCoord.xy/pixels;
-        vec4 r=texture2D(mirrorMap,vec2(1.-st.x,st.y)+ripple*(.00065+.0014*(1.-calm)));
-        vec3 pigment=pow(clamp(r.rgb/max(.01,r.a),0.,1.),vec3(.4545));
+        // Flatten subpixel ripples at grazing angles to prevent shimmering in motion.
+        vec2 footprint=fwidth(pt);
+        vec2 warp=ripple*(1.-smoothstep(vec2(.55),vec2(1.4),vec2(4.5,7.3)*max(footprint.x,footprint.y)));
+        vec2 lookup=vec2(1.-st.x,st.y)+warp*(.00065+.0014*(1.-calm));
+        // Mirror texels are premultiplied. Integrate subpixel coverage while still
+        // linear, before unpremultiplication and display transfer. Ice stays sharp.
+        vec2 texels=vec2(textureSize(mirrorMap,0));
+        vec2 tap=mix(.29,.16,smoothstep(.84,1.,texels.x/pixels.x))/texels;
+        vec4 r=.25*(texture2D(mirrorMap,lookup+tap)+texture2D(mirrorMap,lookup-tap)
+                   +texture2D(mirrorMap,lookup+vec2(tap.x,-tap.y))+texture2D(mirrorMap,lookup+vec2(-tap.x,tap.y)));
+        vec3 pigment=pow(clamp(r.rgb/max(.0039,r.a),0.,1.),vec3(.4545));
         float crack=smoothstep(.22,.55,detail.r);
         float fade=1.-smoothstep(.18,.43,h);
         float coat=mix(.45,.86,fade)-crack*.195;

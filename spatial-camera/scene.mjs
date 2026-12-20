@@ -1,6 +1,6 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createLake} from './lake-view.mjs?v=polar1';
+import {createLake} from './lake-view.mjs?v=match2';
 import {createDriveEffects} from './drive.mjs?v=glow3';
 import {installCharging} from './fast-charge.mjs?v=dc1';
 import {experience as createExperience} from './cabin.mjs?v=tour88';
@@ -143,8 +143,10 @@ export async function initScene(el,onProgress){
   function motion(id,instant=false){
     const now=performance.now(),v=trip?trip.speed((now-from)/1000/trip.duration):{};
     if(trip)stats.interrupted++;
-    dest=id;zoomed=false;levelling=null;
-    const end=ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight,driving.active);
+    const arrival=instant&&landing?.id===id ? landing : null;
+    dest=id;zoomed=!!arrival?.manual;levelling=null;
+    const end=arrival?.pose ?? ctrl.plan(id,current,(el.clientWidth-edge())/cam.view.fullHeight,driving.active);
+    landing=null;
     lastPath=driving.route(id,ctrl,current,end,v,(el.clientWidth-edge())/cam.view.fullHeight,!!trip?.montage,toHeight);
     if(instant)experience.settle();
     if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -152,10 +154,40 @@ export async function initScene(el,onProgress){
     }else{trip=lastPath;from=now}
     dirty=true;return lastPath;
   }
-  function resize(){
+  let landing=null;
+  function resize(preserve=false){
     const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
     renderer.setSize(w,h,false);offset=edge();shifting=null;composition(offset);
-    motion(dest,first);first=false;
+    if(!preserve)motion(dest,first);
+    else {
+      // Resizing clears the drawing buffer, including on a DPR change.
+      // Hand over in this same frame, before the menu can reappear.
+      dirty=true;
+      if(pendingFrame)cancelAnimationFrame(pendingFrame);
+      draw(performance.now());
+    }
+    first=false;
+  }
+  function controlCamera(id,drivingMode){
+    const lens=cam.clone();
+    const {left,top,width,height}=el.getBoundingClientRect();
+    if(id){
+      offset=edge();shifting=null;composition(offset);
+      // Reopening the same function restores its last user framing, including
+      // a close lens. A different landmark gets its own freshly fitted shot.
+      const manual=zoomed&&dest===id;
+      const pose=manual?{...current}:ctrl.plan(id,current,(el.clientWidth-offset)/cam.view.fullHeight,drivingMode);
+      landing={id,pose,manual};
+      lens.copy(cam);
+      lens.view.offsetY=-el.clientHeight*(.194-.025*clamp((pose.r-5.7)/1.7,0,1));
+      setCamera(lens,pose);
+    }
+    // Re-express the cropped control frustum in the full transition canvas.
+    const v=lens.view;
+    if(v&&(Math.abs(left)+Math.abs(top)>.01||Math.abs(width-innerWidth)+Math.abs(height-innerHeight)>1)){
+      lens.setViewOffset(v.fullWidth,v.fullHeight,v.offsetX-left,v.offsetY-top,innerWidth,innerHeight);
+    }
+    return lens;
   }
   // Keep the live camera, projection, suspension and any interrupted control motion.
   const film=createFilm({driving,experience,mechanics,optics,renderer,model,cam,scene,floor,wheels,arch,lamps,lighting,minRadius:ctrl.radius,
@@ -176,7 +208,7 @@ export async function initScene(el,onProgress){
     }
   });
   let pendingFrame=0;function wakeScene(){if(!pendingFrame)pendingFrame=requestAnimationFrame(draw)}
-  const lake=createLake({wakeScene,renderer,scene,model,materials:lamps,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle:()=>savedStyle,resize});
+  const lake=createLake({wakeScene,renderer,scene,model,materials:lamps,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle:()=>savedStyle,resize,controlCamera,controlPose:()=>current,bodyZ:()=>body.position.z});
   resize();const observe=new ResizeObserver(()=>{if(film.active||lake.active)return;const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
   observe.observe(el);observe.observe(menus);
   const pointers=new Map();let pinch=0;

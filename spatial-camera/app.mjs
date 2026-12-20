@@ -1,5 +1,5 @@
-import {desktop} from './desktop.mjs?v=polar1';
-const engine=import('./scene.mjs?v=polar1');
+import {desktop} from './desktop.mjs?v=match2';
+const engine=import('./scene.mjs?v=match2');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -242,11 +242,11 @@ function drawPanel(){
   }
   $('battery').classList.toggle('charging',s.charging&&!s.charge);
 }
-function target(){
-  return ({drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[s.page]||s.page;
+function target(page=s.page){
+  return ({drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[page]||page;
 }
 function applySurface(){
-     if(car?.lake.active)return;
+     if(car?.lake.active&&!car.lake.inControls)return;
      car?.driving.set(s.page==='drive'?s.mode:-1,s.regen,s.creep);
      $('stage').style.setProperty('--stage',s.stageTint);car?.experience.set(view(s),s);
      car?.style({mm:mm[s.ride],stageTint:s.stageTint,az:s.az,mix:s.mix,exposure:s.exposure,density:s.density,finish:s.finish,cabin:s.cabin,privacy:s.privacy,paint:s.paintHex??paints[s.paint],front:s.lampMode>1,rear:s.rear,lampMode:s.lampMode,turn:s.turn,fog:s.fog,fx:s.fx,autoLight:s.autoLight});
@@ -287,9 +287,9 @@ function expand(on){
   car?.wide(on);
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('menus').inert)expand(false)});
-function jump(page){
+function jump(page,instant=false){
   if($('menus').inert)expand(false);
-  if(page!=='sound')stopSound();s.page=page;if(!location.protocol.startsWith('file'))history.replaceState(null,'','#'+page);$('panel').scrollTop=0;update();$('nav').querySelector('.active')?.scrollIntoView({block:'nearest'});
+  if(page!=='sound')stopSound();s.page=page;if(!location.protocol.startsWith('file'))history.replaceState(null,'','#'+page);$('panel').scrollTop=0;update(true,instant);$('nav').querySelector('.active')?.scrollIntoView({block:'nearest'});
 }
 $('nav').innerHTML=menus.map(([page,ico,name])=>'<button class="navitem" data-jump="'+page+'">'+icon(ico)+name+'</button>').join('');
 
@@ -370,7 +370,7 @@ for(const id of ['input','click'])document.addEventListener(id,e=>{
   else if([...vehiclePrefs,'cabin','privacy','finish','lampMode','turn','rear','fog','fx'].includes(key))persist({[key]:s[key]});
 });
 const desk=desktop({
-  open(page){halt();if($('menus').inert)expand(false);jump(page)},
+  target,open(page,instant=false){halt();if($('menus').inert)expand(false);jump(page,instant)},
   park(){halt();stopSound();if($('menus').inert)expand(false);$('fx').replaceChildren()}
 });
 engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{

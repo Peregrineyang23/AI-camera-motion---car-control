@@ -1,7 +1,8 @@
 import * as T from './vendor.mjs?v=r13a';
-import {yaw0,R,D} from './lagoon.mjs?v=polar1';
-import {createWeather} from './borealis.mjs?v=polar1';
-import {passage} from './passage.mjs?v=polar1';
+import {createReflection,fitReflection} from './reflection.mjs?v=match2';
+import {yaw0,R,D} from './lagoon.mjs?v=match2';
+import {createWeather} from './borealis.mjs?v=match2';
+import {passage} from './passage.mjs?v=match2';
 
 const clamp=T.MathUtils.clamp;
 const times=['dawn','noon','dusk','night'];
@@ -12,7 +13,7 @@ function nowPhase(){
 const urls=[typeof GLACIER_URL==='undefined'?'./glacier.webp?v=ice1':GLACIER_URL,
             typeof BASALT_URL==='undefined'?'./basalt.webp?v=ice1':BASALT_URL];
 
-export function createLake({wakeScene,renderer,scene,model,materials,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle,resize}){
+export function createLake({wakeScene,renderer,scene,model,materials,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle,resize,controlCamera,controlPose,bodyZ}){
  const canvas=renderer.domElement,cam=new T.PerspectiveCamera(27,1,.065,1280),mirror=cam.clone();
  const period=new T.Vector4(),sun=new T.Vector3(),pixels=new T.Vector2();
  const u={rightDir:{value:R},farDir:{value:D},period:{value:period},sun:{value:sun},pixels:{value:pixels},
@@ -54,8 +55,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    const dpr=Math.min(devicePixelRatio,1.6,Math.sqrt((low?750000:1800000)/(w*h)));
    if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);
    renderer.setSize(w,h,false);renderer.getDrawingBufferSize(pixels);
-   const ratio=low?.4:.52;
-   target.setSize(Math.ceil(pixels.x*ratio),Math.ceil(pixels.y*ratio));
+   fitReflection(target,pixels,low);
    dirty=true;wakeScene();
  }
  function compose(){
@@ -82,13 +82,23 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    cut.stop();view.env.visible=true;floor.visible=false;dirty=true;
    done();
  }
- function travel(out){
+ let inControls=false;
+ let edit=Math.max(0,['M1','M2','M3'].indexOf(new URLSearchParams(location.search).get('cut')));
+ function useLake(){
+   inControls=false;
+   driving.suspend();experience.set('',{});experience.settle();experience.tick(performance.now());
+   mechanics.movie(0,0);floor.visible=false;
+ }
+ function travel(out,endpoint,open){
    if(!active||!view||reduced.matches||journey)return Promise.resolve();
    clearTimeout(timer);velocity=0;points.clear();
-   transition=0;light=times.indexOf(phase);compose();
+   // Leave from the frame the user actually saw, even if the sky was
+   // still widening to its night lens. Return to the selected time of day.
+   transition=0;
+   if(out){light=times.indexOf(phase);compose()}
    cut??=passage({T,renderer,scene,cam});
-   cut.start(out,look,light);last=performance.now();
-   return new Promise(resolve=>{journey={resolve,t:0};wakeScene()});
+   cut.start(out,look,endpoint,edit);last=performance.now();
+   return new Promise(resolve=>{journey={resolve,t:0,open};tick(last)});
  }
  function tick(now){
    clearTimeout(timer);
@@ -106,7 +116,10 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
      const t=clamp((now-transition)/990,0,1);
      light=T.MathUtils.lerp(from,times.indexOf(phase),t*t*(3-2*t));if(t>=1)transition=0;
    }
-   if(journey)journey.t=Math.min(2.2,journey.t+dt*.001);
+   if(journey){
+     journey.t+=dt*.001;
+     if(journey.t>2.2-1e-6)journey.t=2.2;
+   }
    else compose();
    const motion=journey?cut.sample(journey.t):null;
    const studio=!!motion?.studio;
@@ -114,11 +127,22 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    u.distanceM.value=motion?.d||0;
    paint.color.copy(body).lerp(old.paint,motion?.heat||0);
    if(studio){
-     restoreLights();lighting.reset();lighting.studio(.83,1);
-   }else view.illuminate(look,light,time,motion);
-   lighting.sweep(motion?.light||0);
-   optics.update(cam,now,{mode:1,turn:0,tail:true,fx:true,gain:.29,fog:false,factor:1});
-   if(motion?.pulse&&materials.Tail_Lamp)materials.Tail_Lamp.emissiveIntensity*=1+motion.pulse*16;
+     if(!inControls){
+       inControls=true;floor.visible=old.floor;
+       restoreLights();lighting.reset();mechanics.release();driving.resume();
+       journey.open();old.paint.copy(paint.color);
+     }
+     mechanics.tick(now);mechanics.dock(bodyZ());experience.tick(now);
+     driving.tick(now,null,now);
+     optics.update(cam,now,{factor:experience.lightGain()});
+     lighting.sweep((getStyle().az||0)*Math.PI/180+(motion.light||0));
+   }else{
+     if(inControls)useLake();
+     view.illuminate(look,light,time,motion);
+     lighting.sweep(0);
+     optics.update(cam,now,{mode:1,turn:0,tail:true,fx:true,gain:.29,fog:false,factor:1});
+   }
+   if(motion?.pulse&&materials.Tail_Lamp&&!motion.front)materials.Tail_Lamp.emissiveIntensity*=1+motion.pulse*16;
    if(!studio){
      mirror.copy(cam);mirror.position.z=-cam.position.z-.016;mirror.up.set(0,0,-1);
      const aim=motion?.aim;
@@ -136,7 +160,8 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
      }
      view.air();
    }
-   if(journey)cut.render();else renderer.render(scene,cam);
+   if(studio)driving.render(renderer,cam,controlPose(),null,now,now,()=>cut.render());
+   else if(journey)cut.render();else renderer.render(scene,cam);
    frames++;
    if(journey&&(journey.t>=2.2||reduced.matches))finish();
    if(transition||journey||(!points.size&&velocity))wakeScene();
@@ -146,7 +171,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    yaw=yaw0;pitch=.078;radius=12.4;velocity=0;dirty=true;wakeScene();
  }
  let entering=0;
- async function enter(key){
+ async function enter(key,returning=false){
    const id=++entering;
    await prepare();
    if(id!==entering||active)return;
@@ -155,22 +180,23 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    active=true;
    try{
      select(key,true);
-     driving.suspend();experience.set('',{});experience.settle();experience.tick(performance.now());
-     mechanics.movie(0,0);floor.visible=false;
+     inControls=returning;
+     if(!returning)useLake();
      body.copy(getStyle().paint==='#bd1028'?silver:old.paint);last=performance.now();
-     lighting.sweep(0);scene.add(view.env);
-     target=new T.WebGLRenderTarget(1,1,{generateMipmaps:false});
+     if(!returning)lighting.sweep(0);scene.add(view.env);
+     target=createReflection(renderer,low);
      u.mirrorMap.value=target.texture;
-     observer.observe(el);fit();tick(performance.now());
+     observer.observe(el);fit();if(!returning)tick(performance.now());
    }catch(e){leave();throw e}
  }
- function leave(){
+ function leave(preserve=false){
    entering++;wakeScene();if(!active)return;
    finish();clearTimeout(timer);view.hide();active=false;points.clear();velocity=0;
    observer.disconnect();scene.remove(view.env);restoreLights();
-   floor.visible=old.floor;lighting.reset();mechanics.release();driving.resume();style(getStyle());
+   floor.visible=old.floor;lighting.reset();mechanics.release();if(!inControls)driving.resume();style(getStyle());
+   inControls=false;
    u.mirrorMap.value=null;target.dispose();
-   renderer.setPixelRatio(old.pixelRatio);resize();
+   renderer.setPixelRatio(old.pixelRatio);resize(preserve);
  }
  const pinch=()=>{const [a,b]=points.values();return Math.max(5,Math.hypot(a.x-b.x,a.y-b.y))};
  function zoom(r){radius=clamp(r,7.25,17.5);dirty=true;wakeScene()}
@@ -201,6 +227,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    e.preventDefault();e.stopPropagation();zoom(radius*Math.exp(clamp(e.deltaY,-180,180)*.00165));
  },{passive:false});
  canvas.addEventListener('dblclick',()=>{if(active)home()});
- return {enter,leave,home,tick,look:setLook,travel,phase:select,get active(){return active},
+ return {enter,leave,home,tick,look:setLook,travel,controlCamera,prepare,phase:select,get active(){return active},get inControls(){return inControls},
+   get edit(){return edit},cut:i=>{if(!journey&&[0,1,2].includes(i))edit=i},
    info:()=>({yaw,pitch,radius,phase,auto,look,frames,buffer:pixels.toArray(),active})};
 }

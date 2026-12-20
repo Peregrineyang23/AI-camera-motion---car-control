@@ -34,7 +34,7 @@ const names={sky:['Sky style','天空风格'],jade:['Jade','翡翠弧'],violet:[
 const title=id=>names[id][window.pharosLanguage.code==='en'?0:1];
 const phases=['auto','dawn','noon','dusk','night'],pages=['drive','ride','assist','sound','light','charge','windows','wheel'];
 const key='pharos.lagoon.time',lookKey='pharos.lagoon.look';
-export function desktop({open,park}){
+export function desktop({open,park,target}){
  const host=$('lake-overlay'),root=document.documentElement,home=$('lake-home');
  const on=()=>root.classList.contains('on-lake');
  let car,menu='',choice='auto',look=0;
@@ -61,6 +61,9 @@ export function desktop({open,park}){
        <div class="lake-swatches" role="group" aria-label="${title('sky')}">
          ${looks.map((id,i)=>`<button data-look="${i}" aria-pressed="${look===i}"><span>A${i+1}</span>${title(id)}</button>`).join('')}
        </div>
+       <div class="lake-swatches lake-cuts" role="group" aria-label="Montage">
+         ${(window.pharosLanguage.code==='en'?['Orbit','Lamp','Aerial']:['环绕','灯光','俯视']).map((name,i)=>`<button data-cut="${i}" aria-pressed="${i===(car?.lake.edit??0)}"><span>M${i+1}</span>${name}</button>`).join('')}
+       </div>
        ${phases.map(id=>`<button data-phase="${id}" aria-pressed="${id===choice}">${svg(id)}${title(id)}</button>`).join('')}
      </div>`:''}`;
  }
@@ -71,11 +74,11 @@ export function desktop({open,park}){
    car?.lake.leave();
    open(page);
  }
- async function show(){
+ async function show(returning=false){
    if(!car||!on())return;
    try{
      car.lake.look(look);
-     await car.lake.enter(choice);
+     await car.lake.enter(choice,returning);
      if(on()){car.lake.phase(choice);render()}
    }catch(e){
      console.warn('Lagoon unavailable',e);
@@ -90,32 +93,46 @@ export function desktop({open,park}){
    const animate=motion&&(returning||car.lake.active);
    if(!animate)return returning?parkCar():go(page);
    busy=true;
-   const app=$('app'),wasInert=app.inert,first=!car.lake.info().frames;
+   const app=$('app'),wasInert=app.inert;
+   close();
    app.inert=true;
    root.classList.add('lake-travel');
    try{
+     let endpoint;
      if(returning){
-       // Fade the controls before changing their layout. Keep the live canvas visible.
-       await new Promise(resolve=>setTimeout(resolve,120));
-       await parkCar();
+       // Keep rendering the live controls while a direct link warms up the lake.
+       await car.lake.prepare();
+       endpoint=car.lake.controlCamera();
+       await parkCar(true);
        if(!on()||!car.lake.active)return;
-       if(first)root.classList.add('lake-first-return');
      }
-     try{await car.lake.travel(returning)}
-     catch(error){console.warn('Camera transition unavailable',error)}
-     if(!returning)go(page);
+     root.classList.remove('on-lake');
+     if(!returning)endpoint=car.lake.controlCamera(target(page),page==='drive');
+     root.classList.add('lake-motion');
+     let opened=false;
+     await car.lake.travel(returning,endpoint,()=>{
+       open(page,true);opened=true;
+     });
+     root.classList.remove('lake-motion');
+     if(returning)root.classList.add('on-lake');
+     else if(opened)car.lake.leave(true);
+     else go(page);
+   }catch(error){
+     console.warn('Camera transition unavailable',error);
+     root.classList.remove('lake-motion');
+     if(returning)await parkCar();else go(page);
    }finally{
-     root.classList.remove('lake-travel','lake-first-return');
+     root.classList.remove('lake-travel','lake-motion');
      app.inert=wasInert;busy=false;
      if(nextHash!==undefined){
        const hash=nextHash;nextHash=undefined;route(hash);
      }
    }
  }
- function parkCar(){
+ function parkCar(returning=false){
    park();
    if(location.protocol!=='file:')history.replaceState(null,'',location.pathname+location.search);
-   root.classList.add('on-lake');return show();
+   root.classList.add('on-lake');return show(returning);
  }
  home.addEventListener('click',e=>{e.stopPropagation();switchView()});
  host.addEventListener('click',e=>{
@@ -124,6 +141,11 @@ export function desktop({open,park}){
    if(busy)return;
    if(b.dataset.app){switchView(b.dataset.app);return}
    if(b.id==='lake-reset'){car?.lake.home();close();return}
+   if(b.hasAttribute('data-cut')){
+     car?.lake.cut(Number(b.dataset.cut));
+     for(const option of host.querySelectorAll('[data-cut]'))option.setAttribute('aria-pressed',option===b);
+     return;
+   }
    if(b.hasAttribute('data-look')){
      look=Number(b.dataset.look);
      try{localStorage.setItem(lookKey,look)}catch{}
