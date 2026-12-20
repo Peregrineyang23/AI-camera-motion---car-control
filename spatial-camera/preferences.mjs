@@ -12,20 +12,42 @@ export function settingsClient(initial,apply){
     }
   }
   function valid(obj){
+    if(!obj||typeof obj!=='object')return {};
     return Object.fromEntries(Object.entries(obj).filter(([k,v])=>
       Object.hasOwn(initial,k)&&typeof v===typeof initial[k]&&
       (typeof v!=='string'||/^#[0-9a-f]{6}$/i.test(v))&&
       (typeof v!=='number'||(Number.isFinite(v)&&Math.abs(v)<16777216))));
   }
+  function read(){
+    try{return valid(JSON.parse(localStorage.getItem(key)))}catch{return {}}
+  }
+  // Only paint is shared live. Never replay the other tab's camera, vehicle
+  // controls or inspector poses while the user is operating this view.
+  function syncPaint(){
+    const {paintHex}=read();
+    if(!paintHex||paintHex===current.paintHex)return;
+    current.paintHex=paintHex;
+    apply({paintHex});
+  }
   function edit(patch){
-    Object.assign(current,valid(patch));
-    try{localStorage.setItem(key,JSON.stringify(current));saved=true}catch{saved=false}
+    const delta=valid(patch);
+    Object.assign(current,delta);
+    try{
+      // A tab returning from the back-forward cache may still have an old
+      // snapshot. A change to the windows must not restore its paint color.
+      const next={...current,...read(),...delta};
+      localStorage.setItem(key,JSON.stringify(next));saved=true;
+      if(next.paintHex!==current.paintHex)syncPaint();
+    }catch{saved=false}
     badge();
   }
   function start(){
-    try{const raw=localStorage.getItem(key);if(raw){Object.assign(current,valid(JSON.parse(raw)));saved=true}}catch{}
+    Object.assign(current,read());
     apply({...current});
     edit({});
+    window.addEventListener('storage',e=>{if(e.key===key)syncPaint()});
+    window.addEventListener('pageshow',syncPaint);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPaint()});
   }
   return {start,edit,badge};
 }

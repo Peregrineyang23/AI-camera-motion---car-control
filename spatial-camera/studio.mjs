@@ -1,5 +1,5 @@
 import * as T from './vendor.mjs?v=r13a';
-import {settingsClient} from './preferences.mjs?v=r13a';
+import {settingsClient} from './preferences.mjs?v=paint1';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
 
 function remap(dest,source,spans){

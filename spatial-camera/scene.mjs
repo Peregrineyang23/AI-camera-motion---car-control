@@ -1,6 +1,6 @@
-import {settingsClient} from './preferences.mjs?v=r13a';
+import {settingsClient} from './preferences.mjs?v=paint1';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createLake} from './lake-view.mjs?v=match2';
+import {createLake} from './lake-view.mjs?v=paint1';
 import {createDriveEffects} from './drive.mjs?v=glow3';
 import {installCharging} from './fast-charge.mjs?v=dc1';
 import {experience as createExperience} from './cabin.mjs?v=tour88';
@@ -115,9 +115,15 @@ export async function initScene(el,onProgress){
   let savedStyle={},height=0,startHeight=0,toHeight=0,changeTime=0,lastPath;
   el.prepend(renderer.domElement);renderer.domElement.setAttribute('aria-label','可拖动的三维车辆');
   const stats={minDistance:Infinity,frames:0,interrupted:0};
+  function setPaint(hex){
+    savedStyle.paint=hex;
+    paint.color.set(hex);
+    dirty=true;
+    if(lake.active)lake.invalidate();
+  }
   function style(s){
     if(s.mm!==savedStyle.mm){startHeight=height;toHeight=s.mm/1000;changeTime=performance.now()}
-    paint.color.set(s.paint);
+    setPaint(s.paint);
     if(lamps.Day_Running)lamps.Day_Running.emissiveIntensity=s.front?1.8:0;lamps.Head_Lamp.emissiveIntensity=s.front?3:0;
     lamps.Head_Lamp.color.setScalar(s.front?.65:.016);
     lamps.Tail_Lamp.emissiveIntensity=s.rear?.94:.09;
@@ -299,7 +305,7 @@ export async function initScene(el,onProgress){
     await Promise.all(programs);
   }
   wakeScene();
-  return {lake,driving,experience,mechanics,redraw:()=>{dirty=true},optics,style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
+  return {lake,driving,experience,mechanics,redraw:()=>{dirty=true},optics,style,setPaint,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
 }
 
 // All distances in model metres. Lens sprites have no texture or image dependencies.

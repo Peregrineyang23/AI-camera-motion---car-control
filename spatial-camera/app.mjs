@@ -1,5 +1,5 @@
-import {desktop} from './desktop.mjs?v=match2';
-const engine=import('./scene.mjs?v=match2');
+import {desktop} from './desktop.mjs?v=dock3';
+const engine=import('./scene.mjs?v=paint1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -383,6 +383,13 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
    const i=paints.indexOf(delta.paintHex);
    s.paintHex=i===-1?delta.paintHex:null;
    if(i>=0)s.paint=i;
+   if(!initialSync){
+     car.setPaint(delta.paintHex);
+     if(Object.keys(delta).length===1){
+       if(s.page==='paint')drawPanel();
+       return;
+     }
+   }
   }
   if('lampMode' in delta)s.front=s.lampMode>1;
   if(!initialSync)tools.reflect();
@@ -396,6 +403,6 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
  if($('menus').inert)car.wide(true);
  update(true,s.page==='drive');$('tour').disabled=false;window.__spatial={car,state:()=>({...s,result})};
  await desk.connect(car);
- window.pharosPreview?.ready();
+ window.pharosPreview?.ready(car.lake);
 }).catch(err=>{window.pharosPreview?.fail();$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
 

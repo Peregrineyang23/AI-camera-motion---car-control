@@ -2,9 +2,10 @@ import * as T from './vendor.mjs?v=r13a';
 import {createReflection,fitReflection} from './reflection.mjs?v=match2';
 import {yaw0,R,D} from './lagoon.mjs?v=match2';
 import {createWeather} from './borealis.mjs?v=match2';
-import {passage} from './passage.mjs?v=match2';
+import {passage} from './passage.mjs?v=paint1';
 
 const clamp=T.MathUtils.clamp;
+const homePitch=.078,homeRadius=12.4;
 const times=['dawn','noon','dusk','night'];
 function nowPhase(){
  const h=new Date().getHours();
@@ -22,10 +23,11 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  const shadows=scene.children.filter(x=>x.isMesh&&x!==floor&&x.geometry.type==='PlaneGeometry');
  const lamps=scene.children.filter(x=>x.isLight);
  let view,loading,active=false,dirty=true,target,old,transition=0,frames=0;
- let auto=true,phase=nowPhase(),pitch=.078,yaw=yaw0,radius=12.4,velocity=0,last=0;
+ let auto=true,phase=nowPhase(),pitch=homePitch,yaw=yaw0,radius=homeRadius,velocity=0,last=0;
+ let arrival=null;
  let look=0,from=0,light=0,time=13,timer=0,cut,journey=null;
  const points=new Map(),reduced=matchMedia('(prefers-reduced-motion:reduce)');
- const silver=new T.Color(0xd6dfec),body=new T.Color();
+ function invalidate(){dirty=true;wakeScene()}
  function select(key,instant=false){
    auto=key==='auto';
    const p=auto?nowPhase():key;
@@ -89,8 +91,51 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    driving.suspend();experience.set('',{});experience.settle();experience.tick(performance.now());
    mechanics.movie(0,0);floor.visible=false;
  }
+ // The point shader measures azimuth from +Y, in the opposite direction
+ // to this camera. Unwrap once, then integrate a single orbit across the cut.
+ function arrive(pose,draw,done){
+   if(!active||journey||arrival||reduced.matches||points.size)return false;
+   const delta=yaw0-(Math.PI/2-pose.yaw);
+   let sweep=Math.atan2(Math.sin(delta),Math.cos(delta));
+   const speed=-pose.rate;
+   // A fast throw near the far side should continue across the wrap.
+   if(Math.abs(sweep)>2.25&&Math.abs(speed)>.65&&speed*sweep<0)sweep-=Math.sign(sweep)*2*Math.PI;
+   const duration=clamp(.86+.15*Math.abs(sweep),.94,1.48);
+   const carry=Math.sign(sweep)*clamp(Math.sign(sweep)*speed*duration,0,2.6*Math.abs(sweep));
+   arrival={sweep,carry,duration,pitch:pose.pitch,zoom:pose.zoom,elapsed:0,draw,done};
+   velocity=0;last=performance.now();dirty=true;wakeScene();
+   return true;
+ }
+ function releaseArrival(){
+   if(!arrival)return;
+   const {done}=arrival;arrival=null;done();dirty=true;wakeScene();
+ }
+ function advanceArrival(ms){
+   const a=arrival;
+   const dt=Math.min(ms,50)*.001;
+   a.elapsed+=dt;
+   const t=reduced.matches?1:Math.min(1,a.elapsed/a.duration);
+   const s=1-t,match=T.MathUtils.smootherstep(t,0,.44);
+   // Quartic ease with a short acceleration and a long braking distance.
+   // Both speed and acceleration are zero at rest. No overshoot or rebound.
+   yaw=yaw0-(a.sweep*(1+3*t)-a.carry*t)*s*s*s;
+   // Resolve extreme user tilts sooner so the wheels clear the Dock during the reveal.
+   const pitchEnd=.84-.30*T.MathUtils.smoothstep(Math.abs(a.pitch-homePitch),.15,1);
+   pitch=homePitch+(a.pitch-homePitch)*(1-T.MathUtils.smootherstep(t,0,pitchEnd));
+   const approach=clamp(1.58+1.6*(a.zoom-1),.65,2.25);
+   radius=homeRadius-approach*(1-T.MathUtils.smootherstep(t,.1,1));
+   compose();
+   // Project into the final off-axis lens before revealing any solid pixels.
+   // Recompute every frame for resizing and the wider aurora lens.
+   const m=cam.projectionMatrix.elements,blend=T.MathUtils.smootherstep(t,.44,.69);
+   a.draw({dt,angle:Math.PI/2-yaw,pitch,match,radius,scale:m[5]/(2*radius),
+     cx:(1-m[8])*.5,cy:(1+m[9])*.5,blend});
+   if(t===1)releaseArrival();
+   return blend>0;
+ }
  function travel(out,endpoint,open){
    if(!active||!view||reduced.matches||journey)return Promise.resolve();
+   releaseArrival();
    clearTimeout(timer);velocity=0;points.clear();
    // Leave from the frame the user actually saw, even if the sky was
    // still widening to its night lens. Return to the selected time of day.
@@ -110,13 +155,17 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
      if(Math.abs(velocity)<.000012)velocity=0;
      dirty=true;
    }
-   if(!dirty&&!transition&&!journey&&reduced.matches)return;
+   if(!dirty&&!transition&&!journey&&!arrival&&reduced.matches)return;
    dirty=false;
    if(transition){
      const t=clamp((now-transition)/990,0,1);
      light=T.MathUtils.lerp(from,times.indexOf(phase),t*t*(3-2*t));if(t>=1)transition=0;
    }
-   if(journey){
+   if(arrival){
+     // During the fast turn only points are visible. Skip the lake, air
+     // and reflection passes until their first visible frame.
+     if(!advanceArrival(dt)){wakeScene();return}
+   }else if(journey){
      journey.t+=dt*.001;
      if(journey.t>2.2-1e-6)journey.t=2.2;
    }
@@ -125,12 +174,12 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    const studio=!!motion?.studio;
    view.env.visible=!studio;view.hide();
    u.distanceM.value=motion?.d||0;
-   paint.color.copy(body).lerp(old.paint,motion?.heat||0);
+   // Both environments share the same material. Only lighting changes at the cut.
    if(studio){
      if(!inControls){
        inControls=true;floor.visible=old.floor;
        restoreLights();lighting.reset();mechanics.release();driving.resume();
-       journey.open();old.paint.copy(paint.color);
+       journey.open();
      }
      mechanics.tick(now);mechanics.dock(bodyZ());experience.tick(now);
      driving.tick(now,null,now);
@@ -164,25 +213,25 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    else if(journey)cut.render();else renderer.render(scene,cam);
    frames++;
    if(journey&&(journey.t>=2.2||reduced.matches))finish();
-   if(transition||journey||(!points.size&&velocity))wakeScene();
+   if(arrival||transition||journey||(!points.size&&velocity))wakeScene();
    else if(!reduced.matches)timer=setTimeout(wakeScene,low?52:32);
  }
  function home(){
-   yaw=yaw0;pitch=.078;radius=12.4;velocity=0;dirty=true;wakeScene();
+   releaseArrival();yaw=yaw0;pitch=homePitch;radius=homeRadius;velocity=0;dirty=true;wakeScene();
  }
  let entering=0;
  async function enter(key,returning=false){
    const id=++entering;
    await prepare();
    if(id!==entering||active)return;
-   old={paint:paint.color.clone(),lights:lamps.map(l=>[l.position.clone(),l.color.clone(),l.intensity]),
+   old={lights:lamps.map(l=>[l.position.clone(),l.color.clone(),l.intensity]),
      shadows:shadows.map(s=>s.visible),env:scene.environment,pixelRatio:renderer.getPixelRatio(),floor:floor.visible};
    active=true;
    try{
      select(key,true);
      inControls=returning;
      if(!returning)useLake();
-     body.copy(getStyle().paint==='#bd1028'?silver:old.paint);last=performance.now();
+     last=performance.now();
      if(!returning)lighting.sweep(0);scene.add(view.env);
      target=createReflection(renderer,low);
      u.mirrorMap.value=target.texture;
@@ -191,7 +240,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  }
  function leave(preserve=false){
    entering++;wakeScene();if(!active)return;
-   finish();clearTimeout(timer);view.hide();active=false;points.clear();velocity=0;
+   releaseArrival();finish();clearTimeout(timer);view.hide();active=false;points.clear();velocity=0;
    observer.disconnect();scene.remove(view.env);restoreLights();
    floor.visible=old.floor;lighting.reset();mechanics.release();if(!inControls)driving.resume();style(getStyle());
    inControls=false;
@@ -200,8 +249,13 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  }
  const pinch=()=>{const [a,b]=points.values();return Math.max(5,Math.hypot(a.x-b.x,a.y-b.y))};
  function zoom(r){radius=clamp(r,7.25,17.5);dirty=true;wakeScene()}
+ function takeOver(){
+   if(!arrival)return;
+   releaseArrival();pitch=clamp(pitch,.014,.36);compose();
+ }
  canvas.addEventListener('pointerdown',e=>{
    if(!active||journey)return;
+   takeOver();
    e.stopPropagation();canvas.setPointerCapture(e.pointerId);
    points.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp});velocity=0;
  });
@@ -224,10 +278,12 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  });
  canvas.addEventListener('wheel',e=>{
    if(!active||journey)return;
+   takeOver();
    e.preventDefault();e.stopPropagation();zoom(radius*Math.exp(clamp(e.deltaY,-180,180)*.00165));
  },{passive:false});
  canvas.addEventListener('dblclick',()=>{if(active)home()});
- return {enter,leave,home,tick,look:setLook,travel,controlCamera,prepare,phase:select,get active(){return active},get inControls(){return inControls},
+ return {enter,leave,home,tick,arrive,invalidate,look:setLook,travel,controlCamera,prepare,phase:select,get active(){return active},get inControls(){return inControls},
    get edit(){return edit},cut:i=>{if(!journey&&[0,1,2].includes(i))edit=i},
-   info:()=>({yaw,pitch,radius,phase,auto,look,frames,buffer:pixels.toArray(),active})};
+   info:()=>({yaw,pitch,radius,phase,auto,look,frames,buffer:pixels.toArray(),active,paint:'#'+paint.color.getHexString(),
+     arrival:arrival?arrival.elapsed/arrival.duration:null})};
 }

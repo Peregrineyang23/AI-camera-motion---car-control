@@ -475,10 +475,10 @@ nav{gap:.28rem}
 /* No poster, frame or image request in the loading scene. */
 #app.booting #viewport::before{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(ellipse 68% 55% at var(--cx,70%) 56%,#08182ca1,#051226ac 63%,transparent);
+  background:linear-gradient(180deg,transparent,#08182c80 32%,#05122694 65%,transparent);
 }
 #app.booting #viewport.ink::before{
-  background:radial-gradient(ellipse 48% 36% at var(--cx,70%) 54%,#ebf6ff80,#edf7ff2a 62%,transparent);
+  background:linear-gradient(180deg,transparent,#ebf6ff5e 42%,#edf7ff33 66%,transparent);
 }
 #app.booting #viewport canvas:not(#cloud){opacity:0}
 #app.booting #tour,#app.booting #auto,#app.booting #fx{display:none}
@@ -509,6 +509,11 @@ nav{gap:.28rem}
 #loading a{color:inherit}
 #app.booting.revealing #viewport canvas:not(#cloud){opacity:1;transition:opacity .46s ease-out}
 #app.revealing :is(#cloud,#transfer),#app.booting.revealing #viewport::before{opacity:0;transition:opacity .42s;pointer-events:none}
+#app.booting.landing #viewport canvas:not(#cloud){opacity:var(--arrival,0)}
+#app.booting.landing #cloud,#app.booting.landing #viewport::before{opacity:calc(1 - var(--arrival,0));pointer-events:none}
+#app.booting.landing #transfer{opacity:0;transition:opacity .16s ease-out}
+.on-lake #app.booting #cloud{mask-image:linear-gradient(to bottom,transparent 1%,#000 20%,#000 79%,transparent 91%)}
+.on-lake #app.booting .lake-place{opacity:0}
 @media(max-width:829px){
   #transfer{width:min(73vw,21rem);top:84%;font-size:.87rem;gap:.48rem}
   #app.immersive #transfer{top:81%}
@@ -583,13 +588,20 @@ nav{gap:.28rem}
 .on-lake #app{background:#6a94bd;min-height:0;height:100dvh;overflow:hidden;display:block}
 .on-lake #app main,.on-lake #app #stage,.on-lake #app #viewport{display:block;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;mask-image:none!important;transform:none!important;margin:0;padding:0;border-radius:0;filter:none;opacity:1}
 .on-lake #app #stage{background:linear-gradient(180deg,#2f6697,#b1cee2 46%,#9ab9d1 55%,#274361)}
+/* One full-bleed sky and ice field under both canvases. No spotlight
+   tied to the car bounds, and no second background fading through it. */
+.on-lake #app.booting #viewport::before{content:none}
+.on-lake #app.booting #viewport{background:linear-gradient(180deg,#163650,#2a506d 24%,#355b73 38%,#365b72 43%,#34586f 48%,#1c3b54 68%,#091829)}
+.on-lake #app.booting #viewport.night{background:linear-gradient(180deg,#050e21,#102742 28%,#1a394e 41%,#1c3a4d 46%,#112b40 61%,#050f21)}
+.on-lake #app.booting #viewport.ink{background:linear-gradient(180deg,#516e8f,#acccdf 27%,#c8dfeb 42%,#c7dce8 48%,#97b8d3 75%,#69839f)}
 .on-lake #app #stage:before,.on-lake #app #stage:after,.on-lake #app:before,.on-lake #app:after{display:none}
 .on-lake #app header{position:absolute;inset:0 0 auto;height:clamp(52px,7.6vh,82px);color:#fff;background:linear-gradient(#07162969,transparent);border:none;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 6px #17364c70;z-index:6}
 .on-lake #app header :is(.cluster,.brand,#model3,#info,#time,.ph-home,#percent,#site-language){color:#fff}
 .on-lake #app #site-language{background:#132b4640;border:1px solid #fff5}
 .on-lake #app .cluster:first-child .divider:nth-last-child(2){display:none}
 .on-lake #app .divider{background:#ffffff66}
-.on-lake #app #lake-overlay{position:absolute;inset:0;display:block;z-index:5;pointer-events:none;--bar:clamp(68px,8vh,94px);color:white;background:linear-gradient(0deg,#020c1bac,transparent 32%),radial-gradient(70% 60% at 0 98%,#0814288a,transparent 76%)}
+.on-lake #app #lake-overlay{position:absolute;inset:0;display:block;z-index:5;pointer-events:none;--bar:clamp(72px,9.8vh,110px);color:white;background:linear-gradient(0deg,#020c1bac,transparent 32%),radial-gradient(70% 60% at 0 98%,#0814288a,transparent 76%)}
+.on-lake #app.booting #lake-overlay{background:linear-gradient(0deg,#020c1bac,transparent 32%)}
 #lake-overlay button{padding:0;display:inline-flex;align-items:center;justify-content:center;color:inherit;min-height:44px;min-width:44px;border-radius:14px;transition:background .18s,transform .2s;gap:10px;line-height:1;font-size:15px;font-weight:500}
 #lake-overlay :is(.lake-popup,.lake-dock){pointer-events:auto;box-shadow:inset 0 1px #ffffff26,0 2px 25px #08132124;background:#101a29d4;backdrop-filter:blur(24px) saturate(1.35);-webkit-backdrop-filter:blur(24px)}
 #lake-overlay svg{width:23px;height:23px;display:block}
@@ -599,17 +611,6 @@ nav{gap:.28rem}
 .lake-place div{font-size:clamp(11px,.84vw,16px);font-weight:650;letter-spacing:.39em;opacity:.9}
 #app .lake-place h1{font:500 clamp(27px,2.48vw,55px)/1.28 "Segoe UI",Arial,sans-serif;letter-spacing:.075em;text-transform:uppercase;padding:0;margin:.14em 0;color:white}
 .lake-place p{font-size:clamp(12px,.9vw,18px);font-weight:450;letter-spacing:.1em;margin:0;opacity:.88;font-variant-numeric:tabular-nums}
-.lake-dock,.lake-launchers,.lake-tools{display:flex;align-items:center}
-.lake-dock{position:absolute;bottom:0;left:0;right:0;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:0 2.6vw env(safe-area-inset-bottom);justify-content:space-between}
-#lake-overlay #lake-car{padding:0 1vw;height:76%}
-#lake-overlay #lake-car svg{width:clamp(52px,min(6.6vw,9.4vh),108px);height:auto}
-.lake-launchers{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(5px,1.55vw,32px)}
-.lake-motif{display:grid;place-items:center;color:#e5ecf4;transition:transform .18s,color .18s}
-#lake-overlay .lake-motif svg,#lake-overlay #lake-apps svg{width:clamp(24px,min(2.8vw,3.6vh),40px);height:auto}
-#lake-overlay button:hover .lake-motif{color:white;transform:translateY(-2px)}
-.lake-tools{gap:.95vw}
-#lake-overlay #lake-time{padding:0 12px;min-width:108px}
-#lake-time svg:last-child{width:17px}
 #lake-overlay .lake-popup{position:absolute;right:2.7vw;bottom:calc(var(--bar) + 14px + env(safe-area-inset-bottom));border-radius:24px;padding:10px;display:grid;gap:3px}
 #lake-overlay .lake-period{width:min(94vw,320px)}
 #lake-overlay [data-phase]{justify-content:flex-start;gap:15px;padding:0 18px}
@@ -626,33 +627,15 @@ nav{gap:.28rem}
 #lake-overlay [data-cut] span{font-weight:640;color:#acd6ff}
 #lake-overlay [data-cut][aria-pressed=true]{border-color:#94c6f999;background:#91c8f826}
 #lake-overlay .lake-period{max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}
-#lake-overlay .all-apps{right:auto;left:50%;transform:translateX(-50%);grid-template-columns:repeat(4,1fr);width:min(96vw,518px)}
-#lake-overlay .all-apps button{flex-direction:column;gap:9px;font-size:14px;height:94px}
-@media(max-width:980px){
- .lake-launchers{gap:4px}
- #lake-time span{display:none}
- #lake-overlay #lake-time{min-width:48px;gap:4px;padding-inline:4px}
- .lake-tools{gap:0}
-}
 @media(max-width:829px){
- #app #lake-home{margin-left:4px}
- #app header #temperature-readout,#lake-overlay .lake-launchers :is([data-app=windows],[data-app=wheel]){display:none}
- .on-lake #app #time{display:inline;margin-left:12px;font-size:13px}
+ #app header #temperature-readout{display:none}
+ .on-lake #app header #time{display:inline;margin-left:12px}
  .on-lake #app header .brand{font-size:12px}
- #lake-overlay .lake-launchers{gap:0}
+ #app #lake-home{margin-left:4px}
 }
 @media(max-width:600px){
- .on-lake #app #lake-overlay{--bar:66px}
- #lake-overlay .lake-launchers :is([data-app=assist],[data-app=light]),#lake-overlay #lake-reset{display:none}
- #lake-overlay #lake-car svg{width:41px}
- #lake-overlay .lake-dock{padding-inline:4vw}
- .lake-launchers{gap:1vw}
  .lake-place{left:6vw;bottom:calc(var(--bar) + 8vh)}
- #lake-overlay .all-apps button{font-size:clamp(10px,2.8vw,13px)}
  #app header #park-symbol,.on-lake #app header .brand .divider{display:none}
-}
-@media(min-width:390px) and (max-width:600px){
- #lake-overlay .lake-launchers [data-app=light],#lake-overlay .lake-launchers [data-app=assist]{display:inline-flex}
 }
 @media(max-width:460px){
  .on-lake #app header #time,#app header .brand>svg{display:none}
@@ -686,5 +669,138 @@ nav{gap:.28rem}
  #lake-overlay [data-phase]{padding:0 10px;gap:9px}
  #lake-overlay [data-look]{min-height:47px}
  .lake-swatches{padding-bottom:6px;margin-bottom:0}
- #lake-overlay .all-apps button{height:76px}
+}
+/* Launcher. Reserve equal space at the two edges so that the app grid
+   stays on the optical axis when a temperature or the language changes. */
+.lake-dock,.lake-launchers,.dock-side,.dock-zone{display:flex;align-items:center;flex-direction:row}
+#lake-overlay .lake-dock{
+ --app-size:clamp(42px,min(4.1vw,5.8vh),64px);
+ --side:clamp(52px,4.9vw,84px);
+ position:absolute;bottom:0;left:0;right:0;height:calc(var(--bar) + env(safe-area-inset-bottom));
+ padding:0 max(2.45vw,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(2.45vw,env(safe-area-inset-left));
+ justify-content:space-between;background:linear-gradient(180deg,#101824cf,#0a111cec);
+ box-shadow:inset 0 1px #e2f2ff2a,0 -8px 32px #0812230d
+}
+#lake-overlay #lake-car,#lake-overlay #lake-time{width:var(--side);height:calc(var(--bar)*.74);gap:5px}
+#lake-overlay #lake-car svg{width:clamp(40px,min(3.6vw,5.5vh),64px);height:auto}
+#lake-overlay #lake-time svg{width:clamp(24px,2vw,36px);height:auto}
+#lake-overlay #lake-time svg:last-child{width:16px;transition:transform .2s}
+#lake-time[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.dock-rule{width:1px;height:calc(var(--bar)*.38);background:#f2f9ff36;margin:0 clamp(5px,1.05vw,22px)}
+#lake-overlay .zone-temp{font-size:clamp(23px,min(2vw,3.32vh),34px);font-weight:550;letter-spacing:-.045em;font-variant-numeric:tabular-nums;min-width:3.05em;height:1.84em}
+#lake-overlay .zone-step{width:clamp(44px,3.1vw,60px);height:calc(var(--bar)*.68);color:#ebf3faca}
+#lake-overlay .zone-step svg{width:clamp(18px,1.5vw,27px);height:auto;stroke-width:2}
+#lake-overlay [data-step]:disabled{opacity:.31;cursor:default}
+.lake-launchers{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(11px,1.75vw,36px)}
+#lake-overlay .lake-launchers :is(a,button){display:grid;place-items:center;min-width:44px;min-height:max(44px,calc(var(--bar)*.78));background:none;border-radius:14px;outline-offset:1px}
+#lake-overlay a{color:inherit;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#lake-overlay a:focus-visible{outline:2px solid #a0d9ff}
+.app-tile{position:relative;display:grid;place-items:center;flex-shrink:0;width:var(--app-size);height:var(--app-size);border-radius:23.5%;overflow:hidden;box-shadow:0 2px 6px #02071440;transition:transform .18s,filter .18s}
+.app-tile::after{position:absolute;content:'';inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 #ffffff45,inset 0 0 0 1px #ffffff15;pointer-events:none}
+.app-tile img{width:100%;height:100%;display:block;pointer-events:none}
+[data-brand=tiktok] img,[data-brand=spotify] img{transform:scale(1.04)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .lake-launchers :is(a,button):hover .app-tile{transform:translateY(-3px) scale(1.075);filter:brightness(1.05)}
+}
+#lake-overlay .lake-launchers :is(a,button):active .app-tile{transform:scale(.94)}
+#lake-overlay .app-tile svg{width:61%;height:auto;stroke-width:1.75}
+#lake-overlay .u-apps svg{width:68%}
+.u-apps{background:linear-gradient(150deg,#677587,#364357)}
+[aria-expanded=true] .u-apps{background:linear-gradient(150deg,#8abfff,#306ef7)}
+.u-driver{background:linear-gradient(155deg,#57e7ec,#0375d7)}
+.u-time{background:linear-gradient(155deg,#ffbe4d,#ff7047)}
+.u-drive{background:linear-gradient(150deg,#609cff,#2c55d6)}
+.u-ride{background:linear-gradient(155deg,#9da8c1,#48536d)}
+.u-assist{background:linear-gradient(155deg,#53d3ea,#2173ef)}
+.u-sound{background:linear-gradient(145deg,#fa729b,#ef304f)}
+.u-light{background:linear-gradient(155deg,#ffd75c,#f58428)}
+.u-charge{background:linear-gradient(155deg,#6fe283,#0caa61)}
+.u-windows{background:linear-gradient(155deg,#60c4fc,#485ceb)}
+.u-wheel{background:linear-gradient(155deg,#788597,#2d3649)}
+#lake-overlay .lake-period #lake-reset{justify-content:flex-start;padding:0 18px;gap:15px;border-top:1px solid #ffffff1c;border-radius:0 0 16px 16px}
+#lake-overlay :is(.all-apps,.zone-panel){padding:16px 20px 20px;gap:12px;box-shadow:inset 0 1px #ffffff38,inset 0 0 0 1px #d1ecff1c,0 20px 55px #02071446;background:linear-gradient(157deg,#202e42da,#0b1424eb);max-height:calc(100dvh - var(--bar) - 34px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dock-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dock-heading strong{font-size:18px;letter-spacing:-.025em;font-weight:600}
+#lake-overlay .dock-heading [data-dismiss]{min-width:36px;min-height:36px;border-radius:50%;background:#ffffff14}
+#lake-overlay .dock-heading [data-dismiss] svg{width:20px;height:20px}
+#lake-overlay .all-apps{--app-size:clamp(42px,5.8vh,54px);width:min(94vw,506px);right:auto;left:50%;transform:translateX(-50%)}
+.dock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 0}
+#lake-overlay .dock-grid :is(button,a){display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(12px,.85vw,14px);white-space:nowrap;gap:8px;height:calc(var(--app-size) + 38px);line-height:1.25;border-radius:14px}
+#lake-overlay .dock-grid :is(button,a):hover{background:#ffffff12}
+.car-shortcuts{border-top:1px solid #daedff26;padding-top:12px}
+#lake-overlay .zone-panel{width:min(396px,94vw);right:2.45vw;gap:10px}
+#lake-overlay .zone-panel[data-zone=driver]{left:2.45vw;right:auto}
+.zone-tabs,.climate-switches,.temp-control,.fan-control{display:flex;align-items:center;justify-content:space-between}
+.zone-tabs{padding:3px;border-radius:24px;background:#050e1c52;gap:2px}
+#lake-overlay .zone-tabs button{padding-inline:12px;min-height:32px;border-radius:20px;font-size:13px;color:#cbd5e2}
+#lake-overlay .zone-tabs [aria-pressed=true]{background:#ffffff29;color:#fff}
+.temp-control{padding:2px 0}
+.temp-control output{font-size:clamp(36px,5vh,48px);font-weight:500;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+#lake-overlay .temp-control [data-step]{height:46px;width:46px;border-radius:50%;background:#ffffff14}
+#lake-overlay .temp-control [data-step]:first-child{color:#8fddff}
+#lake-overlay .temp-control [data-step]:last-child{color:#ffae8b}
+#lake-overlay .zone-panel input[type=range]{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:36px;margin:0;cursor:pointer;color:white;background:transparent;border:0;touch-action:pan-y}
+#lake-overlay .zone-panel input::-webkit-slider-runnable-track{height:7px;border-radius:9px;background:var(--rail)}
+#lake-overlay .zone-panel input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0004;margin-top:-6.5px}
+#lake-overlay .zone-panel input::-moz-range-track{height:7px;border-radius:9px;background:var(--rail)}
+#lake-overlay .zone-panel input::-moz-range-thumb{width:20px;height:20px;background:white;border-radius:50%}
+.temperature-scale{--rail:linear-gradient(90deg,#26a3ff,#91dfff 28%,#e6eaf4 48%,#ffb191 73%,#ff613d)}
+.fan-speed{--rail:#ecf2ff38}
+.fan-control{gap:14px;color:#e8edf5}
+.fan-control output{font-size:14px;min-width:2.8em;text-align:right}
+.climate-switches{gap:7px}
+#lake-overlay .climate-switches button{background:#fff1;flex:1;font-size:14px}
+#lake-overlay .climate-switches [aria-pressed=true]{background:#2675dc;color:white}
+@media(max-width:1110px){
+ .lake-launchers{gap:1vw}
+ #lake-overlay .lake-dock{padding-inline:1.7vw;--side:48px;--app-size:clamp(36px,4.2vw,44px)}
+ #lake-overlay .zone-step{min-width:34px;width:34px}
+ #lake-overlay .zone-temp{font-size:22px}
+ .dock-rule{margin-inline:6px}
+}
+@media(max-width:866px){
+ #lake-overlay .zone-step{display:none}
+ .lake-launchers{gap:.6vw}
+ #lake-overlay .lake-dock{--app-size:clamp(34px,4.7vw,40px)}
+ #lake-overlay #lake-time svg:last-child{display:none}
+}
+@media(max-width:660px){
+ #lake-overlay .lake-dock{padding-inline:1vw;--side:44px;--app-size:34px}
+ .dock-rule{display:none}
+ #lake-overlay .zone-temp{font-size:19px}
+ #lake-overlay #lake-car svg{width:34px}
+ .lake-launchers{gap:0}
+}
+@media(max-width:540px){
+ #lake-overlay .lake-launchers :is([data-brand=tiktok],[data-brand=discord]){display:none}
+ #lake-overlay .zone-temp{font-size:17px}
+ #lake-overlay .dock-grid :is(button,a){font-size:11px}
+}
+@media(max-width:430px){
+ #lake-overlay .lake-launchers :is([data-brand=youtube],[data-brand=gmail]){display:none}
+}
+@media(max-height:580px){
+ #lake-overlay .all-apps{--app-size:34px;width:min(96vw,782px);padding:8px 14px 12px;gap:5px}
+ #lake-overlay .dock-grid :is(button,a){height:60px;font-size:11px;gap:5px}
+ .car-shortcuts{padding-top:5px}
+ #lake-overlay .zone-panel{padding:10px 15px 12px;gap:4px}
+ #lake-overlay .temp-control output{font-size:30px}
+ #lake-overlay .temp-control [data-step]{min-height:36px;width:36px;height:36px}
+ #lake-overlay .climate-switches button{min-height:36px}
+ #lake-overlay .zone-panel input[type=range]{height:30px}
+}
+@media(max-height:580px) and (min-width:738px){.dock-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+/* On short landscape displays leave the status bar visible above sheets.
+   Keep both rows of apps together when the vehicle shortcuts need scrolling. */
+@media(max-height:580px){
+ #lake-overlay :is(.zone-panel,.all-apps,.lake-period){max-height:calc(100dvh - var(--bar) - 62px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+ #lake-overlay .lake-period #lake-reset{grid-column:1/-1}
+}
+@media(max-height:439px) and (max-width:737px){
+ #lake-overlay .all-apps{scroll-snap-type:y proximity;scroll-padding-top:10px;max-height:min(201px,calc(100dvh - var(--bar) - 62px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))}
+ #lake-overlay .all-apps .dock-heading,.car-shortcuts{scroll-snap-align:start}
+}
+@media(max-height:340px){
+ #lake-overlay .zone-panel{padding-block:6px;gap:2px}
+ #lake-overlay .temp-control{padding:0}
 }

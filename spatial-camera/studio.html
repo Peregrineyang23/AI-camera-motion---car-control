@@ -224,7 +224,7 @@ window.previewError=function(reason){
   msg.textContent=reason+'　';
   const link=document.createElement('a');link.href='';link.textContent='重试';msg.append(link);
 };
-import('./studio.mjs?v=tour88').catch(error=>{
+import('./studio.mjs?v=paint1').catch(error=>{
   console.error(error);
   window.previewError(/context|webgl/i.test(error.message)?'当前浏览器未启用 WebGL 2':'三维资源加载失败');
 });

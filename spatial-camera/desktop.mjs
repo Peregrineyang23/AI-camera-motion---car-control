@@ -1,3 +1,4 @@
+import {createDock} from './dock.mjs?v=dock3';
 const $=s=>document.getElementById(s);
 const icons={
  drive:'<circle cx="12" cy="12" r="9"/><path d="m13 14 4-7m-8 12 1-5h4l1 5M4 11l6 2m10-2-6 2"/>',
@@ -18,17 +19,6 @@ const icons={
  apps:Array.from({length:9},(_,i)=>'<rect stroke="none" fill="currentColor" width="4" height="4" rx="1" x="'+(3+i%3*7)+'" y="'+(3+Math.floor(i/3)*7)+'"/>').join('')
 };
 const svg=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[id]+'</svg>';
-const sedan=`<svg viewBox="0 0 96 36" aria-hidden="true">
- <defs><linearGradient id="lake-alloy" x1="0" y1="0" x2="0" y2="1">
-   <stop stop-color="white"/><stop offset=".25" stop-color="#deebf7"/><stop offset=".5" stop-color="white"/><stop offset=".75" stop-color="#9daec1"/><stop offset="1" stop-color="#edf5ff"/>
- </linearGradient></defs>
- <path fill="url(#lake-alloy)" fill-rule="evenodd" d="M1.7 24.6 2 21.3Q2.5 19 5.2 17.9C9.5 15.9 16.8 14.7 24 13.3 34.8 6.2 41.1 3.5 51.8 3.5 64.5 3.5 72.7 9 83 11.3L92 12.3 91.5 15.8 94.3 20 93 24.9 84.5 26.8C84.9 15.3 67 15.2 67.6 27.6L28.1 28.2C28.9 15.8 10.5 16 11.2 27.5L1.1 26.8ZM28.2 13.6 46.8 13.2 49.5 5.4C42.8 5.6 35.2 8.9 28.2 13.6ZM51.5 5.4 49.5 13 73.1 11.7C66.7 8.1 59.2 5.4 51.5 5.4Z"/>
- <path fill="#aac0d8" opacity=".24" d="M51.5 5.4 49.5 13 73.1 11.7C66.7 8.1 59.2 5.4 51.5 5.4Z"/>
- <path fill="#253445" d="m3 20.1 9-2.2-2.7 2.3-6.7 1.1M92 14l-7.8.2 3 1.8 4.7.3Z"/>
- <path fill="#fff" opacity=".84" d="m31 24.9 32.8-1.3-4.5 1.5-27.1.8Z"/>
- <path stroke="#4a6076" stroke-width="1.1" d="M40 16h4m15-.6h4"/>
- ${[19.7,76].map(x=>'<circle cx="'+x+'" cy="25.9" r="6.4" fill="#18212d" stroke="#e2ebf6" stroke-width="1.35"/><circle cx="'+x+'" cy="25.9" r="4" fill="url(#lake-alloy)"/>').join('')}
-</svg>`;
 const looks=['jade','violet','polar'];
 const names={sky:['Sky style','天空风格'],jade:['Jade','翡翠弧'],violet:['Violet','紫幕'],polar:['Polar','极地流光'],dawn:['Dawn','清晨'],noon:['Noon','正午'],dusk:['Dusk','傍晚'],night:['Night','夜晚'],auto:['Auto','自动'],drive:['Driving','驾驶体验'],assist:['Driver assist','自动驾驶'],charge:['Charging','充电管理'],sound:['Audio','音场设置'],light:['Lights','车辆灯光'],ride:['Suspension','车身悬架'],wheel:['Tyres','轮胎状态'],windows:['Windows','车窗升降'],home:['Back to desktop','返回桌面'],apps:['All apps','全部应用'],car:['Controls','车辆控制'],reset:['Reset view','视角回正'],time:['Time of day','环境时段']};
 const title=id=>names[id][window.pharosLanguage.code==='en'?0:1];
@@ -40,23 +30,13 @@ export function desktop({open,park,target}){
  let car,menu='',choice='auto',look=0;
  try{const saved=localStorage.getItem(key);if(phases.includes(saved))choice=saved}catch{}
  try{const saved=Number(localStorage.getItem(lookKey));if(Number.isInteger(saved)&&looks[saved])look=saved}catch{}
- const badge=id=>'<span class="lake-motif">'+svg(id)+'</span>';
- const shortcut=id=>'<button data-app="'+id+'" title="'+title(id)+'" aria-label="'+title(id)+'">'+badge(id)+'</button>';
+ const dock=createDock(host,svg,title,pages);
  function render(){
    home.title=title('home');home.setAttribute('aria-label',home.title);
    const phase=choice==='auto'?car?.lake.info().phase||'auto':choice;
    host.innerHTML=`<div class="lake-place"><div>ICELAND</div><h1>Jökulsárlón</h1><p>64°03′ N &nbsp; 16°11′ W</p></div>
-     <div class="lake-dock">
-       <button id="lake-car" data-app="drive" title="${title('car')}" aria-label="${title('car')}">${sedan}</button>
-       <div class="lake-launchers">
-         ${shortcut('assist')}${shortcut('charge')}${shortcut('sound')}
-         <button id="lake-apps" title="${title('apps')}" aria-label="${title('apps')}" aria-expanded="${menu==='apps'}">${svg('apps')}</button>
-         ${shortcut('light')}${shortcut('windows')}${shortcut('wheel')}
-       </div>
-       <div class="lake-tools"><button id="lake-reset" title="${title('reset')}" aria-label="${title('reset')}">${svg('reset')}</button>
-       <button id="lake-time" aria-label="${title('time')}" title="${title('time')}" aria-expanded="${menu==='time'}">${svg(phase)}<span>${title(choice)}</span>${svg('up')}</button></div>
-     </div>
-     ${menu==='apps'?'<div class="lake-popup all-apps">'+pages.map(id=>'<button data-app="'+id+'">'+badge(id)+title(id)+'</button>').join('')+'</div>':''}
+     ${dock.bar(menu,phase)}
+     ${menu==='apps'?dock.drawer():menu==='driver'||menu==='passenger'?dock.panel(menu):''}
      ${menu==='time'?`<div class="lake-popup lake-period">
        <div class="lake-swatches" role="group" aria-label="${title('sky')}">
          ${looks.map((id,i)=>`<button data-look="${i}" aria-pressed="${look===i}"><span>A${i+1}</span>${title(id)}</button>`).join('')}
@@ -65,9 +45,16 @@ export function desktop({open,park,target}){
          ${(window.pharosLanguage.code==='en'?['Orbit','Lamp','Aerial']:['环绕','灯光','俯视']).map((name,i)=>`<button data-cut="${i}" aria-pressed="${i===(car?.lake.edit??0)}"><span>M${i+1}</span>${name}</button>`).join('')}
        </div>
        ${phases.map(id=>`<button data-phase="${id}" aria-pressed="${id===choice}">${svg(id)}${title(id)}</button>`).join('')}
+       <button id="lake-reset">${svg('reset')}${title('reset')}</button>
      </div>`:''}`;
+   dock.sync();
  }
- function close(){if(menu){menu='';render()}}
+ function close(focus=false){
+   if(!menu)return;
+   const id=menu;
+   menu='';render();
+   if(focus)host.querySelector('.lake-dock [data-menu="'+id+'"]')?.focus({preventScroll:true});
+ }
  function go(page){
    close();
    root.classList.remove('on-lake');
@@ -137,8 +124,12 @@ export function desktop({open,park,target}){
  home.addEventListener('click',e=>{e.stopPropagation();switchView()});
  host.addEventListener('click',e=>{
    e.stopPropagation();
+   const link=e.target.closest('a[data-brand]');
+   if(link){if(menu)setTimeout(()=>close(),0);return}
    const b=e.target.closest('button');if(!b)return;
    if(busy)return;
+   if(dock.change(b))return;
+   if(b.hasAttribute('data-dismiss')){close(true);return}
    if(b.dataset.app){switchView(b.dataset.app);return}
    if(b.id==='lake-reset'){car?.lake.home();close();return}
    if(b.hasAttribute('data-cut')){
@@ -157,14 +148,19 @@ export function desktop({open,park,target}){
      choice=b.dataset.phase;try{localStorage.setItem(key,choice)}catch{}
      car?.lake.phase(choice);menu='';
    }else{
-     const item=b.id==='lake-time'?'time':'apps';
-     menu=menu===item?'':item;
+     const item=b.dataset.select||b.dataset.menu;
+     if(!item)return;
+     menu=menu===item&&!b.dataset.select?'':item;
    }
    render();
-   if(e.detail===0)$(menu==='apps'?'lake-apps':'lake-time').focus();
+   if(e.detail===0){
+     const el=menu?host.querySelector('.lake-popup button[aria-pressed=true],.lake-popup button:not([data-dismiss]),.lake-popup a'):
+         host.querySelector('.lake-dock [data-menu="'+(b.dataset.menu||'time')+'"]');
+     el?.focus({preventScroll:true});
+   }
  });
  document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))close()});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close(true)});
  function route(p){
    if(busy){nextHash=p;return}
    if(!p||p==='launcher')parkCar();

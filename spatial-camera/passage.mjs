@@ -139,7 +139,6 @@ function sample(t){
  const {out}=clock
  const p=cl(t/2.2),f=66*p,b=18,hit=out?32:34,c=out?47:48
  const studio=(f>=hit-1e-6)!==out
- const heat=out?1-smooth(f,hit-10,hit+8):smooth(f,hit-8,hit+10)
  const fill=smooth(f,1,b+3)*(1-smooth(f,c-2,64))
  const spanIn=21,spanOut=20
  const bloom=smooth(f,hit-spanIn,hit+1)*(1-smooth(f,hit+1,hit+spanOut))
@@ -151,7 +150,7 @@ function sample(t){
  Object.assign(clock,{f,flash,energy,focusBlur,studio})
  const L=tau*.336,ramp=L*(2*p**3-p**4)
  const d=out?2*L*p-ramp-L:ramp
- return {studio,heat,energy,d,aim,pulse:burst,front:clock.front,light:studio?(out?-.38:.44)*fill:0}
+ return {studio,energy,d,aim,pulse:burst,front:clock.front,light:studio?(out?-.38:.44)*fill:0}
 }
 function render(){
  r.render(scene,cam)

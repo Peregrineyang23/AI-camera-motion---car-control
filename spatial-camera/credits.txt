@@ -53,3 +53,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 meshoptimizer MIT Copyright (C) 2016-2024 Arseny Kapoulkine. Same MIT permission and warranty terms as Three.js above.
 fflate · Copyright (c) 2020 Arjun Barrett. MIT license, same permission and warranty terms as Three.js above.
+
+Launcher app icons
+App Store artwork and names belong to their respective owners. The icons identify shortcuts to the corresponding web apps and do not imply endorsement.
+Google Maps — Google LLC · https://apps.apple.com/us/app/google-maps/id585027354
+YouTube — Google LLC · https://apps.apple.com/us/app/youtube/id544007664
+TikTok - Videos, Shop & LIVE — TIKTOK PTE. LTD. · https://apps.apple.com/us/app/tiktok-videos-shop-live/id835599320
+Discord - Talk, Play, Hang Out — Discord Inc. · https://apps.apple.com/us/app/discord-talk-play-hang-out/id985746746
+Spotify: Music and Podcasts — Spotify · https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580
+Gmail - Email by Google — Google LLC · https://apps.apple.com/us/app/gmail-email-by-google/id422689480
