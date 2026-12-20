@@ -2,6 +2,8 @@ PHAROS R13 · AI Spatial Camera
 The interactive vehicle and the portfolio cover use a web adaptation of a supplied 2024 Model 3 asset. The web mesh, trim, materials, ambient visibility, lighting, animation and camera work are specific to this demo. It is an independent visualization. Vehicle assets are not offered under the software licenses below.
 The English narration uses Kokoro-82M-v1.1-zh via sherpa-onnx. Music is generated in Web Audio.
 
+The Borealis launcher is an artistic interpretation of Jökulsárlón. It combines generated landscape textures, procedural terrain, real-time ice reflections and a moving aurora. Auto uses the visitor's local time of day.
+
 Earlier vehicle viewer and home-page particle sculpture
 {
   "author": "RBLXSupercars (https://sketchfab.com/RBLXSupercars)",

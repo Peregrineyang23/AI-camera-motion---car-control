@@ -68,8 +68,35 @@ const occlusion=`
 const imageLight=`
  uniform sampler2D roadHDR;
  uniform float blendHDR,sceneKind,travel;
+   uniform vec4 lakeWeather;
+   uniform vec3 lakeSun,keyTint;
+   uniform sampler2D skyEmission;
+   vec3 curtainLight(vec3 r,float level){
+     float a=atan(dot(r.xy,vec2(-.8075581,.5897880)),dot(r.xy,vec2(-.5897880,-.8075581)));
+     return textureLod(skyEmission,vec2(.5+.5*a,abs(r.z)*1.28205),level).rgb;
+   }
+   vec3 trimLight(vec3 n,vec3 v,float cosine,float elevation){
+     float away=smoothstep(.16,.93,-dot(v,lakeSun));
+     float crest=smoothstep(-.29,.54,dot(n,lakeSun)+max(n.z,0.)*.53);
+     float grazing=pow(1.-cosine,3.3);
+     float line=(grazing*.71+.38*pow(1.-cosine,12.))*smoothstep(.24,.93,elevation);
+     return keyTint*line*crest*away*lakeWeather.z*lakeWeather.x*(1.-lakeWeather.y);
+   }
  uniform sampler2D studioSharp;uniform vec3 roomTint;uniform float studioAngle;
  vec4 radianceBlend(vec3 r,float roughness,float mixAmount){
+   if(sceneKind==6.){
+     // The previous and next lake probes share the two existing IBL samplers.
+     // Never mix a sharp studio card or studio yaw into a lake surface.
+     vec4 current=textureCubeUV(roadHDR,r,roughness);
+     if(blendHDR<1.)current=mix(textureCubeUV(envMap,r,roughness),current,blendHDR);
+     current.rgb*=mix(.59,1.04,lakeWeather.x);
+     if(lakeWeather.y>.001){
+       vec3 skyGlow=curtainLight(r,1.8+4.3*roughness);
+       current.rgb+=skyGlow*skyGlow*lakeWeather.y*(.86-.52*roughness)*mix(.32,1.,smoothstep(-.22,.1,r.z));
+     }
+     current.rgb*=mix(1.,overhead,smoothstep(-.04,.44,r.z));
+     return current;
+   }
    float cA=cos(studioAngle),sA=sin(studioAngle);r.xy=mat2(cA,sA,-sA,cA)*r.xy;
    vec4 c=vec4(0.);
    if(mixAmount<1.){
@@ -170,7 +197,8 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
  room.children[0].geometry.dispose();room.children[0].material.dispose();
  scene.environment=studio.texture;scene.environmentIntensity=.88;
  const uniforms={wheelHousing:{value:wheelAtlas12(assets.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new T.Color()},finish10:{value:new T.Vector4()},pane10:{value:new T.Vector4()},depth10:{value:new T.Vector3()},lens10:{value:new T.Vector4()},env10:{value:1},studioSharp:{value:room.userData.radiance},roomTint:{value:new T.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new T.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new T.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new T.Vector3()},partB:{value:new T.Vector3()},bodyHeight:{value:height},roadHDR:{value:studio.texture},
-   blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
+   lakeWeather:{value:new T.Vector4()},lakeSun:{value:new T.Vector3()},keyTint:{value:new T.Color()},
+   skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
  let cursor=0;
  const mats=new Set();
  model.traverse(o=>{
@@ -203,6 +231,17 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
    stripes:(enabled,freq,dir,phase,contrast=1)=>{uniforms.zebra.value.set(+enabled,freq,dir,phase);uniforms.stripeContrast.value=contrast},
    sweep:a=>uniforms.studioAngle.value=a,openings:q=>{uniforms.partA.value.fromArray(q);uniforms.partB.value.fromArray(q,3)},
    ride:z=>uniforms.rideDelta.value=z,
+   conditions(tex,direction,tint,blend,weather){
+    uniforms.skyEmission.value=tex;uniforms.lakeSun.value.copy(direction)
+    uniforms.keyTint.value.copy(tint);uniforms.blendHDR.value=blend
+    uniforms.lakeWeather.value.copy(weather)
+   },
+   lagoon(env){
+     return pmrem.fromScene(env,0,.055,820,{size:256,position:new T.Vector3(0,0,1)})
+   },
+   lake(probe,d){
+     uniforms.roadHDR.value=probe.texture;uniforms.sceneKind.value=6;uniforms.travel.value=d
+   },
    reset:()=>{uniforms.blendHDR.value=0;uniforms.roadHDR.value=studio.texture;uniforms.sceneKind.value=-1;uniforms.travel.value=0},
    set(exterior,world,id,amount,distance){
      const key=Math.min(id,5);
@@ -395,6 +434,11 @@ function finishSurface(m,uniforms){
      float diffuseAO=smoothstep(.01,.91,ambientAccess);
      float height01=clamp(vVehicle.z/1.48,.0,1.);
      vec3 parallaxR=normalize(R+(vVehicle-vec3(0.,0.,.88))*vec3(.065,.07,.18));
+     if(sceneKind==6.){
+       vec3 groundRay=R*max(.08,vVehicle.z+.008)+vec3(vVehicle.xy,-1.008)*max(0.,-R.z);
+       groundRay.z=-max(.001,-R.z)*1.008;
+       parallaxR=normalize(mix(R,normalize(groundRay),.74*smoothstep(.025,.42,-R.z)));
+     }
      float aa9=min(.219,length(fwidth(R))*.42);
   `;
   if(paint){
@@ -419,6 +463,21 @@ function finishSurface(m,uniforms){
      vec3 reflected=(base+coat)*occlusion9*studioEV;
      reflected=mix(reflected,body*((.27+.37*sky)*(1.27-.5*metalWeight)+(.02+.1*metalWeight)*low)*occlusion9*studioEV+coat*.53*studioEV,brightPaint);
      outgoingLight=mix(reflected,outgoingLight-reflectedLight.directSpecular+(env10-1.)*reflectedLight.indirectSpecular,blendHDR);
+     if(sceneKind==6.){
+       // Broad pigment, distinct metallic response and a neutral clear layer.
+       // Compression only on the bright end keeps the ridge visible on silver.
+       vec3 broad=body*(.235*skyLight9+.072*soft+vec3(.004,.006,.011));
+       vec3 flake=mix(vec3(.042),body*.31,metalWeight)*soft;
+       float fClear=.061+.46*fresnel;
+       vec3 clearLake=env*fClear*(finish10.z/.76);
+       vec3 enamel=broad+(flake+clearLake)/(1.+.21*eye);
+       outgoingLight=enamel*occlusion9+.73*reflectedLight.directDiffuse;
+       outgoingLight+=occlusion9*trimLight(N,V,nv,vVehicle.z);
+       if(lakeWeather.y>.001){
+         vec3 bounced=curtainLight(N,5.)*.35+textureLod(skyEmission,vec2(.48+.13*N.x,.265),5.8).rgb*.65;
+         outgoingLight+=lakeWeather.y*bounced*vec3(.084,.125,.142)*(.08+.34*N.z*N.z+.52*fresnel)*occlusion9;
+       }
+     }
      if(zebra.x>.5){
        vec2 uv=vec2(dot(R.xy,vec2(.70710678,.70710678)),R.z);
        float t=dot(uv,vec2(sin(zebra.z),cos(zebra.z)))*zebra.y+zebra.w;
@@ -443,12 +502,25 @@ function finishSurface(m,uniforms){
     vec3 film=energy/(1.+.133*intensity);
     float grazing=pow(1.-nv,2.);
     float strength=(.066+.133*grazing)*pane10.x;
+    if(sceneKind==6.){
+      // Laminated glass over a tinted cabin. Preserve the reflected ridge
+      // independently of the privacy setting and retain colour in the sky.
+      film=energy/(1.+.36*intensity);
+      strength=(.205+.46*grazing)*pane10.x;
+    }
     vec3 ink=tint10;
     float alpha=${n==='Windshield'?'pane10.z':n==='SideGlass'?'mix(.54,.913,privacyPane)*depth10.x':n==='RoofGlass'?'mix(.79,.973,privacyPane)*depth10.y':'mix(.63,.855,privacyPane)*depth10.z'};
     diffuseColor.a=clamp((alpha+(1.-alpha)*grazing)*paneDensity,.04,.999);
     // Alpha compositing changes transmission, not the energy of the specular lobe.
     vec3 reflected=film*strength*${n==='Windshield'?'.79':'1.'}/max(.27,diffuseColor.a);
     outgoingLight=(ink+reflected)*studioEV;
+    if(sceneKind==6.){
+       outgoingLight+=.73*trimLight(N,V,nv,vVehicle.z);
+       if(lakeWeather.y>.001){
+         vec3 diffuseSky=textureLod(skyEmission,vec2(.49+.15*R.x,.27),5.4).rgb;
+         outgoingLight+=lakeWeather.y*(.15*curtainLight(R,2.35)+diffuseSky*.066*(.33+.67*grazing));
+       }
+    }
     // Ceramic band along the upper windshield and the two roof glass joints.
     ${n==='SideGlass'?'':`
     float seam=.2255-.158*opticP.y*opticP.y;
@@ -494,7 +566,7 @@ function finishSurface(m,uniforms){
     float outerW=smoothstep(.857,.898,yW);
     float groundW=smoothstep(.002,.106,archRadial.y+.3361);
     float silverStyle=step(.5,wheelResponse.x);
-    float worldKey=blendHDR*wheelResponse.y;
+    float worldKey=sceneKind==6.?wheelResponse.y:blendHDR*wheelResponse.y;
     float deepW=1.-smoothstep(.774,.895,yW);
     float sleeveW=(1.-smoothstep(.839,.896,yW))*smoothstep(.195,.237,radius);
     float recessedW=${n==='Tire1Mtl'?'deepW':n==='Rim'?'max(sleeveW,.54*(1.-smoothstep(.829,.878,yW)))':n==='Rotor'||n==='Caliper'?'1.':n==='Insert'?'1.-outerW':'0.'};
@@ -558,6 +630,13 @@ function finishSurface(m,uniforms){
      vec3 conductor=mix(F0,vec3(.94),edge);
      vec3 bounce=mix(vec3(.003,.0034,.004),vec3(.053,.056,.061),silverStyle);
      vec3 face=(bounce+conductor*spec/(1.+.085*spread))*evW*shadeW;
+     if(sceneKind==6.){
+       // Keep the dark bore and the baked arch mask. Only the exposed
+       // machining on a spoke sees a crisp glacier reflection.
+       float exposed=outerW*(1.-maskW)*(.52+.48*skyRayW);
+       float polish=mix(1.,2.18,exposed*(1.-.62*silverStyle)*wheelResponse.y);
+       face=(bounce+conductor*spec*polish/(1.+.32*spread))*evW*shadeW;
+     }
      // The dark inner barrel is a separate finish on the same indexed mesh.
      vec3 inner=(vec3(.0058,.0062,.0073)*diffuseW+steel*(.006+.021*apertureW)*glossW)*evW*shadeW;
      float wellW=max(boreW,backW);

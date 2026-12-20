@@ -1,9 +1,10 @@
 import {settingsClient} from './preferences.mjs?v=r13a';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
+import {createLake} from './lake-view.mjs?v=polar1';
 import {createDriveEffects} from './drive.mjs?v=glow3';
 import {installCharging} from './fast-charge.mjs?v=dc1';
 import {experience as createExperience} from './cabin.mjs?v=tour88';
-import {lightVehicle} from './lighting.mjs?v=r13a';
+import {lightVehicle} from './lighting.mjs?v=polar1';
 import * as T from './vendor.mjs?v=r13a';
 import {createFilm} from './film.mjs?v=tour88';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
@@ -174,7 +175,9 @@ export async function initScene(el,onProgress){
       dirty=true;
     }
   });
-  resize();const observe=new ResizeObserver(()=>{if(film.active)return;const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
+  let pendingFrame=0;function wakeScene(){if(!pendingFrame)pendingFrame=requestAnimationFrame(draw)}
+  const lake=createLake({wakeScene,renderer,scene,model,materials:lamps,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle:()=>savedStyle,resize});
+  resize();const observe=new ResizeObserver(()=>{if(film.active||lake.active)return;const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
   observe.observe(el);observe.observe(menus);
   const pointers=new Map();let pinch=0;
   function manual(){
@@ -207,11 +210,14 @@ export async function initScene(el,onProgress){
     const v=pt.clone().project(cam);return {x:(1+v.x)*.5*el.clientWidth,y:(1-v.y)*.5*el.clientHeight};
   }
   function draw(now){
+    pendingFrame=0;
+    if(lake.active){lake.tick(now);return}
+    if(document.documentElement.classList.contains("on-lake"))return;
     if(film.active){
       film.tick();
       // Restoring the drawing buffer clears it. Paint the controls in this
       // very frame when the return orbit finishes, including after a resize.
-      if(film.active){requestAnimationFrame(draw);return}
+      if(film.active){wakeScene();return}
     }
     if(mechanics.tick(now))dirty=true;
     if(experience.tick(now))dirty=true;
@@ -245,10 +251,23 @@ export async function initScene(el,onProgress){
       stats.minDistance=Math.min(stats.minDistance,ctrl.envelope.distanceToPoint(cam.position));stats.frames++;
       onProgress({montage:trip?.montage,project,zones:ctrl.zones,wheels,current,mm:height*1000,dest,moving:!!trip||!!shifting,manual:zoomed,stats,offset});
     }
-    requestAnimationFrame(draw);
+    wakeScene();
   }
-  requestAnimationFrame(draw);
-  return {driving,experience,mechanics,redraw:()=>{dirty=true},optics,style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
+  if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    // Queue both linear offscreen and sRGB display variants before the
+    // first frame. Only the lake needs the linear vehicle pass.
+    const programs=[];
+    if(document.documentElement.classList.contains('on-lake')){
+      const linear=new T.WebGLRenderTarget(1,1);
+      renderer.setRenderTarget(linear);
+      try{programs.push(renderer.compileAsync(model,cam,scene))}
+      finally{renderer.setRenderTarget(null);linear.dispose()}
+    }
+    programs.push(renderer.compileAsync(model,cam,scene));
+    await Promise.all(programs);
+  }
+  wakeScene();
+  return {lake,driving,experience,mechanics,redraw:()=>{dirty=true},optics,style,motion,wide,film,lighting,ctrl,stats,carBox,wheels,archCount:arch.length,info:()=>({current,dest,manual:zoomed,moving:!!trip||!!shifting,mm:height*1000,aspect:cam.aspect,offset,film:{...cam.view},stats})};
 }
 
 // All distances in model metres. Lens sprites have no texture or image dependencies.

@@ -1,4 +1,5 @@
-const engine=import('./scene.mjs?v=tour88');
+import {desktop} from './desktop.mjs?v=polar1';
+const engine=import('./scene.mjs?v=polar1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -245,6 +246,7 @@ function target(){
   return ({drive:['drive','sport','eco'][s.mode],light:['front','rear','ambient'][s.light],wheel:wheelKeys[s.wheel],paint:['drive','left','right','roof'][s.view],windows:s.sideView?'right':'left'})[s.page]||s.page;
 }
 function applySurface(){
+     if(car?.lake.active)return;
      car?.driving.set(s.page==='drive'?s.mode:-1,s.regen,s.creep);
      $('stage').style.setProperty('--stage',s.stageTint);car?.experience.set(view(s),s);
      car?.style({mm:mm[s.ride],stageTint:s.stageTint,az:s.az,mix:s.mix,exposure:s.exposure,density:s.density,finish:s.finish,cabin:s.cabin,privacy:s.privacy,paint:s.paintHex??paints[s.paint],front:s.lampMode>1,rear:s.rear,lampMode:s.lampMode,turn:s.turn,fog:s.fog,fx:s.fx,autoLight:s.autoLight});
@@ -346,7 +348,7 @@ const tools=panelTools(s,{group,segment,toggle,setCaption,apply:applySurface,car
 const entry=location.hash.slice(1);
 if(entry==='paint'||menus.some(m=>m[0]===entry))s.page=entry;
 else if(entry==='ambient'){s.page='light';s.light=2}
-else if(entry&&location.protocol!=='file:')history.replaceState(null,'','#drive');
+else if(entry&&entry!=='launcher'&&location.protocol!=='file:')history.replaceState(null,'','#drive');
 drawPanel();
 // Keep edits made while the vehicle transfer is in progress.
 const vehiclePrefs=[...Object.keys(preferences),'mode','regen','creep','ride','damp','adapt','limit','charge','hour','autoLight'];
@@ -366,6 +368,10 @@ for(const id of ['input','click'])document.addEventListener(id,e=>{
   const key=d.key||d.toggle;
   if(key==='paint')persist({paintHex:paints[s.paint]});
   else if([...vehiclePrefs,'cabin','privacy','finish','lampMode','turn','rear','fog','fx'].includes(key))persist({[key]:s[key]});
+});
+const desk=desktop({
+  open(page){halt();if($('menus').inert)expand(false);jump(page)},
+  park(){halt();stopSound();if($('menus').inert)expand(false);$('fx').replaceChildren()}
 });
 engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
   car=api;
@@ -389,6 +395,7 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
  if(Object.keys(pending).length)car.mechanics.save(pending);
  if($('menus').inert)car.wide(true);
  update(true,s.page==='drive');$('tour').disabled=false;window.__spatial={car,state:()=>({...s,result})};
+ await desk.connect(car);
  window.pharosPreview?.ready();
 }).catch(err=>{window.pharosPreview?.fail();$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
 

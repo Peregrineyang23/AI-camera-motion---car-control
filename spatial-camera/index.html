@@ -3,6 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<script>
+if(!location.hash||location.hash==='#launcher'){
+  document.documentElement.classList.add('on-lake');
+  for(const name of ['glacier','basalt']){
+    const image=document.createElement('link');
+    image.rel='preload';image.as='image';image.crossOrigin='anonymous';
+    image.fetchPriority='low';image.href='./'+name+'.webp?v=ice1';document.head.append(image);
+  }
+}
+</script>
 <script>// Keep the language in place when the model, inspector or guided tour changes state.
 // The release and portable builds inline this script before any labels are painted.
 (() => {
@@ -321,8 +331,8 @@
 <title>PHAROS · Model 3 ｜ 车辆控制</title>
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
-<link rel="stylesheet" href="./style.css?v=tour88">
-<link rel="modulepreload" href="./app.mjs?v=tour88" fetchpriority="high">
+<link rel="stylesheet" href="./style.css?v=polar1">
+<link rel="modulepreload" href="./app.mjs?v=polar1" fetchpriority="high">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
@@ -331,8 +341,8 @@
 <body>
 <div id="app" class="booting" data-mode="sport">
   <header>
-    <div class="cluster"><a class="ph-home" href="../" title="返回 PHAROS">PHAROS</a><span class="divider"></span><strong id="time">10:24</strong><span class="divider"></span><i data-i="sun"></i> 24°</div>
-    <div class="brand"><i data-i="car-front"></i><button id="model3" type="button" data-studio="./studio.html" aria-label="Model 3" aria-description="Hold for 3 seconds to open the model inspector">Model 3</button><span class="divider"></span><span id="status">驻车</span></div>
+    <div class="cluster"><a class="ph-home" href="../" title="返回 PHAROS">PHAROS</a><button id="lake-home" aria-label="Home" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M3 10.4 12 3l9 7.4V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></button><span class="divider"></span><strong id="time">10:24</strong><span class="divider"></span><span id="temperature-readout"><i data-i="sun"></i> 24°</span></div>
+    <div class="brand"><i data-i="car-front"></i><button id="model3" type="button" data-studio="./studio.html" aria-label="Model 3" aria-description="Hold for 3 seconds to open the model inspector">Model 3</button><span class="divider"></span><span id="park-symbol">P</span><span id="status">驻车</span></div>
     <div class="cluster"><i data-i="bluetooth"></i><i data-i="wifi"></i><i data-i="signal"></i><span class="divider"></span><span id="battery"></span><span id="percent">68%</span><button type="button" id="site-language" aria-label="Switch to Chinese">ZH</button><button id="info" aria-label="关于原型"><i data-i="info"></i></button></div>
   </header>
   <main>
@@ -364,6 +374,7 @@
     </section>
   </main>
 
+  <div id="lake-overlay"></div>
   <dialog id="about"><h2>关于原型</h2>
     <p>这是独立的车机交互研究。驾驶、悬架、胎压、辅助驾驶、座舱及充电均为模拟状态，不连接实车，也不代表所示车型的实际配置。</p>
     <p>拖动环视，滚轮缩放。「视角回正」重新构图。讲解时拖动可暂停，十秒后自动继续。</p>
@@ -770,7 +781,7 @@ function renderCloud(canvas, seed, setup, report) {
     if(!w||!h)return;
     // Transformed bounds still describe the offscreen panel on the first
     // frame of a restore. Layout bounds already give its final position.
-    const left=innerWidth<830||menus.inert?0:menus.offsetLeft+menus.offsetWidth;
+    const left=document.documentElement.classList.contains("on-lake")||innerWidth<830||menus.inert?0:menus.offsetLeft+menus.offsetWidth;
     const x=(left+w)*.5;
     view.style.setProperty('--cx',x+'px');
     send({box:{w,h,x,y:h*.493,scale:Math.min((w-left)*.182,h*.196),dpr:devicePixelRatio||1}});
@@ -865,7 +876,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=tour88"
+<script type="module" src="./app.mjs?v=polar1"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

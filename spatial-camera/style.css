@@ -572,3 +572,110 @@ nav{gap:.28rem}
 @media(prefers-reduced-motion:reduce){
  #app .scenery::before,#app .scenery::after,#app .stage:not(.detail) #caption,#app #kicker{transition:none}
 }
+
+/* The launcher and Controls share the same canvas and status strip. */
+#app #lake-home{display:inline-flex;width:36px;height:36px;padding:7px;border-radius:11px;color:inherit}
+#app #lake-home svg{width:21px;height:21px}
+#app #temperature-readout{display:inline-flex;align-items:center;gap:.4rem}
+#lake-overlay,#park-symbol,.on-lake #app #lake-home,.on-lake #app #temperature-readout,.on-lake #status{display:none}
+.on-lake #park-symbol{display:inline-grid;place-items:center;font-size:12px;border:1.4px solid currentColor;height:20px;width:20px;border-radius:5px}
+.on-lake #app #menus,.on-lake #app #caption,.on-lake #app #fx,.on-lake #app .toolbar,.on-lake #app #stage .scenery{display:none!important}
+.on-lake #app{background:#6a94bd;min-height:0;height:100dvh;overflow:hidden;display:block}
+.on-lake #app main,.on-lake #app #stage,.on-lake #app #viewport{display:block;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;mask-image:none!important;transform:none!important;margin:0;padding:0;border-radius:0;filter:none;opacity:1}
+.on-lake #app #stage{background:linear-gradient(180deg,#2f6697,#b1cee2 46%,#9ab9d1 55%,#274361)}
+.on-lake #app #stage:before,.on-lake #app #stage:after,.on-lake #app:before,.on-lake #app:after{display:none}
+.on-lake #app header{position:absolute;inset:0 0 auto;height:clamp(52px,7.6vh,82px);color:#fff;background:linear-gradient(#07162969,transparent);border:none;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 6px #17364c70;z-index:6}
+.on-lake #app header :is(.cluster,.brand,#model3,#info,#time,.ph-home,#percent,#site-language){color:#fff}
+.on-lake #app #site-language{background:#132b4640;border:1px solid #fff5}
+.on-lake #app .cluster:first-child .divider:nth-last-child(2){display:none}
+.on-lake #app .divider{background:#ffffff66}
+.on-lake #app #lake-overlay{position:absolute;inset:0;display:block;z-index:5;pointer-events:none;--bar:clamp(68px,8vh,94px);color:white;background:linear-gradient(0deg,#020c1bac,transparent 32%),radial-gradient(70% 60% at 0 98%,#0814288a,transparent 76%)}
+#lake-overlay button{padding:0;display:inline-flex;align-items:center;justify-content:center;color:inherit;min-height:44px;min-width:44px;border-radius:14px;transition:background .18s,transform .2s;gap:10px;line-height:1;font-size:15px;font-weight:500}
+#lake-overlay :is(.lake-popup,.lake-dock){pointer-events:auto;box-shadow:inset 0 1px #ffffff26,0 2px 25px #08132124;background:#101a29d4;backdrop-filter:blur(24px) saturate(1.35);-webkit-backdrop-filter:blur(24px)}
+#lake-overlay svg{width:23px;height:23px;display:block}
+#lake-overlay button:hover,#lake-overlay [aria-expanded=true]{background:#ffffff20}
+#lake-overlay button:active{transform:scale(.95)}
+.lake-place{position:absolute;left:3.6vw;bottom:calc(var(--bar) + 5.3vh);text-shadow:0 2px 14px #07192b80;color:white}
+.lake-place div{font-size:clamp(11px,.84vw,16px);font-weight:650;letter-spacing:.39em;opacity:.9}
+#app .lake-place h1{font:500 clamp(27px,2.48vw,55px)/1.28 "Segoe UI",Arial,sans-serif;letter-spacing:.075em;text-transform:uppercase;padding:0;margin:.14em 0;color:white}
+.lake-place p{font-size:clamp(12px,.9vw,18px);font-weight:450;letter-spacing:.1em;margin:0;opacity:.88;font-variant-numeric:tabular-nums}
+.lake-dock,.lake-launchers,.lake-tools{display:flex;align-items:center}
+.lake-dock{position:absolute;bottom:0;left:0;right:0;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:0 2.6vw env(safe-area-inset-bottom);justify-content:space-between}
+#lake-overlay #lake-car{padding:0 1vw;height:76%}
+#lake-overlay #lake-car svg{width:clamp(52px,min(6.6vw,9.4vh),108px);height:auto}
+.lake-launchers{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(5px,1.55vw,32px)}
+.lake-motif{display:grid;place-items:center;color:#e5ecf4;transition:transform .18s,color .18s}
+#lake-overlay .lake-motif svg,#lake-overlay #lake-apps svg{width:clamp(24px,min(2.8vw,3.6vh),40px);height:auto}
+#lake-overlay button:hover .lake-motif{color:white;transform:translateY(-2px)}
+.lake-tools{gap:.95vw}
+#lake-overlay #lake-time{padding:0 12px;min-width:108px}
+#lake-time svg:last-child{width:17px}
+#lake-overlay .lake-popup{position:absolute;right:2.7vw;bottom:calc(var(--bar) + 14px + env(safe-area-inset-bottom));border-radius:24px;padding:10px;display:grid;gap:3px}
+#lake-overlay .lake-period{width:min(94vw,320px)}
+#lake-overlay [data-phase]{justify-content:flex-start;gap:15px;padding:0 18px}
+#lake-overlay [data-phase][aria-pressed=true]{background:#ffffff29}
+#lake-overlay [data-phase][aria-pressed=true]:after{content:"✓";margin-left:auto}
+.lake-swatches{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid #ffffff26}
+#lake-overlay [data-look]{--hue:124 248 203;--accent:72 181 245;position:relative;isolation:isolate;overflow:hidden;flex-direction:column;gap:5px;min-height:59px;border:1px solid #ffffff24;font-size:13px}
+#lake-overlay [data-look="1"]{--hue:201 165 255;--accent:98 136 255}
+#lake-overlay [data-look="2"]{--hue:102 226 255;--accent:177 133 255}
+#lake-overlay [data-look] span{font-weight:650;letter-spacing:.09em;color:rgb(var(--hue))}
+#lake-overlay [data-look]:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 30% 0%,rgb(var(--hue)/.24),transparent 75%),radial-gradient(ellipse at 90% 0%,rgb(var(--accent)/.26),transparent 65%)}
+#lake-overlay [data-look][aria-pressed=true]{border-color:rgb(var(--hue)/.8);background:rgb(var(--hue)/.13)}
+#lake-overlay .all-apps{right:auto;left:50%;transform:translateX(-50%);grid-template-columns:repeat(4,1fr);width:min(96vw,518px)}
+#lake-overlay .all-apps button{flex-direction:column;gap:9px;font-size:14px;height:94px}
+@media(max-width:980px){
+ .lake-launchers{gap:4px}
+ #lake-time span{display:none}
+ #lake-overlay #lake-time{min-width:48px;gap:4px;padding-inline:4px}
+ .lake-tools{gap:0}
+}
+@media(max-width:829px){
+ #app #lake-home{margin-left:4px}
+ #app header #temperature-readout,#lake-overlay .lake-launchers :is([data-app=windows],[data-app=wheel]){display:none}
+ .on-lake #app #time{display:inline;margin-left:12px;font-size:13px}
+ .on-lake #app header .brand{font-size:12px}
+ #lake-overlay .lake-launchers{gap:0}
+}
+@media(max-width:600px){
+ .on-lake #app #lake-overlay{--bar:66px}
+ #lake-overlay .lake-launchers :is([data-app=assist],[data-app=light]),#lake-overlay #lake-reset{display:none}
+ #lake-overlay #lake-car svg{width:41px}
+ #lake-overlay .lake-dock{padding-inline:4vw}
+ .lake-launchers{gap:1vw}
+ .lake-place{left:6vw;bottom:calc(var(--bar) + 8vh)}
+ #lake-overlay .all-apps button{font-size:clamp(10px,2.8vw,13px)}
+ #app header #park-symbol,.on-lake #app header .brand .divider{display:none}
+}
+@media(min-width:390px) and (max-width:600px){
+ #lake-overlay .lake-launchers [data-app=light],#lake-overlay .lake-launchers [data-app=assist]{display:inline-flex}
+}
+@media(max-width:460px){
+ .on-lake #app header #time,#app header .brand>svg{display:none}
+ #app header{padding-inline:9px}
+ #app header #lake-home{margin:0;width:29px;padding:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .on-lake #app:not(.booting) .lake-place{animation:lake-appear .38s ease-out}
+ @keyframes lake-appear{from{opacity:0;transform:translateY(10px)}}
+ #app #lake-overlay,#app header{transition:opacity .24s ease-out}
+ .lake-first-return #app #viewport canvas:not(#cloud){animation:lake-surface .22s ease-out}
+ @keyframes lake-surface{from{opacity:.4}}
+}
+.lake-travel #app :is(#lake-overlay,header,#menus,.toolbar,#caption){
+ opacity:0!important;transition:opacity .115s ease-out!important;pointer-events:none
+}
+@media(max-height:540px){
+ .on-lake #app #lake-overlay{--bar:54px}
+ .on-lake #app header{height:40px}
+ .lake-place{bottom:calc(var(--bar) + 12px)}
+ .lake-place p{display:none}
+ #app .lake-place h1{font-size:19px}
+ #lake-overlay .lake-popup{max-height:calc(100dvh - 111px);overflow:auto}
+ #lake-overlay .lake-period{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #lake-overlay [data-phase=auto]{grid-column:1/-1}
+ #lake-overlay [data-phase]{padding:0 10px;gap:9px}
+ #lake-overlay [data-look]{min-height:47px}
+ .lake-swatches{padding-bottom:6px;margin-bottom:0}
+ #lake-overlay .all-apps button{height:76px}
+}

@@ -4,10 +4,14 @@
 
 Explore four projects. On small screens, swipe through the cards or use the arrows beside Selected Works. Hover over a video card or focus it with the keyboard for a silent preview. Pause and reduced motion keep the still cover.
 
-- [AI Spatial Camera](https://sarart.top/spatial-camera/) explores camera movement in a simulated car. Hover over its card or focus it with the keyboard to see a silent 5.6-second orbit of the new Model 3. The clip loads on demand and respects the motion controls. Open the project to interact with the live 3D model.
+- [AI Spatial Camera](https://sarart.top/spatial-camera/) opens on an interactive Model 3 at Jökulsárlón. Hover over its card or focus it with the keyboard for a silent aurora preview. The clip loads on demand and respects the motion controls. Open the project to orbit the car, zoom in or explore the controls.
 - [Fifth Avenue 4DGS](https://sarart.top/nyc-4dgs-preview/) opens the New York street reconstruction. Its viewer, service worker and asset manifest remain scoped to that directory. Existing scene links with layout, time, camera parameters or a preview fragment still work.
 - [RealityView Live](https://sarart.top/realityview-live/) pairs an eight-second [Fifth Avenue orbit](realityview-live/fifth-avenue.mp4) with the v0.2.0 interactive camera. The cover and film come from the v56 offline street render. Curbs and nearby vehicles can still distort. In the neutral interactive scene, orbit the [R13 car](spatial-camera/credits.txt), adjust distance, try the movement demo and export a camera pose. The viewer uses [Three.js](realityview-live/LICENSE-three.txt).
 - [AIOS Pets](https://sarart.top/aios-pets/) opens the [AIOS Pets cockpit](https://github.com/Oceanusyang23/AIOS-Pets) in an isolated frame. Its four companions and vehicle load from the public project, with a second GitHub download path for slow or interrupted transfers. The models total about 237 MB. Try the on-screen commands in Chinese. The portfolio preview features the project's four animated characters.
+
+On the ice, open the time menu at the right of the Dock to choose dawn, noon, dusk or night. Auto follows your device's local clock. Choose Jade, Violet or Polar to change the light and wind. At night, turn away from the aurora to see the open sky. The light moves across the snow, glass and ice.
+
+Choose the car icon to enter [driving controls](https://sarart.top/spatial-camera/#drive), or open the app grid for all eight sections. The house icon returns to the lake. Reduced motion skips the camera transition. The PHAROS wordmark returns to the portfolio.
 
 Use [sound](https://sarart.top/spatial-camera/#sound) to move the listening position. Change the [cabin lighting](https://sarart.top/spatial-camera/#ambient) or explore [driver assistance](https://sarart.top/spatial-camera/#assist) in a lane and following-distance simulation. Preferences stay in this browser. None of these controls connect to a vehicle.
 
