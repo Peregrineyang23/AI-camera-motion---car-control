@@ -1,7 +1,7 @@
 import * as T from './vendor.mjs?v=r13a';
 import {createReflection,fitReflection} from './reflection.mjs?v=match2';
 import {yaw0,R,D} from './lagoon.mjs?v=match2';
-import {createWeather} from './borealis.mjs?v=match2';
+import {createWeather} from './borealis.mjs?v=lakeLight1';
 import {passage} from './passage.mjs?v=paint1';
 
 const clamp=T.MathUtils.clamp;
@@ -62,9 +62,9 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  }
  function compose(){
    const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
-   const open=T.MathUtils.smoothstep(light,2,3);
-   cam.fov=2*Math.atan(Math.max(5.97,7.7*h/w)/24.8)*180/Math.PI+open*6.25;
-   cam.setViewOffset(w,h,0,h*(w<h?.016:-.039-open*.102),w,h);
+   // Time of day changes the light, never the framing of a parked or user-posed car.
+   cam.fov=2*Math.atan(Math.max(5.97,7.7*h/w)/24.8)*180/Math.PI;
+   cam.setViewOffset(w,h,0,h*(w<h?.016:-.039),w,h);
    const xy=radius*Math.cos(pitch);
    cam.position.set(xy*Math.cos(yaw),xy*Math.sin(yaw),.77+radius*Math.sin(pitch));
    cam.up.set(0,0,1);cam.lookAt(0,0,.77);cam.updateMatrixWorld();
@@ -126,7 +126,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    radius=homeRadius-approach*(1-T.MathUtils.smootherstep(t,.1,1));
    compose();
    // Project into the final off-axis lens before revealing any solid pixels.
-   // Recompute every frame for resizing and the wider aurora lens.
+   // Recompute every frame in case the viewport changes during arrival.
    const m=cam.projectionMatrix.elements,blend=T.MathUtils.smootherstep(t,.44,.69);
    a.draw({dt,angle:Math.PI/2-yaw,pitch,match,radius,scale:m[5]/(2*radius),
      cx:(1-m[8])*.5,cy:(1+m[9])*.5,blend});
@@ -137,8 +137,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    if(!active||!view||reduced.matches||journey)return Promise.resolve();
    releaseArrival();
    clearTimeout(timer);velocity=0;points.clear();
-   // Leave from the frame the user actually saw, even if the sky was
-   // still widening to its night lens. Return to the selected time of day.
+   // Leave from the visible lighting mix. Return to the selected time of day.
    transition=0;
    if(out){light=times.indexOf(phase);compose()}
    cut??=passage({T,renderer,scene,cam});
@@ -285,5 +284,6 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  return {enter,leave,home,tick,arrive,invalidate,look:setLook,travel,controlCamera,prepare,phase:select,get active(){return active},get inControls(){return inControls},
    get edit(){return edit},cut:i=>{if(!journey&&[0,1,2].includes(i))edit=i},
    info:()=>({yaw,pitch,radius,phase,auto,look,frames,buffer:pixels.toArray(),active,paint:'#'+paint.color.getHexString(),
+     fov:cam.fov,offsetY:cam.view?cam.view.offsetY/cam.view.fullHeight:0,projection:cam.projectionMatrix.toArray(),
      arrival:arrival?arrival.elapsed/arrival.duration:null})};
 }

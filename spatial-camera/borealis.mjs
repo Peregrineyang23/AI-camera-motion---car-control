@@ -69,7 +69,10 @@ const polarPass=new T.ShaderMaterial({
     float x=(q.x-.5)*2.,h=q.y*.78;
     float gate=(1.-smoothstep(.56,.93,abs(x)))*smoothstep(.057,.145,h)*(1.-smoothstep(.43,.74,h));
     if(gate<=0.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-    vec3 c=stream(x,h,0.)+stream(x,h,1.);
+    // Keep the curtain's hem above the ridge within the common daytime lens.
+    // Shape the source once so glass, ice and the sky all see the same arc.
+    float altitude=h+.58*max(0.,h-.063);
+    vec3 c=stream(x,altitude,0.)+stream(x,altitude,1.);
     gl_FragColor=vec4((1.-exp(-1.63*c))*gate,1.);
  }`
 })

@@ -464,13 +464,39 @@ function finishSurface(m,uniforms){
      reflected=mix(reflected,body*((.27+.37*sky)*(1.27-.5*metalWeight)+(.02+.1*metalWeight)*low)*occlusion9*studioEV+coat*.53*studioEV,brightPaint);
      outgoingLight=mix(reflected,outgoingLight-reflectedLight.directSpecular+(env10-1.)*reflectedLight.indirectSpecular,blendHDR);
      if(sceneKind==6.){
-       // Broad pigment, distinct metallic response and a neutral clear layer.
-       // Compression only on the bright end keeps the ridge visible on silver.
+       // Ice bounce on the camera side. Use the horizontal axis so the car
+       // and its planar reflection share one fill, even at steep camera angles.
+       vec2 axis=cameraPosition.xy/max(.01,length(cameraPosition.xy));
+       float backlit=smoothstep(-.72,.94,-dot(axis,lakeSun.xy));
+       float wrap=smoothstep(-.42,.88,dot(N.xy,axis)+.53*N.z);
+       float shade=1.-smoothstep(.04,.86,dot(N,lakeSun));
+       float night=lakeWeather.y;
+       float fill=(.39+.61*backlit)*(.59+.41*shade)*(.72+.28*lakeWeather.x);
+       fill=mix(fill,.32,night)*(.28+.72*wrap)*smoothstep(-.68,.02,N.z);
+
+       // A broad sky ribbon and a tighter highlight at the horizon.
+       // Both travel over the surface with its reflection vector.
+       float across=dot(parallaxR.xy,lakeSun.xy);
+       float band=parallaxR.z-.51+.11*across;
+       float ribbon=exp2(-band*band/(.011+.066*finish10.y+aa9*aa9));
+       float crest=exp2(-band*band/(.00042+.004*finish10.w+aa9*aa9));
+       float edge=parallaxR.z-.15+.09*across;
+       float bounce=exp2(-edge*edge/(.002+.032*finish10.w+aa9*aa9));
+       float waist=smoothstep(.05,.89,height01);
+       float diffuseFill=(.185+.28*waist+.42*ribbon+.27*bounce)*fill;
        vec3 broad=body*(.235*skyLight9+.072*soft+vec3(.004,.006,.011));
-       vec3 flake=mix(vec3(.042),body*.31,metalWeight)*soft;
-       float fClear=.061+.46*fresnel;
+       broad+=pigment*diffuseFill*(1.-.43*brightPaint);
+       vec3 flake=mix(vec3(.026),pigment*.32,metalWeight)*soft;
+       // Compress the broad sky reflection on upward-facing panels without
+       // suppressing the thin grazing highlight at the edge of the bonnet.
+       float skylight=smoothstep(.67,.96,N.z)*(1.-smoothstep(.46,.92,fresnel));
+       float fClear=(.038+.33*fresnel)*(1.-.5*skylight*(1.-night));
        vec3 clearLake=env*fClear*(finish10.z/.76);
+       vec3 strip=mix(vec3(1.,.91,.86),vec3(.26,.85,1.6),night);
+       float sweep=(.025*ribbon+.157*crest+.084*bounce)*(.54-.38*across)*(1.+.66*night);
+       clearLake+=strip*fill*sweep*(finish10.z/.76)*env10;
        vec3 enamel=broad+(flake+clearLake)/(1.+.21*eye);
+       enamel+=strip*fill*.009*env10*finish10.z*(.4+.6*waist);
        outgoingLight=enamel*occlusion9+.73*reflectedLight.directDiffuse;
        outgoingLight+=occlusion9*trimLight(N,V,nv,vVehicle.z);
        if(lakeWeather.y>.001){

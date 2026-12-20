@@ -1,10 +1,10 @@
 import {settingsClient} from './preferences.mjs?v=paint1';
 import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createLake} from './lake-view.mjs?v=paint1';
+import {createLake} from './lake-view.mjs?v=lakeLight1';
 import {createDriveEffects} from './drive.mjs?v=glow3';
 import {installCharging} from './fast-charge.mjs?v=dc1';
 import {experience as createExperience} from './cabin.mjs?v=tour88';
-import {lightVehicle} from './lighting.mjs?v=polar1';
+import {lightVehicle} from './lighting.mjs?v=lakeLight1';
 import * as T from './vendor.mjs?v=r13a';
 import {createFilm} from './film.mjs?v=tour88';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
