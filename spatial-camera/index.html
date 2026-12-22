@@ -36,7 +36,7 @@ if(!location.hash||location.hash==='#launcher'){
     '车辆加载失败，请启用 WebGL 2 后刷新。':'Could not load the vehicle. Enable WebGL 2 and refresh.',
     '车辆未载入，请检查网络及 WebGL 2。':'Check your connection and WebGL 2 support.',
     '车控界面载入失败。':'Could not load the controls.','重试':'Retry',
-    '循光而行 · 88 秒实时讲解':'Follow the light · 88-second live 3D tour',
+    '循光而行 · 约 101 秒实时讲解':'Follow the light · 101-second live 3D tour',
     '自动讲解':'Tour','视角回正':'Reset view','演示':'Demo','停止':'Stop','准备场景…':'Loading…',
     '收起菜单':'Hide controls','展开菜单':'Show controls','自由视角':'Free view',
     '自动构图中':'Framing…','拖动环视 · 滚轮缩放':'Drag to orbit · Scroll to zoom',
@@ -336,8 +336,8 @@ if(!location.hash||location.hash==='#launcher'){
 <title>PHAROS · Model 3 ｜ 车辆控制</title>
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
-<link rel="stylesheet" href="./style.css?v=landing2">
-<link rel="modulepreload" href="./app.mjs?v=lakeLight1" fetchpriority="high">
+<link rel="stylesheet" href="./style.css?v=firstLightA1">
+<link rel="modulepreload" href="./app.mjs?v=firstLightA1" fetchpriority="high">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
@@ -373,7 +373,7 @@ if(!location.hash||location.hash==='#launcher'){
       </div>
       <div id="fx"></div>
       <div class="toolbar">
-        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 88 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
+        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 约 101 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
         <span id="hint">拖动环视 · 滚轮缩放</span>
       </div>
     </section>
@@ -945,7 +945,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=lakeLight1"
+<script type="module" src="./app.mjs?v=firstLightA1"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

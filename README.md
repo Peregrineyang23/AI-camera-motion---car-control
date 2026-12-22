@@ -15,7 +15,9 @@ Choose the car icon to enter [driving controls](https://sarart.top/spatial-camer
 
 Use [sound](https://sarart.top/spatial-camera/#sound) to move the listening position. Change the [cabin lighting](https://sarart.top/spatial-camera/#ambient) or explore [driver assistance](https://sarart.top/spatial-camera/#assist) in a lane and following-distance simulation. Preferences stay in this browser. None of these controls connect to a vehicle.
 
-Choose **自动讲解** for an 88-second narrated drive. The camera takes over from the current vehicle view as the menus recede. Use the top-left button to pause motion, narration and music together. Press it again to resume, including during the free-view countdown. Tapping the scene also toggles playback. **返回车控** or Escape glides back to your original view and settings.
+Choose **Tour / 自动讲解** for a 101-second drive. The camera moves from your current view to a low tracking shot as the menus recede. In the 20.52-second First Light opening, the car breaks through the mist and passes the camera. The camera then rises above the roof to reveal the cabin for Sound and Light. The opening loads on demand and uses your selected paint color.
+
+Use the top-left button to pause motion, narration and music together. Press it again to resume, including during the free-view countdown. Tapping the scene also toggles playback. **Controls / 返回车控** or Escape returns to your original view and settings.
 
 Drag to orbit, scroll to zoom, or right-drag to pan. On touchscreens, use one finger to orbit and two to pan or pinch. These gestures pause the scene, voice and music. After 10 seconds without input, the drive continues from the same instant as the camera glides back into the shot. Tap to continue sooner. A manual pause stays in effect until you resume.
 

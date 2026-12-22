@@ -1,5 +1,5 @@
 import {desktop} from './desktop.mjs?v=dock3';
-const engine=import('./scene.mjs?v=lakeLight1');
+const engine=import('./scene.mjs?v=firstLightA1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];
@@ -405,4 +405,3 @@ engine.then(({initScene})=>initScene($('viewport'),frame)).then(async api=>{
  await desk.connect(car);
  window.pharosPreview?.ready(car.lake);
 }).catch(err=>{window.pharosPreview?.fail();$('loading').innerHTML='车辆未载入，请检查网络及 WebGL 2。 <a href="" onclick="location.reload();return false">重试</a>';console.error(err)});
-

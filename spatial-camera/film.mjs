@@ -1,7 +1,7 @@
 import * as T from './vendor.mjs?v=r13a';
 import {fastLead} from './fast-charge.mjs?v=dc1';
 import {makeWorld,worldLights} from './locations.mjs?v=r13a';
-import {soundtrack,length} from './score.mjs?v=tour88';
+import {soundtrack,length} from './score.mjs?v=firstLightA1';
 
 const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","CITY / COMFORT","驶入城区，切换到舒适模式。","频繁起步时，动力来得更柔和。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
 const {PI,sin,cos,min,max}=Math,V=T.Vector3,rad=PI/180;
@@ -360,6 +360,90 @@ export function createFilm(engine){
  let rig,ctx,pcm,fetching,live=false,active=false,muted=false,mixBus,position=0,epoch=0;
  let last=-1,width=0,height=0,state,filmFrame,home,entry,returning,session=0;
  const now=()=>performance.now()/1000;
+ let light;
+ const cut='A',offset=20.52-8;
+ let inOpening=false;
+ const layer=()=>document.getElementById('first-light');
+ // No score preroll. Keep the driver's own pose until the shaders are ready,
+ // tuck away the menus, then take the shortest route into the low tracking rig.
+ function enterFromStudio(ticket){
+   size();
+   const from=controlPose(home,viewport,width,height);
+   const x=12.75,y=-.064,z=-.28,reach=Math.hypot(x,y);
+   const target={yaw:Math.atan2(y,x),pitch:Math.atan2(z,reach),r:Math.hypot(reach,z),
+     x:1.91,y:0,z:.66,cx:0,cy:.031,bank:0,span:Math.tan(13.25*rad)*max(1,16/9*height/width)};
+   const duration=.52+.17*Math.abs(turn(from,target))+.08*(from.r<4);
+   const sheet=layer();
+   if(sheet.parentNode!==stage)stage.insertBefore(sheet,root);
+   sheet.style.opacity='0';
+   light.paint(state.paint);
+   light.show(0,cut);
+   return new Promise((resolve,reject)=>{
+     let previous,elapsed=0;
+     function align(at){
+       if(ticket!==session||returning){resolve();return}
+       try{
+         // A slow first shader compile must never consume the camera move.
+         elapsed+=min(50,max(0,at-(previous??at)));
+         previous=at;
+         const u=min(1,elapsed/(1000*duration));
+         size();
+         draw(0,bridge(from,target,u),0,smooth(0,.78,u),0);
+         sheet.style.opacity=String(smooth(1-.146/duration,1,u));
+         if(u>=1)resolve();else requestAnimationFrame(align);
+       }catch(e){reject(e)}
+     }
+     requestAnimationFrame(align);
+   });
+ }
+ // Both cameras use the same physical pose while revealing the seats.
+ // Match the normal tour lens and its angular velocity before the next cut.
+ function cabinPose(t){
+   const q=shotPose(t,width,height);
+   if(t>=9.61)return q;
+   const bridgePose=light.crane(t+offset,width/height),k=smooth(9.17,9.61,t);
+   for(const key of Object.keys(bridgePose))q[key]=mix(bridgePose[key],q[key],k);
+   return q;
+ }
+ function endOpening(){
+   if(joining?.intro)joining=null;
+   light?.hide();if(layer())layer().style.opacity='1';
+   inOpening=false;
+   stage.classList.remove('first-light');
+ }
+ function showOpening(t){
+   size();
+   if(!inOpening){
+     clearLook();
+     moved=false;
+     app.style.setProperty('--retract','1');
+     light.paint(state.paint);
+     stage.classList.add('first-light');
+     root.dataset.chapter='0';
+     if(el('tag').textContent!=='FIRST LIGHT')el('tag').textContent='FIRST LIGHT';
+     last=-1;
+     inOpening=true;
+   }
+   const elapsed=Math.max(0,t+offset);
+   const pose={yaw:0,pitch:0,r:1,focus:1,cx:0,cy:0};
+   let orbit=look?.view;
+   if(joining?.intro){
+     const k=smooth(0,joining.duration,t-joining.at);
+     if(k>=1||elapsed>=joining.until)joining=null;
+     else orbit=Object.fromEntries(Object.entries(pose).map(([key,zero])=>[key,mix(joining.from[key],zero,k)]));
+   }
+   if(!look&&el('tag').textContent!=='FIRST LIGHT')el('tag').textContent='FIRST LIGHT';
+   const frame=light.show(elapsed,cut,undefined,orbit);
+   const reveal=orbit?0:smooth(7.7,8,t);
+   if(reveal>0){
+     rig.draw(8,state,width,height,cabinPose(t),1,11*(t-8));
+   }
+   layer().style.opacity=String(1-reveal);
+   // Bring in the caption shade over the same interval as the roof reveal.
+   root.style.setProperty('--road',String(reveal));
+   el('tag').style.opacity=String(1-reveal);
+   filmFrame={id:0,shot:frame.id,frame:frame.frame,eye:frame.eye,time:t,unfold:0,pose:orbit||pose,paint:state.paint};
+ }
  const idleSeconds=10,contacts=new Map();
  const clamp=(v,lo,hi)=>max(lo,min(v,hi));
  let look=null,joining=null,launching=false,moved=false;
@@ -376,7 +460,7 @@ export function createFilm(engine){
      const resume=live||launching;
      stop();
      const q=filmFrame.pose;
-     const goal={yaw:q.yaw,pitch:q.pitch,r:q.r,cx:q.cx,cy:q.cy,focus:1};
+     const goal={yaw:q.yaw,pitch:q.pitch,r:q.r,cx:q.cx,cy:q.cy,focus:inOpening?q.focus:1};
      look={resume,origin:q,goal,view:{...goal},last:now(),changed:true};
      joining=null;
    }
@@ -384,6 +468,13 @@ export function createFilm(engine){
    return look.goal;
  }
  function rejoin(){
+   if(inOpening){
+     const from={...look.view};
+     from.yaw=Math.atan2(Math.sin(from.yaw),Math.cos(from.yaw));
+     joining={intro:true,from,at:position,duration:.55+.12*Math.abs(from.yaw),
+        until:light.cuts.find(c=>c.id===filmFrame.shot).end/25};
+     look=null;play();return;
+   }
    const from=filmFrame.pose,origin=look.origin;
    const arc=turn(from,origin);
    joining={from,origin,arc,shot:filmFrame.shot,at:position,
@@ -407,7 +498,8 @@ export function createFilm(engine){
    }
    const status=contacts.size?'自由视角':look.resume?
      '自由视角 · '+max(1,Math.ceil(look.deadline-t))+' 秒后继续':'自由视角 · 已暂停';
-   if(changed){
+   if(changed&&inOpening)showOpening(position);
+   else if(changed){
      const aspect=max(1,1.67*height/width);
      size();
      const scale=max(1,1.67*height/width)/aspect;
@@ -421,6 +513,14 @@ export function createFilm(engine){
  }
  function changeView(dx,dy,pan,zoom=0){
    const q=inspect(),id=filmFrame.id;
+   if(inOpening){
+     const rate=3.6/max(480,min(width,height));
+     if(pan){q.cx=clamp(q.cx+dx/width,-.28,.28);q.cy=clamp(q.cy+dy/height,-.28,.28)}
+     else {q.yaw-=dx*rate;q.pitch=clamp(q.pitch+dy*rate,-1.3,1.4)}
+     q.r=clamp(q.r*Math.exp(zoom),.68,1.9);
+     q.focus*=Math.exp(-Math.hypot(dx*rate,dy*rate,zoom)*3.2);
+     return;
+   }
    const station=id>=7&&id<=9;
    if(pan){
      q.cx=clamp(q.cx+dx/width,-.35,.35);
@@ -509,8 +609,10 @@ export function createFilm(engine){
    root.style.setProperty('--road',amount);
  }
  function show(t){
+   if(t<8){showOpening(t);return}
+   if(inOpening)endOpening();
    size();
-   const target=shotPose(t,width,height),origin=controlPose(home,viewport,width,height);
+   const target=cabinPose(t),origin=controlPose(home,viewport,width,height);
    const returnAt=length-2.45;
    const incoming=min(1,t/entry),outgoing=smooth(returnAt,length,t);
    if(t<entry){
@@ -536,25 +638,44 @@ export function createFilm(engine){
  }
  function play(){
    if(!active||live||returning||look)return;
-   if(position>=length)position=0;
+   if(position>=length)position=-offset;
    ctx?.resume().catch(()=>{});
-   if(ctx?.state==='running')mixBus=soundtrack(ctx,pcm,position,muted);
+   if(ctx?.state==='running'){
+     if(position<8){
+       const bus=light.audio(ctx,Math.max(0,position+offset),cut,muted);
+       // Schedule the guide on the very same Web Audio clock, ahead of the
+       // visual handoff. Never freeze the last shot waiting for a new source.
+       let next=null;
+       mixBus={
+         time(){
+           const t=bus.time()-offset;
+           if(!next&&t>=7.70){
+             next=soundtrack(ctx,pcm,max(t,8),muted,false,ctx.currentTime+max(0,8-t));
+           }
+           return t;
+         },
+         stop(){bus.stop();next?.stop()},
+         mute(b){bus.mute(b);next?.mute(b)}
+       };
+     }else mixBus=soundtrack(ctx,pcm,position,muted);
+   }
    epoch=now();setPlaying(true);
  }
  function seek(t){
    if(!active||launching||returning)return;
-   const was=live||look?.resume;clearLook();stop();position=min(length-.01,max(0,t));show(position);if(was)play();
+   const was=live||look?.resume;clearLook();stop();position=min(length-.01,max(-offset,t));show(position);if(was)play();
  }
  function finish(){
    if(!active)return;
    clearLook();stop();active=false;preparing(false);session++;last=-1;returning=null;
-   rig?.finish();root.hidden=true;app.classList.remove('guiding');app.style.removeProperty('--retract');
+   endOpening();rig?.finish();root.hidden=true;app.classList.remove('guiding');app.style.removeProperty('--retract');
    for(const node of ui)node.inert=home.inert.get(node);
    canvas.style.top=canvas.style.height=canvas.style.clipPath=canvas.style.maskImage='';
    engine.restore(home);document.getElementById('tour').focus({preventScroll:true});
  }
  function close(){
    if(!active||returning)return;
+   if(launching){finish();return}
    // Capture the last displayed pose, even halfway through entry or X-ray.
    const from=filmFrame;
    clearLook();
@@ -593,12 +714,15 @@ export function createFilm(engine){
    if(active)return;
    const ticket=++session;
    home=engine.capture();home.inert=new Map(ui.map(node=>[node,node.inert]));
-   active=true;preparing(true);state=options;position=width=height=0;filmFrame=null;
+   active=true;preparing(true);state=options;position=-offset;width=height=0;filmFrame=null;
    playback.disabled=false;root.removeAttribute('data-paused');
    try{
      try{ctx??=new AudioContext()}catch{}
      const sound=ctx?.resume().catch(()=>{});
-     const voice=load();
+     const voice=load(),prepared=import('./first-light/first-light.mjs?v=firstLightA1').then(({firstLight})=>{
+       light=firstLight;
+       return light.prepare(ctx);
+     });
      const first=!rig;
      rig??=production(engine,lighting,beacon);rig.start();
      entry=2.14+Math.abs(turn(home.pose,shotPose(0,1,1)))*.47;
@@ -610,14 +734,18 @@ export function createFilm(engine){
        size();
        const box=renderer.getScissor(new T.Vector4()),scissor=renderer.getScissorTest();
        renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
-       try{rig.draw(60,state,width,height,shotPose(60,width,height),1,0)}
+       try{
+         for(const at of [60,8])rig.draw(at,state,width,height,shotPose(at,width,height),1,0);
+       }
        finally{renderer.setScissor(box);renderer.setScissorTest(scissor)}
      }
-     show(0);
+     size();
+     draw(0,controlPose(home,viewport,width,height),0,0,0);
      const ready=Promise.all([sound,voice]);
      const audioReady=Promise.race([ready,new Promise(resolve=>setTimeout(resolve,550))]);
-     Promise.all([audioReady,waitForFirstFrame(ticket)]).then(()=>{
+     Promise.all([prepared,audioReady,waitForFirstFrame(ticket)]).then(()=>ticket===session?enterFromStudio(ticket):undefined).then(()=>{
        if(ticket!==session||returning)return;
+       show(position);
        preparing(false);
        if(!document.hidden)play();
        else stop();
@@ -628,11 +756,14 @@ export function createFilm(engine){
            delete root.dataset.silent;if(live)seek(current());
          });
        }else delete root.dataset.silent;
+     }).catch(err=>{
+       if(ticket!==session)return;
+       console.error(err);finish();
      });
    }catch(err){console.error(err);finish()}
  }
  function tick(){
-   if(!active)return;
+   if(!active||launching)return;
    if(returning){
      const {from,start,duration,speed}=returning;
      const u=min(1,(now()-start)/duration);
@@ -715,7 +846,7 @@ export function createFilm(engine){
    if(!document.hidden)activity();
  });
  window.addEventListener('pagehide',finish);
- return {open,close,tick,seek,toggle,get active(){return active},
-   info:()=>({...filmFrame,wheels:engine.model.userData.wheelCheck?.(),active,playing:live,muted,voiceSeconds:pcm?.duration,voice:!!pcm,time:current(),returning:!!returning,
+ return {open,close,tick,seek:t=>seek(t-offset),toggle,get active(){return active},
+   info:()=>({...filmFrame,wheels:engine.model.userData.wheelCheck?.(),active,playing:live,muted,voiceSeconds:pcm?.duration,voice:!!pcm,version:cut,duration:length+offset,inOpening,time:current()+offset,returning:!!returning,
      inspecting:!!look,rejoining:!!joining,idleRemaining:look?.resume&&!contacts.size?max(0,look.deadline-now()):null})};
 }

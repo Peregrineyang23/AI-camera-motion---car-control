@@ -87,9 +87,9 @@ export function score(ctx,dest){
    }
  };
 }
-export function soundtrack(ctx,buffer,time,muted=false,offline=false){
+export function soundtrack(ctx,buffer,time,muted=false,offline=false,startAt){
  const bus=ctx.createGain(),music=ctx.createGain(),voice=ctx.createBufferSource();
- const clock=offline?0:ctx.currentTime+.034;
+ const clock=offline?0:(startAt??ctx.currentTime+.034);
  const master=ctx.createGain();
  master.gain.value=muted?0:1;master.connect(ctx.destination);bus.connect(master);
  bus.gain.setValueAtTime(0,clock);

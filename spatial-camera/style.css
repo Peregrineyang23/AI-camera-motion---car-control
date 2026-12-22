@@ -804,3 +804,9 @@ nav{gap:.28rem}
  #lake-overlay .zone-panel{padding-block:6px;gap:2px}
  #lake-overlay .temp-control{padding:0}
 }
+
+.stage #first-light canvas{width:100%!important;height:100%!important}
+#app.guiding .stage.first-light{cursor:default}
+.first-light .film-label,.first-light .film-words{display:none}
+.first-light .film-tag:before{display:none}
+.first-light .film-tools{text-shadow:0 1px 7px #000b}
