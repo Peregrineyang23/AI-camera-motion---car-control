@@ -15,7 +15,7 @@ Choose the car icon to enter [driving controls](https://sarart.top/spatial-camer
 
 Use [sound](https://sarart.top/spatial-camera/#sound) to move the listening position. Change the [cabin lighting](https://sarart.top/spatial-camera/#ambient) or explore [driver assistance](https://sarart.top/spatial-camera/#assist) in a lane and following-distance simulation. Preferences stay in this browser. None of these controls connect to a vehicle.
 
-Choose **Tour / 自动讲解** for a 101-second drive. The camera moves from your current view to a low tracking shot as the menus recede. In the 20.52-second First Light opening, the car breaks through the mist and passes the camera. The camera then rises above the roof to reveal the cabin for Sound and Light. The opening loads on demand and uses your selected paint color.
+Choose **Tour / 自动讲解** for a 113-second drive. First Light follows the car out of the mist and over its roof. Sound and Light reveals the sound field inside the cabin. The camera rises above the car again as the salt flat gives way to a meadow. Nine shots pass the white poplars and wildflowers in 18 seconds. The last tracking shot lines up with the lane markings in Driver Assist. The tour loads on demand and keeps the selected paint color.
 
 Use the top-left button to pause motion, narration and music together. Press it again to resume, including during the free-view countdown. Tapping the scene also toggles playback. **Controls / 返回车控** or Escape returns to your original view and settings.
 
@@ -23,7 +23,7 @@ Drag to orbit, scroll to zoom, or right-drag to pan. On touchscreens, use one fi
 
 The studio uses an HDR light tent. Six additional HDR probes capture the virtual locations, including tunnel strips and city windows. The renderer blends studio and location reflections during entry and return. An offline ray bake supplies ambient visibility, overhead visibility and a body height map for wheel wells and lower bodywork. The data is specific to the included model.
 
-Twenty-five shots in twelve chapters follow the car from sunrise through a cabin cutaway, a city, a tunnel, the coast and a charging bay. The transparent battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the journey on the original vehicle canvas while Web Audio plays the English narration and generates the score. The controls and subtitles are in Chinese.
+The drive continues through a tunnel, along the coast and into a charging bay. The battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the scenes live. One audio track keeps the English narration and music synchronized during a seek or a change of chapter. If the audio device is interrupted, the tour continues with subtitles and rejoins the audio when the device resumes.
 
 Click **PHAROS** in the upper left to return from any of the four projects, including the immersive vehicle view and the full-screen street preview.
 

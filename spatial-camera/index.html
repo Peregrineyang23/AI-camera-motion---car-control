@@ -36,7 +36,7 @@ if(!location.hash||location.hash==='#launcher'){
     '车辆加载失败，请启用 WebGL 2 后刷新。':'Could not load the vehicle. Enable WebGL 2 and refresh.',
     '车辆未载入，请检查网络及 WebGL 2。':'Check your connection and WebGL 2 support.',
     '车控界面载入失败。':'Could not load the controls.','重试':'Retry',
-    '循光而行 · 约 101 秒实时讲解':'Follow the light · 101-second live 3D tour',
+    '循光而行 · 约 113 秒实时讲解':'Follow the light · 113-second live 3D tour',
     '自动讲解':'Tour','视角回正':'Reset view','演示':'Demo','停止':'Stop','准备场景…':'Loading…',
     '收起菜单':'Hide controls','展开菜单':'Show controls','自由视角':'Free view',
     '自动构图中':'Framing…','拖动环视 · 滚轮缩放':'Drag to orbit · Scroll to zoom',
@@ -129,8 +129,8 @@ if(!location.hash||location.hash==='#launcher'){
     "从出发到回家，电能去了哪里？":"From here to home, where does the energy go?",
     "把声音的中心移向驾驶席。":"Move the sound towards the driver.",
     "一束柔光，沿着座舱延伸。":"A ribbon of light wraps around the cabin.",
-    "驶入城区，切换到舒适模式。":"In the city, switch to Comfort mode.",
-    "频繁起步时，动力来得更柔和。":"In stop-and-go traffic, every start feels smoother.",
+    "切换至舒适模式。":"Switch to Comfort mode.",
+    "每次起步都更平顺。":"Every start feels smoother.",
     "蓝色线条标出当前车道。":"The blue lines trace your lane.",
     "选择跟车距离，驾驶时始终保持专注。":"Choose a following gap. Stay alert.",
     "光影交错，切换到运动模式。":"As the lights race by, switch to Sport.",
@@ -336,15 +336,15 @@ if(!location.hash||location.hash==='#launcher'){
 <title>PHAROS · Model 3 ｜ 车辆控制</title>
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
-<link rel="stylesheet" href="./style.css?v=firstLightA1">
-<link rel="modulepreload" href="./app.mjs?v=firstLightA1" fetchpriority="high">
+<link rel="stylesheet" href="./style.css?v=comfortC1">
+<link rel="modulepreload" href="./app.mjs?v=comfortC1" fetchpriority="high">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
-<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="./guide.mp3?v=tour88">
+
 </head>
 <body>
-<div id="app" class="booting" data-mode="sport">
+<div id="app" data-first-light="C" class="booting" data-mode="sport">
   <header>
     <div class="cluster"><a class="ph-home" href="../" title="返回 PHAROS">PHAROS</a><button id="lake-home" aria-label="Home" type="button"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M3 10.4 12 3l9 7.4V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></button><span class="divider"></span><strong id="time">10:24</strong><span class="divider"></span><span id="temperature-readout"><i data-i="sun"></i> 24°</span></div>
     <div class="brand"><i data-i="car-front"></i><button id="model3" type="button" data-studio="./studio.html" aria-label="Model 3" aria-description="Hold for 3 seconds to open the model inspector">Model 3</button><span class="divider"></span><span id="park-symbol">P</span><span id="status">驻车</span></div>
@@ -373,7 +373,7 @@ if(!location.hash||location.hash==='#launcher'){
       </div>
       <div id="fx"></div>
       <div class="toolbar">
-        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 约 101 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
+        <div class="cameraTools"><button id="tour" disabled title="循光而行 · 约 113 秒实时讲解"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg><span id="tourText">自动讲解</span></button><button id="reset"><i data-i="rotate-3d"></i>视角回正</button><button id="auto"><i data-i="play"></i>演示</button><button id="expand" aria-label="收起菜单" aria-pressed="false"><i data-i="maximize2"></i></button></div>
         <span id="hint">拖动环视 · 滚轮缩放</span>
       </div>
     </section>
@@ -945,7 +945,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=firstLightA1"
+<script type="module" src="./app.mjs?v=comfortC1"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

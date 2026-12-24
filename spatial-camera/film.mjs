@@ -1,9 +1,9 @@
 import * as T from './vendor.mjs?v=r13a';
 import {fastLead} from './fast-charge.mjs?v=dc1';
-import {makeWorld,worldLights} from './locations.mjs?v=r13a';
-import {soundtrack,length} from './score.mjs?v=firstLightA1';
+import {makeWorld,worldLights} from './locations.mjs?v=comfortC1';
+const length=88;
 
-const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","CITY / COMFORT","驶入城区，切换到舒适模式。","频繁起步时，动力来得更柔和。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
+const chapters=[["晨光启程","FIRST LIGHT","清晨，第一束光掠过车身。","从出发到回家，电能去了哪里？"],["声与光","SOUND / LIGHT","把声音的中心移向驾驶席。","一束柔光，沿着座舱延伸。"],["舒适模式","MEADOW / COMFORT","切换至舒适模式。","每次起步都更平顺。"],["辅助驾驶","DRIVER ASSIST","蓝色线条标出当前车道。","选择跟车距离，驾驶时始终保持专注。"],["运动模式","TUNNEL / SPORT","光影交错，切换到运动模式。","同样的踏板动作，动力响应更快。"],["节能模式","COAST / ECO","沿着海岸，保持匀速。","节能模式让加速更温和，减少能耗。"],["能量回收","ENERGY RECOVERY","松开加速踏板，电机开始发电。","回收强度越高，减速感越明显。"],["即插即充","PLUG IN","抵达车位，接上左后方的充电口。","选择即插即充，电能随即流入电池。"],["充电上限","BATTERY / LIMIT","透过车身，看底盘里的电池。","电量达到设定的上限，充电就会停止。"],["预约充电","SCHEDULE","想晚一点开始？选择预约充电。","这里设定的是开始时间，并非充满的时间。"],["整装待发","NEXT JOURNEY","何时开始，充到多少，都由你决定。","下一程，准备出发。"]];
 const {PI,sin,cos,min,max}=Math,V=T.Vector3,rad=PI/180;
 const mix=(a,b,u)=>a+(b-a)*u;
 function smooth(a,b,t){const x=max(0,min(1,(t-a)/(b-a)));return x*x*(3-2*x)}
@@ -360,8 +360,17 @@ export function createFilm(engine){
  let rig,ctx,pcm,fetching,live=false,active=false,muted=false,mixBus,position=0,epoch=0;
  let last=-1,width=0,height=0,state,filmFrame,home,entry,returning,session=0;
  const now=()=>performance.now()/1000;
- let light;
- const cut='A',offset=20.52-8;
+ let light=globalThis.firstLight;
+ const cut='C',city=24,offset=20.52+8/3+8+18-city;
+ const coast=2.12;
+ // The approaching scene travels at 9 m/s. Begin at the incoming 18 m/s,
+ // easing onto the nearest integer wheel revolution before rejoining the rig.
+ function extraTravel(s,angle){
+   const wheel=2*Math.PI*.336,phase=angle*.336-144;
+   const delta=phase-Math.round((phase+9*coast/2)/wheel)*wheel;
+   const u=clamp(s/coast,0,1);
+   return delta+9*coast*(u-u*u*u+.5*u*u*u*u)-(delta+9*coast/2)*u*u*u*(10-15*u+6*u*u);
+ }
  let inOpening=false;
  const layer=()=>document.getElementById('first-light');
  // No score preroll. Keep the driver's own pose until the shaders are ready,
@@ -375,7 +384,7 @@ export function createFilm(engine){
    const duration=.52+.17*Math.abs(turn(from,target))+.08*(from.r<4);
    const sheet=layer();
    if(sheet.parentNode!==stage)stage.insertBefore(sheet,root);
-   sheet.style.opacity='0';
+   sheet.style.opacity='0';sheet.style.maskImage='none';
    light.paint(state.paint);
    light.show(0,cut);
    return new Promise((resolve,reject)=>{
@@ -396,18 +405,52 @@ export function createFilm(engine){
      requestAnimationFrame(align);
    });
  }
- // Both cameras use the same physical pose while revealing the seats.
- // Match the normal tour lens and its angular velocity before the next cut.
- function cabinPose(t){
-   const q=shotPose(t,width,height);
-   if(t>=9.61)return q;
-   const bridgePose=light.crane(t+offset,width/height),k=smooth(9.17,9.61,t);
-   for(const key of Object.keys(bridgePose))q[key]=mix(bridgePose[key],q[key],k);
-   return q;
+ // The three cues follow the existing English performance. On request
+ // they supply subtitles for the clean opening without reusing old lines.
+ const introWords=[
+   [1.30,4.61,'Before sunrise, two beams cut through the mist.','天还没亮，两束车灯划开薄雾。'],
+   [8,9.96,'You feel the road through the wheel.','透过方向盘，能感觉到路面的起伏。'],
+   [15,18.27,'It’s quiet enough to hear every note.','车里很静，每个音符都听得清。']
+ ];
+ function openingTitles(t,elapsed){
+   const id=t>=6?2:+(t>=-2),local=t-(id===2?6:-2),line=chapters[id];
+   const zh=document.documentElement.lang.startsWith('zh');
+   if(last!==id){
+     root.dataset.chapter=id;
+     root.querySelector('h2').textContent=line[0];
+     last=id;
+   }
+   if(!look&&el('tag').textContent!==line[1])el('tag').textContent=line[1];
+   const fade=smooth(0,.44,local)*(id===2?1-smooth(16.98,17.45,local):1-smooth(7.72,8,local));
+   el('label').style.opacity=String(fade);
+   el('tag').style.opacity=String(look||!id?1:fade);
+   root.style.setProperty('--road',String(smooth(-.42,.33,local)*(.48+.52*smooth(7.51,8,local))));
+   const words=el('words');
+   if(id===2){
+     const first=local<7.5;
+     const a=first?1.6:9.4,b=first?3.225:11.116;
+     const phrase=zh?line[first?2:3]:(first?'Switch to Comfort mode.':'Every start feels smoother.');
+     if(words.textContent!==phrase)words.textContent=phrase;
+     words.style.opacity=String(smooth(a-.16,a+.05,local)*(1-smooth(b,b+.36,local)));
+     const reading=zh?'平顺起步':'Smooth starts';
+     if(el('readout').textContent!==reading)el('readout').textContent=reading;
+   }else if(id){
+     const readout=local<4?(zh?'全车均衡  →  主驾':'Cabin → Driver'):(zh?'内饰氛围灯  ·  冰蓝':'Ambient light · Ice blue');
+     if(el('readout').textContent!==readout)el('readout').textContent=readout;
+     const phrase=line[local<4?2:3];
+     if((globalThis.pharosLanguage?.original(words)??words.textContent)!==phrase)words.textContent=phrase;
+     words.style.opacity=String(smooth(.16,.48,local%4)*(1-smooth(3.76,4,local%4)));
+   }else{
+     const cue=(muted||root.hasAttribute('data-silent'))&&introWords.find(([a,b])=>elapsed>=a-.12&&elapsed<b+.23);
+     const phrase=cue?cue[zh?3:2]:'';
+     if(words.textContent!==phrase)words.textContent=phrase;
+     words.style.opacity=String(cue?smooth(cue[0]-.12,cue[0]+.1,elapsed)*(1-smooth(cue[1],cue[1]+.23,elapsed)):0);
+   }
+   return id;
  }
  function endOpening(){
    if(joining?.intro)joining=null;
-   light?.hide();if(layer())layer().style.opacity='1';
+   light?.hide();if(layer()){layer().style.opacity='1';layer().style.maskImage='none'}
    inOpening=false;
    stage.classList.remove('first-light');
  }
@@ -419,8 +462,6 @@ export function createFilm(engine){
      app.style.setProperty('--retract','1');
      light.paint(state.paint);
      stage.classList.add('first-light');
-     root.dataset.chapter='0';
-     if(el('tag').textContent!=='FIRST LIGHT')el('tag').textContent='FIRST LIGHT';
      last=-1;
      inOpening=true;
    }
@@ -432,17 +473,21 @@ export function createFilm(engine){
      if(k>=1||elapsed>=joining.until)joining=null;
      else orbit=Object.fromEntries(Object.entries(pose).map(([key,zero])=>[key,mix(joining.from[key],zero,k)]));
    }
-   if(!look&&el('tag').textContent!=='FIRST LIGHT')el('tag').textContent='FIRST LIGHT';
    const frame=light.show(elapsed,cut,undefined,orbit);
-   const reveal=orbit?0:smooth(7.7,8,t);
-   if(reveal>0){
-     rig.draw(8,state,width,height,cabinPose(t),1,11*(t-8));
+   // The lane markings arrive first. Keep both 3D chassis registered while
+   // the new horizon replaces the meadow from the vanishing point outward.
+   const u=clamp(1+(t-city)/.88,0,1);
+   let mask='none';
+   if(u>0){
+     const s=t-city, landing=frame.join.angle-18*s/.336;
+     rig.draw(t,state,width,height,frame.join.pose,1,extraTravel(0,landing)+9*s);
+     const r=u*155, opacity=1-min(1,u*4.8);
+     mask='radial-gradient(ellipse at '+(40-u*8)+'% 29%,rgba(0,0,0,'+opacity+') '+max(0,r-45)+'%,black '+(r+5)+'%)';
    }
-   layer().style.opacity=String(1-reveal);
-   // Bring in the caption shade over the same interval as the roof reveal.
-   root.style.setProperty('--road',String(reveal));
-   el('tag').style.opacity=String(1-reveal);
-   filmFrame={id:0,shot:frame.id,frame:frame.frame,eye:frame.eye,time:t,unfold:0,pose:orbit||pose,paint:state.paint};
+   layer().style.maskImage=mask;
+   layer().style.opacity='1';
+   const id=openingTitles(t,elapsed);
+   filmFrame={id,shot:frame.id,frame:frame.frame,eye:frame.eye,time:t,unfold:0,pose:orbit||pose,paint:state.paint};
  }
  const idleSeconds=10,contacts=new Map();
  const clamp=(v,lo,hi)=>max(lo,min(v,hi));
@@ -472,7 +517,7 @@ export function createFilm(engine){
      const from={...look.view};
      from.yaw=Math.atan2(Math.sin(from.yaw),Math.cos(from.yaw));
      joining={intro:true,from,at:position,duration:.55+.12*Math.abs(from.yaw),
-        until:light.cuts.find(c=>c.id===filmFrame.shot).end/25};
+        until:(light.cuts.find(c=>c.id===filmFrame.shot)?.end??light.duration*25)/25};
      look=null;play();return;
    }
    const from=filmFrame.pose,origin=look.origin;
@@ -542,20 +587,20 @@ export function createFilm(engine){
  async function downloadVoice(){
    for(let n=0;n<3;n++){
      try{
-       const r=await fetch('./guide.mp3?v=tour88'+(n?'&retry='+n:''),{priority:'high'});
+       const r=await fetch('./guide.mp3?v=comfortC1'+(n?'&retry='+n:''),{priority:'high'});
        if(!r.ok)throw Error('Voice asset');
        const data=await r.arrayBuffer();
-       if(data.byteLength===1057052)return data;
+       if(data.byteLength>0)return data;
      }catch{}
      await new Promise(done=>setTimeout(done,500*(n+1)));
    }
    return null;
  }
- let prepared=downloadVoice();
+ let prepared=Promise.resolve(null);
  function load(){
    if(!ctx)return Promise.resolve(null);
    if(!fetching)fetching=prepared.then(bytes=>bytes||downloadVoice())
-     .then(data=>ctx.decodeAudioData(data)).then(b=>pcm=b)
+     .then(data=>ctx.decodeAudioData(data)).then(b=>{if(Math.abs(b.duration-(length+offset))>.1)throw Error('Wrong tour mix');return pcm=b})
      .catch(()=>{fetching=null;prepared=Promise.resolve(null);return null});
    return fetching;
  }
@@ -609,10 +654,15 @@ export function createFilm(engine){
    root.style.setProperty('--road',amount);
  }
  function show(t){
-   if(t<8){showOpening(t);return}
+   if(t<city){showOpening(t);return}
    if(inOpening)endOpening();
    size();
-   const target=cabinPose(t),origin=controlPose(home,viewport,width,height);
+   if(t<city+coast){
+     const start=light.anchor(width/height),s=t-city;
+     draw(t,bridge(start.pose,shotPose(t,width,height),s/coast),1,1,1,extraTravel(s,start.angle));
+     return;
+   }
+   const target=shotPose(t,width,height),origin=controlPose(home,viewport,width,height);
    const returnAt=length-2.45;
    const incoming=min(1,t/entry),outgoing=smooth(returnAt,length,t);
    if(t<entry){
@@ -621,7 +671,31 @@ export function createFilm(engine){
      draw(t,bridge(target,origin,(t-returnAt)/(length-returnAt)),1-outgoing,1-smooth(length-.95,length,t),1-smooth(length-1.45,length-.88,t));
    }else draw(t,target,1,1,1);
  }
- function current(){return live?min(length,mixBus?mixBus.time():position+now()-epoch):position}
+
+ let lastSample,advancedAt,stalledAt;
+ function startTrack(at){
+   lastSample=at;advancedAt=now();stalledAt=ctx?.currentTime;
+   if(ctx?.state!=='running'||!pcm){root.dataset.silent='true';return}
+   const bus=light.audio(ctx,max(0,at+offset),pcm,muted);
+   mixBus={time:()=>bus.time()-offset,stop:bus.stop,mute:bus.mute};
+   delete root.dataset.silent;
+ }
+ // If the output device is interrupted, stay on the last displayed frame's
+ // time base. Rejoin once the device actually renders samples again.
+ function current(){
+   if(!live)return position;
+   const clock=now();
+   if(mixBus){
+     const value=min(length,mixBus.time());
+     if(value>lastSample){lastSample=value;advancedAt=clock}
+     if(clock-advancedAt<.32)return lastSample;
+     mixBus.stop();mixBus=null;position=lastSample;epoch=clock;
+     stalledAt=ctx.currentTime;root.dataset.silent='true';
+   }
+   const t=min(length,position+clock-epoch);
+   if(pcm&&ctx?.state==='running'&&ctx.currentTime>stalledAt+.015&&t<length)startTrack(t);
+   return t;
+ }
  function setPlaying(playing){
    live=playing;
    const label=playing?'暂停':'播放';
@@ -640,25 +714,7 @@ export function createFilm(engine){
    if(!active||live||returning||look)return;
    if(position>=length)position=-offset;
    ctx?.resume().catch(()=>{});
-   if(ctx?.state==='running'){
-     if(position<8){
-       const bus=light.audio(ctx,Math.max(0,position+offset),cut,muted);
-       // Schedule the guide on the very same Web Audio clock, ahead of the
-       // visual handoff. Never freeze the last shot waiting for a new source.
-       let next=null;
-       mixBus={
-         time(){
-           const t=bus.time()-offset;
-           if(!next&&t>=7.70){
-             next=soundtrack(ctx,pcm,max(t,8),muted,false,ctx.currentTime+max(0,8-t));
-           }
-           return t;
-         },
-         stop(){bus.stop();next?.stop()},
-         mute(b){bus.mute(b);next?.mute(b)}
-       };
-     }else mixBus=soundtrack(ctx,pcm,position,muted);
-   }
+   startTrack(position);
    epoch=now();setPlaying(true);
  }
  function seek(t){
@@ -719,9 +775,9 @@ export function createFilm(engine){
    try{
      try{ctx??=new AudioContext()}catch{}
      const sound=ctx?.resume().catch(()=>{});
-     const voice=load(),prepared=import('./first-light/first-light.mjs?v=firstLightA1').then(({firstLight})=>{
-       light=firstLight;
-       return light.prepare(ctx);
+     const voice=load(),opening=import('./first-light/comfort.mjs?v=comfortC1').then(()=>{
+       light=globalThis.firstLight;
+       return light.prepare();
      });
      const first=!rig;
      rig??=production(engine,lighting,beacon);rig.start();
@@ -735,15 +791,15 @@ export function createFilm(engine){
        const box=renderer.getScissor(new T.Vector4()),scissor=renderer.getScissorTest();
        renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
        try{
-         for(const at of [60,8])rig.draw(at,state,width,height,shotPose(at,width,height),1,0);
+         for(const at of [60,24.8])rig.draw(at,state,width,height,shotPose(at,width,height),1,0);
        }
        finally{renderer.setScissor(box);renderer.setScissorTest(scissor)}
      }
      size();
      draw(0,controlPose(home,viewport,width,height),0,0,0);
      const ready=Promise.all([sound,voice]);
-     const audioReady=Promise.race([ready,new Promise(resolve=>setTimeout(resolve,550))]);
-     Promise.all([prepared,audioReady,waitForFirstFrame(ticket)]).then(()=>ticket===session?enterFromStudio(ticket):undefined).then(()=>{
+     const audioReady=Promise.race([ready,new Promise(resolve=>setTimeout(resolve,7000))]);
+     Promise.all([opening,audioReady,waitForFirstFrame(ticket)]).then(()=>ticket===session?enterFromStudio(ticket):undefined).then(()=>{
        if(ticket!==session||returning)return;
        show(position);
        preparing(false);
@@ -753,7 +809,7 @@ export function createFilm(engine){
          root.dataset.silent='true';
          ready.then(()=>{
            if(ticket!==session||returning||!pcm||ctx?.state!=='running')return;
-           delete root.dataset.silent;if(live)seek(current());
+           if(live)current();else delete root.dataset.silent;
          });
        }else delete root.dataset.silent;
      }).catch(err=>{
@@ -791,6 +847,7 @@ export function createFilm(engine){
  el('mute').onclick=()=>{
    activity();
    muted=!muted;mixBus?.mute(muted);
+   if(inOpening&&!live)openingTitles(position,position+offset);
    el('mute').innerHTML=icon(muted?'quiet':'sound');
    el('mute').setAttribute('aria-label',muted?'打开声音':'静音');
  };

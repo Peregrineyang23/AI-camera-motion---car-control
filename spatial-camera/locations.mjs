@@ -37,11 +37,11 @@ export function makeWorld(scene){
     float h=max(0.,ray.z),s=max(0.,dot(ray,sun));
     vec2 uv=ray.xy*vec2(1.,.7)/max(.065,h+.06);
     float cloud=fbm(uv*vec2(1.55,4.)+time*.008);
-    col=mix(mist,sky,1.-exp(-h*4.1));
+    col=mix(mist,sky,1.-exp(-h*6.2));
     col=mix(col,mix(rim,vec3(.85),.14),smoothstep(.5,.83,cloud)*.36*smoothstep(.015,.19,h));
     col+=rim*(.36*pow(s,14.)+.43*pow(s,245.)+.62*pow(s,1800.));
     col+=vec3(1.,.92,.68)*4.*smoothstep(.99975,.99982,s);
-    if(mode<1.5&&ray.z<.22){
+    if(mode<.5&&ray.z<.22){
       for(int i=0;i<3;i++){
         float j=float(i),peak=fbm(ray.xy*(7.+4.*j)+vec2(17.*j,3.));
         float m=(.025+peak*.17)*(1.-.27*j)*(.32+.68*(1.-pow(s,8.)));
@@ -91,7 +91,7 @@ export function makeWorld(scene){
       col+=vec3(.17,.32,.39)*smoothstep(1.9,3.,P.x)*exp(-abs(lane-.78)*1.5)*exp(-abs(P.x-3.)*.4);
       col+=vec3(.46,.018,.004)*smoothstep(1.9,2.65,-P.x)*exp(-abs(lane-.82)*3.)*exp(-abs(P.x+2.)*.95);
     }
-    col=mix(col,mist,smoothstep(36.,190.,d));
+    col=mix(col,mist,smoothstep(28.,142.,d));
  `),0,0,-.004);
  const city=new T.Group(),tunnel=new T.Group(),bridge=new T.Group(),dock=new T.Group();
  scene.add(city,tunnel,bridge,dock);
@@ -191,7 +191,7 @@ export function makeWorld(scene){
  scene.add(hemi,key,edge,lamp);
  const presets=[
    [0x344872,0xffbc8d,0xff974d,.97,1.46,.86], // first light
-   [0x1c6991,0x9ad9e6,0xffe7be,1.05,2.28,1.28],
+   [0x4784bf,0xefdfd9,0xffedc3,1.05,2.28,1.28],
    [0x041026,0x081128,0xff4419,.76,.25,.18],
    [0x0d1941,0x39547c,0xff8461,.68,.58,.32],
    [0x01050d,0x051c31,0x8ceeff,.92,1,.45]

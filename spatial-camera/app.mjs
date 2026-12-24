@@ -1,5 +1,5 @@
 import {desktop} from './desktop.mjs?v=dock3';
-const engine=import('./scene.mjs?v=firstLightA1');
+const engine=import('./scene.mjs?v=comfortC1');
 import {panelTools,preferences,view,stopSound} from './panel.mjs?v=tour88';
 const names={drive:'整车前侧',sport:'右向低机位',eco:'斜俯后侧',ride:'悬架侧面',charge:'左后充电口',front:'前灯与车头',rear:'车尾',fl:'左前轮',fr:'右前轮',rl:'左后轮',rr:'右后轮',roof:'全景车顶',left:'左侧车身',right:'右侧车身'};
 const wheelKeys=['fl','fr','rl','rr'];

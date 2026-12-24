@@ -52,6 +52,8 @@ export function makeRoad(scene,model){
    const mesh=new T.Mesh(obj.geometry,mat);
    mesh.matrixAutoUpdate=false;mesh.matrix.copy(obj.matrixWorld);gap.add(mesh);
  });
+ const visibleCar=[paint,pane,trim,red,lamp];
+ for(const m of visibleCar)m.transparent=true;
  const track=plane(gap,0,0,4.26,1.68,0x091629,.37,.035);
  track.renderOrder=0;
  gap.scale.setScalar(.91);
@@ -61,7 +63,11 @@ export function makeRoad(scene,model){
    rig.visible=k>.002;if(!rig.visible)return;
    path.visible=gap.visible=s.assistMode>0;lanes.visible=s.assistMode===2;
    gap.position.x=6.78+s.gap*.79;
-   gap.scale.setScalar(.91*(.83+.17*k));
+   gap.scale.setScalar(.91);
+   const u=Math.max(0,Math.min(1,(k-.66)/.34));
+   gap.visible=gap.visible&&u>.001;
+   path.visible=path.visible&&u>.001;
+   for(const m of visibleCar)m.opacity=u*u*(3-2*u);
    spacers.forEach((o,i)=>o.visible=i<=s.gap);
    for(const [o,a] of parts)o.material.opacity=k*a;
    const dist=t*(s.assistMode?s.setSpeed:50)*.075;

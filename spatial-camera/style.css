@@ -807,6 +807,7 @@ nav{gap:.28rem}
 
 .stage #first-light canvas{width:100%!important;height:100%!important}
 #app.guiding .stage.first-light{cursor:default}
-.first-light .film-label,.first-light .film-words{display:none}
-.first-light .film-tag:before{display:none}
+.first-light .guidance[data-chapter="0"] .film-label{display:none}
+.first-light .guidance[data-chapter="0"] .film-tag:before{display:none}
+.first-light .guidance[data-chapter="1"] .film-readout{color:#b4edff}
 .first-light .film-tools{text-shadow:0 1px 7px #000b}

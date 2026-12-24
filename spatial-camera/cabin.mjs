@@ -1,6 +1,6 @@
 import * as T from './vendor.mjs?v=r13a';
 import {RoundedBoxGeometry} from './vendor.mjs?v=r13a';
-import {makeRoad} from './guidance.mjs?v=r13a';
+import {makeRoad} from './guidance.mjs?v=comfortC1';
 const V=T.Vector3;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t)};
@@ -194,7 +194,7 @@ export function experience(scene,model){
    const sound=ease(8,8.7,t)*(1-ease(11.65,12.55,t));
    const accent=ease(11.33,12.64,t)*(1-ease(15.16,16,t));
    const cut=+(t>=8)*(1-ease(15.12,16,t));
-   const guide=ease(23.92,24.85,t)*(1-ease(31.2,32,t));
+   const guide=ease(23.18,24.68,t)*(1-ease(31.2,32,t));
    const slide=ease(8.83,11.06,t);
    const cue={...defaults,focusX:-67*slide,focusY:-45*slide,
      gap:1+2*ease(28.25,30.5,t),setSpeed:55,intensity:16+84*accent,hue13:'#ab77ff'};
