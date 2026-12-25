@@ -2,8 +2,9 @@
 
 [Open the portfolio](https://sarart.top/) · [中文](https://sarart.top/?lang=zh) · [English](https://sarart.top/?lang=en)
 
-Explore four projects. On small screens, swipe through the cards or use the arrows beside Selected Works. Hover over a video card or focus it with the keyboard for a silent preview. Pause and reduced motion keep the still cover.
+Explore five projects. Swipe through the cards or use the arrows beside Selected Works. Hover over a video card or focus it with the keyboard for a silent preview. Pause and reduced motion keep the still cover.
 
+- [Anchor17](https://anchor17.round-grebe-6575.chatgpt.site/) opens the parking lot defense game in a new tab. Protect P17 from incoming waves or take control of a car. Use **B** to switch languages. Close the game tab to return to PHAROS.
 - [AI Spatial Camera](https://sarart.top/spatial-camera/) opens on an interactive Model 3 at Jökulsárlón. Hover over its card or focus it with the keyboard for a silent aurora preview. The clip loads on demand and respects the motion controls. Open the project to orbit the car, zoom in or explore the controls.
 - [Fifth Avenue 4DGS](https://sarart.top/nyc-4dgs-preview/) opens the New York street reconstruction. Its viewer, service worker and asset manifest remain scoped to that directory. Existing scene links with layout, time, camera parameters or a preview fragment still work.
 - [RealityView Live](https://sarart.top/realityview-live/fifth-avenue/) follows a Model 3 along Fifth Avenue. Play the chase and moving orbit, rotate the camera at a fixed moment, adjust its elevation or compare two renders with a split view. The silent card preview uses 120 rendered views. The [original v0.2.0 camera](https://sarart.top/realityview-live/) still offers pose export and the eight-second [v56 orbit film](realityview-live/fifth-avenue.mp4). The [R13 car](spatial-camera/credits.txt) viewer uses [Three.js](realityview-live/LICENSE-three.txt).
@@ -25,7 +26,7 @@ The studio uses an HDR light tent. Six additional HDR probes capture the virtual
 
 The drive continues through a tunnel, along the coast and into a charging bay. The battery view uses your selected charge limit, and the schedule shows the selected start time. Battery geometry and charging are illustrative. Three.js renders the scenes live. One audio track keeps the English narration and music synchronized during a seek or a change of chapter. If the audio device is interrupted, the tour continues with subtitles and rejoins the audio when the device resumes.
 
-Click **PHAROS** in the upper left to return from any of the four projects, including the immersive vehicle view and the full-screen street preview.
+Click **PHAROS** in the upper left to return from any of the four embedded projects, including the immersive vehicle view and the full-screen street preview.
 
 Two horizontal beams rotate together, 180° apart, completing a full turn every 18 seconds. They catch airborne particles on both sides of the lighthouse. As each beam sweeps past the camera, a warm bloom, concentric halos, lens reflections and a glint on the waves fade in and out with the viewing angle.
 
