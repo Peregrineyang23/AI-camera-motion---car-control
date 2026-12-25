@@ -1,7 +1,7 @@
 import * as T from './vendor.mjs?v=r13a';
 import {createReflection,fitReflection} from './reflection.mjs?v=match2';
 import {yaw0,R,D} from './lagoon.mjs?v=match2';
-import {createWeather} from './borealis.mjs?v=lakeLight1';
+import {createWeather} from './borealis.mjs?v=iceFast1';
 import {passage} from './passage.mjs?v=paint1';
 
 const clamp=T.MathUtils.clamp;
@@ -41,15 +41,36 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    if(![0,1,2].includes(index)||look===index)return;
    look=index;dirty=true;if(active)wakeScene();
  }
- function prepare(){
-   const loader=new T.TextureLoader();
-   return loading??=Promise.all(urls.map(url=>loader.loadAsync(url))).then(([glacier,basalt])=>{
+ // Build the terrain and its shaders without waiting for the two large images.
+ // Keep the same texture objects in the uniforms until both images are ready.
+ function prime(){
+   if(!loading){
+     const loader=new T.ImageLoader();
+     loading=Promise.all(urls.map(url=>loader.loadAsync(url)));
+     loading.catch(()=>{}); // enter() handles failure, including early errors.
+   }
+   if(!view){
+     const glacier=u.glacier.value=new T.Texture(),basalt=u.basalt.value=new T.Texture();
      glacier.flipY=false;glacier.wrapS=T.MirroredRepeatWrapping;
      basalt.wrapS=basalt.wrapT=T.RepeatWrapping;
-     basalt.anisotropy=low?1:4;
-     u.glacier.value=glacier;u.basalt.value=basalt;
      view=createWeather({renderer,scene,model,lighting,cam,lights:lamps,u});
-   }).catch(e=>{loading=null;throw e});
+   }
+   return view;
+ }
+ async function prepare(){
+   prime();
+   const pending=loading;
+   try{
+     const images=await pending;
+     [u.glacier.value,u.basalt.value].forEach((texture,i)=>{
+       if(texture.image!==images[i]){
+         texture.image=images[i];texture.needsUpdate=true;
+       }
+     });
+   }catch(e){
+     if(loading===pending)loading=null;
+     throw e;
+   }
  }
  function fit(){
    const w=el.clientWidth,h=el.clientHeight;
@@ -100,7 +121,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    const speed=-pose.rate;
    // A fast throw near the far side should continue across the wrap.
    if(Math.abs(sweep)>2.25&&Math.abs(speed)>.65&&speed*sweep<0)sweep-=Math.sign(sweep)*2*Math.PI;
-   const duration=clamp(.86+.15*Math.abs(sweep),.94,1.48);
+   const duration=clamp(.63+.115*Math.abs(sweep),.70,1.09);
    const carry=Math.sign(sweep)*clamp(Math.sign(sweep)*speed*duration,0,2.6*Math.abs(sweep));
    arrival={sweep,carry,duration,pitch:pose.pitch,zoom:pose.zoom,elapsed:0,draw,done};
    velocity=0;last=performance.now();dirty=true;wakeScene();
@@ -112,10 +133,10 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
  }
  function advanceArrival(ms){
    const a=arrival;
-   const dt=Math.min(ms,50)*.001;
+   const dt=Math.min(ms,72)*.001;
    a.elapsed+=dt;
    const t=reduced.matches?1:Math.min(1,a.elapsed/a.duration);
-   const s=1-t,match=T.MathUtils.smootherstep(t,0,.44);
+   const s=1-t,match=T.MathUtils.smootherstep(t,0,.34);
    // Quartic ease with a short acceleration and a long braking distance.
    // Both speed and acceleration are zero at rest. No overshoot or rebound.
    yaw=yaw0-(a.sweep*(1+3*t)-a.carry*t)*s*s*s;
@@ -127,7 +148,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    compose();
    // Project into the final off-axis lens before revealing any solid pixels.
    // Recompute every frame in case the viewport changes during arrival.
-   const m=cam.projectionMatrix.elements,blend=T.MathUtils.smootherstep(t,.44,.69);
+   const m=cam.projectionMatrix.elements,blend=T.MathUtils.smootherstep(t,.34,.60);
    a.draw({dt,angle:Math.PI/2-yaw,pitch,match,radius,scale:m[5]/(2*radius),
      cx:(1-m[8])*.5,cy:(1+m[9])*.5,blend});
    if(t===1)releaseArrival();
@@ -144,7 +165,27 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    cut.start(out,look,endpoint,edit);last=performance.now();
    return new Promise(resolve=>{journey={resolve,t:0,open};tick(last)});
  }
+ // GPU submission is asynchronous. Keep particle controls live until
+ // the first frame has actually finished, without draining the GPU queue.
+ let presenting=false;
+ async function firstPaint(){
+   const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(!sync)return;
+   presenting=true;
+   try{
+     gl.flush();
+     const start=performance.now();
+     while(active&&!document.hidden&&performance.now()-start<3500){
+       await new Promise(resolve=>setTimeout(resolve,16));
+       if(gl.clientWaitSync(sync,0,0)!==gl.TIMEOUT_EXPIRED)break;
+     }
+   }finally{
+     presenting=false;gl.deleteSync(sync);
+     if(active)wakeScene();
+   }
+ }
  function tick(now){
+   if(presenting)return;
    clearTimeout(timer);
    if(!view||!active||document.hidden)return;
    const dt=Math.min(90,Math.max(0,now-last));last=now;
@@ -223,6 +264,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    const id=++entering;
    await prepare();
    if(id!==entering||active)return;
+   window.pharosPreview?.advance(97,'正在绘制冰湖…');
    old={lights:lamps.map(l=>[l.position.clone(),l.color.clone(),l.intensity]),
      shadows:shadows.map(s=>s.visible),env:scene.environment,pixelRatio:renderer.getPixelRatio(),floor:floor.visible};
    active=true;
@@ -234,7 +276,10 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
      if(!returning)lighting.sweep(0);scene.add(view.env);
      target=createReflection(renderer,low);
      u.mirrorMap.value=target.texture;
-     observer.observe(el);fit();if(!returning)tick(performance.now());
+     observer.observe(el);fit();if(!returning){
+       tick(performance.now());
+       if(window.pharosPreview&&!document.hidden)await firstPaint();
+     }
    }catch(e){leave();throw e}
  }
  function leave(preserve=false){
@@ -281,7 +326,7 @@ export function createLake({wakeScene,renderer,scene,model,materials,el,paint,fl
    e.preventDefault();e.stopPropagation();zoom(radius*Math.exp(clamp(e.deltaY,-180,180)*.00165));
  },{passive:false});
  canvas.addEventListener('dblclick',()=>{if(active)home()});
- return {enter,leave,home,tick,arrive,invalidate,look:setLook,travel,controlCamera,prepare,phase:select,get active(){return active},get inControls(){return inControls},
+ return {enter,leave,home,tick,arrive,invalidate,look:setLook,travel,controlCamera,prime,prepare,phase:select,get active(){return active},get inControls(){return inControls},
    get edit(){return edit},cut:i=>{if(!journey&&[0,1,2].includes(i))edit=i},
    info:()=>({yaw,pitch,radius,phase,auto,look,frames,buffer:pixels.toArray(),active,paint:'#'+paint.color.getHexString(),
      fov:cam.fov,offsetY:cam.view?cam.view.offsetY/cam.view.fullHeight:0,projection:cam.projectionMatrix.toArray(),

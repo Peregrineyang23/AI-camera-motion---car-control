@@ -119,6 +119,7 @@ function skyAt(style,p=phase,t=u.seconds.value){
 }
 // Reuse one projected height field. Update it only when the sun has moved.
 // Render the actual vehicle and rock meshes instead of blending offset shadows.
+let sunProxy;
 function sunCaster(){
  const proxy=new T.Scene(), eye=new T.Camera()
  const caster=new T.ShaderMaterial({
@@ -142,6 +143,7 @@ function sunCaster(){
    m.matrixAutoUpdate=false;m.matrix.copy(mesh.matrixWorld);m.frustumCulled=false
    proxy.add(m)
  }
+ sunProxy=proxy;
  scene.updateMatrixWorld(true)
  model.traverseVisible(include);shore.updateMatrixWorld(true);include(shore)
 
@@ -382,5 +384,5 @@ function setAir(enabled,style,t){
    aspect=cam.aspect
    setAir(true,clock.style,u.seconds.value);aimFlare(true)
  }
- return {env,plane,vista,shore,air,illuminate,hide}
+ return {env,plane,vista,shore,air,illuminate,hide,offscreen:[polarScene,sunProxy,env],display:[env,lakeAir,solarPath]}
 }

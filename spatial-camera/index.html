@@ -32,6 +32,8 @@ if(!location.hash||location.hash==='#launcher'){
     'Model 3 粒子预览，可拖动旋转、滚轮或双指缩放':'Model 3 particle preview. Drag to rotate, scroll or pinch to zoom.',
     '可拖动的三维车辆':'3D vehicle. Drag to rotate.',
     '正在载入车辆…':'Loading vehicle…','正在载入车辆':'Loading vehicle',
+    '正在准备冰湖…':'Preparing Iceland…','正在构建车辆…':'Building vehicle…','正在绘制冰湖…':'Rendering Iceland…',
+    '正在进入冰岛…':'Entering Iceland…','正在绘制车辆…':'Rendering vehicle…','松开即可进入':'Release to enter',
     '正在准备光照与材质…':'Preparing lighting and materials…','网络波动，正在重连':'Reconnecting…',
     '车辆加载失败，请启用 WebGL 2 后刷新。':'Could not load the vehicle. Enable WebGL 2 and refresh.',
     '车辆未载入，请检查网络及 WebGL 2。':'Check your connection and WebGL 2 support.',
@@ -337,7 +339,7 @@ if(!location.hash||location.hash==='#launcher'){
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
 <link rel="stylesheet" href="./style.css?v=comfortC1">
-<link rel="modulepreload" href="./app.mjs?v=comfortC1" fetchpriority="high">
+<link rel="modulepreload" href="./app.mjs?v=iceFast1" fetchpriority="high">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=cloud1"></script>
@@ -836,11 +838,21 @@ function renderCloud(canvas, seed, setup, report) {
     view.classList.toggle('ink',!!light);
     send({theme:{light,cool,warm}});
   }
+  // Downloads finish before decompression, shader linking and the first draw.
+  // Keep the byte counter independent so late events cannot roll progress back.
+  let displayed=0;
+  function advance(value,message){
+    if(stopped||value<displayed)return;
+    if(message)label.textContent=message;
+    displayed=Math.min(100,value);
+    $('transfer').style.setProperty('--pct',displayed+'%');
+    const text=Math.floor(displayed)+'%';
+    if($('fraction').textContent!==text)$('fraction').textContent=text;
+    send({progress:displayed/100});
+  }
   function progress(){
-    const f=parseFloat(label.style.getPropertyValue('--loaded'))||0;
-    $('transfer').style.setProperty('--pct',f+'%');
-    $('fraction').textContent=Math.floor(f)+'%';
-    send({progress:f/100});
+    const fraction=parseFloat(label.style.getPropertyValue('--loaded'))||0;
+    advance(Math.max(displayed,Math.min(62,.62*fraction)));
   }
   function visibility(){send({hidden:document.hidden,reduce:lowMotion.matches})}
   function sync(){measure();recolor();progress();visibility()}
@@ -913,6 +925,7 @@ function renderCloud(canvas, seed, setup, report) {
   function finish(){if(!stopped){stop();$('transfer')?.remove()}}
   function reveal(){
     if(stopped)return;
+    advance(100);
     app.classList.add('revealing');
     watchdog=setTimeout(finish,lowMotion.matches?0:520);
   }
@@ -921,21 +934,31 @@ function renderCloud(canvas, seed, setup, report) {
   function land(lake){
     if(stopped)return;
     if(!lake?.active||lowMotion.matches||app.classList.contains('no-cloud')){reveal();return}
-    if(pointers.size){heldLanding=lake;return}
+    if(pointers.size){advance(99,'松开即可进入');heldLanding=lake;return}
     starting=pose=>{
       clearTimeout(watchdog);starting=null;
       if(!lake.arrive(pose,shot=>{
         if(stopped)return;
+        // A queued WebGL draw can precede the first composited frame by seconds.
+        // Let the particle orbit continue until the ice actually starts to show.
+        if(shot.blend>.01&&displayed<100){
+          advance(100);
+          $('transfer').style.removeProperty('opacity');
+        }
         view.style.setProperty('--arrival',shot.blend);
         if(shot.blend<1)send({shot});
       },finish)){finish();return}
+      advance(99,'正在进入冰岛…');
+      $('transfer').style.opacity='1';
       app.classList.add('landing');
     };
     watchdog=setTimeout(()=>{starting=null;reveal()},650);
     send({lock:true});
   }
   window.pharosPreview={
+    advance,
     ready(lake){
+      if(lake?.active&&!document.hidden){land(lake);return}
       requestAnimationFrame(()=>requestAnimationFrame(()=>land(lake)));
     },
     fail(){
@@ -945,7 +968,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=comfortC1"
+<script type="module" src="./app.mjs?v=iceFast1"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

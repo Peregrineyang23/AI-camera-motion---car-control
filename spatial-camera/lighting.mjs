@@ -83,64 +83,84 @@ const imageLight=`
      return keyTint*line*crest*away*lakeWeather.z*lakeWeather.x*(1.-lakeWeather.y);
    }
  uniform sampler2D studioSharp;uniform vec3 roomTint;uniform float studioAngle;
+ // Three's CubeUV atlas. The adjacent roughness levels share the same
+ // major axis, sign and face UV. Compute both atlas addresses together.
+ vec4 probeUV(vec3 d,vec2 levels){
+   vec3 a=abs(d);
+   bool X=a.x>a.z&&a.x>a.y;
+   bool Z=!X&&a.z>a.y;
+   float major=X?d.x:(Z?d.z:d.y);
+   float row=major>0.?0.:1.;
+   float column=X?0.:(Z?2.:1.);
+   float signAxis=1.-2.*row;
+   vec2 face=X?vec2(signAxis*d.z,d.y):(Z?vec2(-signAxis*d.x,d.y):vec2(-d.x,-signAxis*d.z));
+   face=.5*(face/max(abs(major),1.e-20)+1.);
+   vec2 size=exp2(max(levels,vec2(cubeUV_minMipLevel)));
+   vec2 filterTile=max(vec2(cubeUV_minMipLevel)-levels,vec2(0.));
+   vec4 uv=face.xyxy*(size.xxyy-2.)+1.;
+   uv.xz+=column*size+filterTile*(3.*cubeUV_minTileSize);
+   uv.yw+=row*size+4.*(exp2(CUBEUV_MAX_MIP)-size);
+   return uv*vec2(CUBEUV_TEXEL_WIDTH,CUBEUV_TEXEL_HEIGHT).xyxy;
+ }
+ vec3 probeRGB(sampler2D source,vec4 uv,float f){
+   vec3 lo=textureLod(source,uv.xy,0.).rgb;
+   if(f==0.)return lo;
+   return mix(lo,textureLod(source,uv.zw,0.).rgb,f);
+ }
  vec4 radianceBlend(vec3 r,float roughness,float mixAmount){
-   if(sceneKind==6.){
-     // The previous and next lake probes share the two existing IBL samplers.
-     // Never mix a sharp studio card or studio yaw into a lake surface.
-     vec4 current=textureCubeUV(roadHDR,r,roughness);
-     if(blendHDR<1.)current=mix(textureCubeUV(envMap,r,roughness),current,blendHDR);
-     current.rgb*=mix(.59,1.04,lakeWeather.x);
+   bool lake=sceneKind==6.;
+   float blend=lake?blendHDR:mixAmount;
+   if(!lake){
+     float cA=cos(studioAngle),sA=sin(studioAngle);
+     r.xy=mat2(cA,sA,-sA,cA)*r.xy;
+   }
+   float mip=clamp(roughnessToMip(roughness),cubeUV_m0,CUBEUV_MAX_MIP);
+   vec2 levels=floor(mip)+vec2(0.,1.);
+   float f=fract(mip);
+   vec4 uv=probeUV(r,levels);
+   vec3 c=vec3(0.);
+   if(blend<1.){
+     c=probeRGB(envMap,uv,f);
+     if(!lake){
+       if(roughness<.182){
+         vec2 st=vec2(.5+atan(r.y,r.x)*.159154943,.5-asin(clamp(r.z,-1.,1.))*.318309886);
+         c=mix(texture2D(studioSharp,st).rgb,c,smoothstep(.037,.182,roughness));
+       }
+       c*=roomTint;
+     }
+   }
+   if(blend>0.){
+     // Both moving reflections sample adjacent cells of one repeating
+     // environment. Only the bridge also keeps its stationary sky.
+     bool street=sceneKind==1.||sceneKind==2.||sceneKind==4.;
+     bool coast=sceneKind==0.||sceneKind==3.;
+     bool moving=street||coast;
+     vec4 first=uv,second=uv;
+     float offset=0.,rail=0.;
+     if(moving){
+       float period=coast?6.:(sceneKind==2.?8.:78.);
+       float distanceM=coast?4.3/max(.3,abs(r.y)):(sceneKind==2.?6.5:16.)/max(.33,length(r.yz));
+       vec3 hit=r*distanceM+vVehicle-vec3(0.,0.,.95);
+       float w=fract(travel/period);
+       first=probeUV(normalize(hit+vec3(period*w,0.,0.)),levels);
+       second=probeUV(normalize(hit+vec3(period*(w-1.),0.,0.)),levels);
+       offset=coast?smoothstep(.08,.92,w):smoothstep(.04,.96,w);
+       rail=(1.-smoothstep(.48,1.25,abs(hit.z+.38)))*smoothstep(.22,.54,abs(r.y));
+     }
+     vec3 local=probeRGB(roadHDR,first,f);
+     if(moving)local=mix(local,probeRGB(roadHDR,second,f),offset);
+     if(coast)local=mix(probeRGB(roadHDR,uv,f),local,rail*.78);
+     c=mix(c,local,blend);
+   }
+   if(lake){
+     c*=mix(.59,1.04,lakeWeather.x);
      if(lakeWeather.y>.001){
        vec3 skyGlow=curtainLight(r,1.8+4.3*roughness);
-       current.rgb+=skyGlow*skyGlow*lakeWeather.y*(.86-.52*roughness)*mix(.32,1.,smoothstep(-.22,.1,r.z));
-     }
-     current.rgb*=mix(1.,overhead,smoothstep(-.04,.44,r.z));
-     return current;
-   }
-   float cA=cos(studioAngle),sA=sin(studioAngle);r.xy=mat2(cA,sA,-sA,cA)*r.xy;
-   vec4 c=vec4(0.);
-   if(mixAmount<1.){
-    c=textureCubeUV(envMap,r,roughness);
-    // Reuse the sphere source for gloss levels below the 256px PMREM floor.
-    if(roughness<.182){
-      vec2 uv=vec2(.5+atan(r.y,r.x)*.159154943,.5-asin(clamp(r.z,-1.,1.))*.318309886);
-      c=mix(texture2D(studioSharp,uv),c,smoothstep(.037,.182,roughness));
-    }
-    c.rgb*=roomTint;
-   }
-   if(mixAmount>0.){
-     vec3 dir=r;
-     // Follow motion across a repeating LED gantry or city facade.
-     if(sceneKind==1.||sceneKind==2.||sceneKind==4.){
-       float period=sceneKind==2.?8.:78.;
-       float wall=sceneKind==2.?6.5:16.;
-       float dist=wall/max(.33,length(dir.yz));
-       vec3 hit=dir*dist+vVehicle-vec3(0.,0.,.95);
-       float offset=fract(travel/period);
-       vec3 a=normalize(hit+vec3(period*offset,0,0));
-       vec3 b=normalize(hit+vec3(period*(offset-1.),0,0));
-       vec4 nearColor=textureCubeUV(roadHDR,a,roughness);
-       vec4 farColor=textureCubeUV(roadHDR,b,roughness);
-       c=mix(c,mix(nearColor,farColor,smoothstep(.04,.96,offset)),mixAmount);
-     }else{
-       vec4 local=textureCubeUV(roadHDR,dir,roughness);
-       if(sceneKind==0.||sceneKind==3.){
-         // Parallax on the bridge parapet only. Do not drag the sun or sky as the car travels.
-         float dist=4.3/max(.3,abs(dir.y));
-         vec3 hit=dir*dist+vVehicle-vec3(0.,0.,.95);
-         float w=fract(travel/6.);
-         vec4 p=textureCubeUV(roadHDR,normalize(hit+vec3(w*6.,0.,0.)),roughness);
-         vec4 q=textureCubeUV(roadHDR,normalize(hit+vec3((w-1.)*6.,0.,0.)),roughness);
-         float rail=(1.-smoothstep(.48,1.25,abs(hit.z+.38)))*smoothstep(.22,.54,abs(dir.y));
-         local=mix(local,mix(p,q,smoothstep(.08,.92,w)),rail*.78);
-       }
-       c=mix(c,local,mixAmount);
+       c+=skyGlow*skyGlow*lakeWeather.y*(.86-.52*roughness)*mix(.32,1.,smoothstep(-.22,.1,r.z));
      }
    }
-   // Upper-hemisphere radiance cannot shine through the sheet metal.
-   float fromAbove=smoothstep(-.04,.44,r.z);
-   c.rgb*=mix(1.,overhead,fromAbove);
-   return c;
+   c*=mix(1.,overhead,smoothstep(-.04,.44,r.z));
+   return vec4(c,1.);
  }
  vec4 radianceAt(vec3 r,float roughness){return radianceBlend(r,roughness,blendHDR);
  }
