@@ -46,7 +46,7 @@ footer{padding:14px 0;flex-wrap:wrap;line-height:1.6}footer a{color:#f2cf94}
 <body>
 <main>
 <header><a class="brand" href="../"><img src="../pharos.svg" alt="">PHAROS</a><h1>RealityView Live <span>v0.2.0</span></h1></header>
-<nav><div class="tools"><button class="film-link" id="watch" aria-haspopup="dialog" aria-controls="film"><img src="../reality.jpg?v=230a7b5" alt=""><svg aria-hidden="true" viewBox="0 0 10 12"><path d="M0 0 10 6 0 12Z"/></svg><b data-zh="第五大道环绕样片">Fifth Avenue orbit</b><time datetime="PT8S">0:08</time></button><button id="reset" data-zh="恢复后视">Rear view</button><button id="move" aria-pressed="false" data-zh="演示移动">Play motion</button><button id="export" data-zh="导出相机 JSON">Export camera JSON</button></div>
+<nav><div class="tools"><button class="film-link" id="watch" aria-haspopup="dialog" aria-controls="film"><img src="./orbit-v56.jpg" alt=""><svg aria-hidden="true" viewBox="0 0 10 12"><path d="M0 0 10 6 0 12Z"/></svg><b data-zh="第五大道环绕样片">Fifth Avenue orbit</b><time datetime="PT8S">0:08</time></button><button id="reset" data-zh="恢复后视">Rear view</button><button id="move" aria-pressed="false" data-zh="演示移动">Play motion</button><button id="export" data-zh="导出相机 JSON">Export camera JSON</button></div>
 <span id="hints" data-zh="拖动环绕 · 滚轮或 ± 缩放 · 双击复位">Drag to orbit · Scroll or use ± to zoom · Double-click to reset</span></nav>
 <div class="stage">
 <canvas id="view" tabindex="0" aria-label="Model 3" aria-describedby="hints"></canvas>
@@ -60,7 +60,7 @@ footer{padding:14px 0;flex-wrap:wrap;line-height:1.6}footer a{color:#f2cf94}
 <div><small data-zh="移动演示帧率">Motion FPS</small><strong id="fps">—</strong></div>
 <div><small data-zh="时间 / 位姿">Time / pose</small><strong id="pose">—</strong></div>
 </section>
-<footer><span data-zh="交互相机使用中性背景。点击「第五大道环绕样片」观看街景渲染。">The interactive camera uses a neutral backdrop. Play the Fifth Avenue orbit to see the street render.</span><a href="../spatial-camera/credits.txt">Model 3 · PHAROS R13 ↗</a></footer>
+<footer><a id="avenue" href="./fifth-avenue/" data-zh="第五大道交互回放 ↗">Fifth Avenue interactive replay ↗</a><a href="../spatial-camera/credits.txt">Model 3 · PHAROS R13 ↗</a></footer>
 </main>
 <dialog id="film" aria-labelledby="filmTitle">
 <header><h2 id="filmTitle" data-zh="纽约第五大道 · 360° 环绕">Fifth Avenue, New York · 360° orbit</h2><button id="closeFilm" autofocus aria-label="Close film">×</button></header>
@@ -73,6 +73,7 @@ let lang=param;
 try{lang||=localStorage.getItem('pharos-site-language')}catch{}
 if(param==='en'||param==='zh')$('.brand').href='../?lang='+param;
 const zh=lang==='zh';
+$('#avenue').href='./fifth-avenue/?lang='+(zh?'zh':'en');
 if(zh){
   document.documentElement.lang='zh-CN';
   for(const e of document.querySelectorAll('[data-zh]'))e.textContent=e.dataset.zh;

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d1013">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="从纽约第五大道的 120 个全景时刻出发，跟随 Model 3 行驶、定点绕车、调整俯仰，并在同一镜头下比较邻车生成方法。">
+  <title>纽约第五大道 · RealityView — PHAROS</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="scene.js" defer></script>
+  <script src="locale.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2.5-3 2.4-3 5m0 3h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m6 6 9 6-9 6Zm12 0v12"/></symbol>
+    <symbol id="i-previous" viewBox="0 0 24 24"><path d="M18 6 9 12l9 6ZM6 6v12"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.4 7"/></symbol>
+    <symbol id="i-side" viewBox="0 0 24 24"><path d="M4 12h16M9 7l-5 5 5 5m6-10 5 5-5 5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  </svg>
+  <a class="skip" href="#viewer">跳到播放器</a>
+  <header class="mast">
+    <div class="wrap bar">
+      <a href="../../" class="brand" aria-label="回到 PHAROS 首页">
+        <img src="mark.svg" alt="" width="28" height="28">PHAROS<span>RealityView</span>
+      </a>
+      <nav aria-label="页面">
+        <a id="original" href="../">自车相机<svg><use href="#i-arrow"/></svg></a>
+        <button id="language" lang="en">EN</button>
+        <button id="help" title="操作说明（?）"><svg><use href="#i-help"/></svg><span>操作说明</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="headline" id="top">
+      <div class="place"><h1>纽约第五大道</h1><span lang="en">Fifth Avenue</span></div>
+      <div class="route"><i></i>Model 3 <span>/</span> 120 个全景时刻</div>
+    </div>
+    <noscript><p>开启 JavaScript 可操作镜头，也可以直接<a href="media/motion.mp4">播放行驶环绕影片</a>。</p></noscript>
+    <section id="viewer" class="console" aria-label="第五大道交互回放" tabindex="-1">
+      <div class="screen">
+        <div id="stage" class="stage" data-mode="chase" role="group" aria-label="后视跟车。左右拖动进入第 64 帧定点环视。">
+          <div id="cinema"><img class="picture" src="media/chase.png" alt="红色 Model 3 行驶在纽约第五大道，前方可见黄色出租车、红色厢车和巴士" fetchpriority="high" draggable="false"></div>
+          <div id="labels" class="hud" aria-hidden="true">
+            <span class="badge"><span class="rec"></span><span id="kind">离线回放</span></span>
+            <span id="resolution" class="badge">960 × 540</span>
+          </div>
+          <div id="split" hidden>
+            <span class="badge left">A · 分区直接</span><span class="badge right" id="modelName">B · 局部一步</span>
+            <div id="divider"><b><svg><use href="#i-side"/></svg></b></div>
+          </div>
+          <div id="coverWarning" hidden>厢车挡住了自车 <button id="raise">升到 55°</button></div>
+          <div class="notice" id="notice" role="status" hidden></div>
+          <div class="error" id="error" role="alert" hidden>
+            <strong id="reason">画面未载入</strong>
+            <span>请重试，或切换到定点环视。</span>
+            <div><button id="retry">重试</button><button id="useStills">定点环视</button></div>
+          </div>
+        </div>
+        <div class="transport">
+          <button class="primary" id="play" aria-label="播放" title="播放 / 暂停（空格）"><svg><use href="#i-play"/></svg></button>
+          <button class="step" id="prev" aria-label="上一步" title="上一步（←）"><svg><use href="#i-previous"/></svg></button>
+          <button class="step" id="next" aria-label="下一步" title="下一步（→）"><svg><use href="#i-next"/></svg></button>
+          <input type="range" min="0" max="119" step="1" value="0" id="track" aria-label="行驶进度">
+          <output for="track" id="counter">0.00 / 4.00 s</output>
+          <button id="speed" title="切换回放速度" aria-label="切换回放速度">1×</button>
+          <button id="expand" title="全屏（F）" aria-label="全屏"><svg><use href="#i-full"/></svg></button>
+        </div>
+        <div class="tools">
+          <div class="choices" id="choices" aria-label="镜头选项" role="group"></div>
+          <button id="home" title="重置并回到后视跟车（H）"><svg><use href="#i-reset"/></svg><span>回后视</span></button>
+        </div>
+        <p class="tip" id="tip">左右拖动画面进入定点环视。进度条可以回看行驶过程。</p>
+      </div>
+
+      <aside aria-label="镜头控制">
+        <div class="sideHead"><h2>镜头</h2><span id="viewIndex">01 / 05</span></div>
+        <div class="modes" role="group" aria-label="切换镜头">
+          <button data-mode="chase" aria-pressed="true"><img src="media/chase.png" alt=""><span>后视跟车<small>120 帧 · 两个版本</small></span><svg><use href="#i-chevron"/></svg></button>
+          <button data-mode="motion" aria-pressed="false"><img src="media/side.png" alt=""><span>行驶环绕<small>12 秒 · 跟车后绕行一周</small></span><svg><use href="#i-chevron"/></svg></button>
+          <button data-mode="turn" aria-pressed="false"><img src="media/turn/060.png" alt=""><span>定点环视<small>360° · 每档 3°</small></span><svg><use href="#i-chevron"/></svg></button>
+          <button data-mode="pitch" aria-pressed="false"><img src="media/pitch/047.png" alt=""><span>侧面俯仰<small>8° 至 60° · 每档 1°</small></span><svg><use href="#i-chevron"/></svg></button>
+          <button data-mode="compare" aria-pressed="false"><img src="media/compare/taxi-4.png" alt=""><span>模型对照<small>9 个机位 · 拖动分界线</small></span><svg><use href="#i-chevron"/></svg></button>
+        </div>
+        <div class="instruments" id="instruments">
+          <div class="compass" aria-hidden="true">
+            <svg viewBox="-32 -32 64 64">
+              <circle r="24" stroke-dasharray="1 3.71"/><path d="M0-25v3M0 22v3m-25-25h3m44 0h3"/>
+              <path class="car" d="M-7-9Q-7-14 0-14T7-9V10Q7 14 0 14T-7 10Z"/>
+              <path class="glass" d="M-6-7Q0-9 6-7L4-3H-4ZM-5 9H5L4 5H-4Z"/>
+              <g id="needle"><circle cx="0" cy="24" r="4"/><path d="m0 19-7-7m7 7 7-7"/></g>
+            </svg>
+          </div>
+          <dl><div><dt>水平角</dt><dd id="yaw">0°</dd></div><div><dt>俯仰角</dt><dd id="pitch">18°</dd></div><div><dt>源帧</dt><dd id="source">12002</dd></div></dl>
+        </div>
+      </aside>
+    </section>
+
+    <details>
+      <summary>关于回放与模型署名</summary>
+      <div class="details">
+        <p>画面由纽约第五大道的 120 个全景时刻预先生成。拖动可切换已渲染的视角。部分车辆和路沿仍有形变。</p>
+        <p>自车来自 <a href="../../spatial-camera/credits.txt" rel="noreferrer">PHAROS R13</a>。基础模型 <a href="https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0" rel="noreferrer">2024 Tesla Model 3</a> 由 <a href="https://sketchfab.com/RBLXSupercars" rel="noreferrer">RBLXSupercars</a> 制作，依据 <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a> 署名。项目进行了网格适配、材质、动画与相机调整。</p>
+      </div>
+    </details>
+  </main>
+  <footer class="wrap">
+    <span>PHAROS &nbsp; / &nbsp; RealityView Live</span>
+    <a id="back" href="../../">返回首页<svg><use href="#i-arrow"/></svg></a>
+  </footer>
+  <dialog id="guide" aria-labelledby="helpTitle">
+    <div class="sideHead"><h2 id="helpTitle">操作说明</h2><button id="closeHelp" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+    <p>从车后出发，横拖画面进入定点环视。想看车辆一边前进一边绕行，选择「行驶环绕」。两种回放都能逐帧查看。</p>
+    <p>定点环视的俯仰角会随水平角调整。想单独改变高度，选择「侧面俯仰」并上下拖动。两条轨迹都停在第 64 个源时刻。</p>
+    <p>在「模型对照」里选择机位与方法，拖动分界线。左侧固定为分区直接，右侧是所选模型。可将分界线拖至两端查看整幅。</p>
+    <dl class="shortcuts">
+      <div><dt>播放或暂停</dt><dd>空格</dd></div>
+      <div><dt>后退或前进一档</dt><dd>← &nbsp; →</dd></div>
+      <div><dt>切换五种镜头</dt><dd>1 – 5</dd></div>
+      <div><dt>回到车后</dt><dd>H</dd></div>
+      <div><dt>全屏或退出</dt><dd>F / Esc</dd></div>
+      <div><dt>操作说明</dt><dd>?</dd></div>
+    </dl>
+    <p class="fine">网站只按需载入回放。切换到其他标签页时暂停。若视频格式不受支持，可使用定点环视、俯仰和模型对照。</p>
+  </dialog>
+</body>
+</html>
