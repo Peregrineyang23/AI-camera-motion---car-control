@@ -143,3 +143,14 @@ h1.sculpted{background:none;filter:none}
   .title :is(.tag,.eyebrow){transition:opacity .35s}
   .title:has(#wordmark:not([data-state=ready])) :is(.tag,.eyebrow){opacity:0}
 }
+
+/* Keep the game category clear of the corner arrow in four-column layouts. */
+#anchor17 .category{letter-spacing:.08em;white-space:nowrap}
+@media(min-width:1180px){
+  #anchor17 .category{gap:5px;font-size:clamp(8px,.62vw,11px)}
+  #anchor17 .category i{width:10px}
+}
+@media(min-width:1180px) and (max-width:1299px){
+  #anchor17 .category{gap:4px;letter-spacing:.035em}
+  #anchor17 .category i{width:7px}
+}
