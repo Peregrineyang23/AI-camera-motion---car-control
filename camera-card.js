@@ -36,6 +36,24 @@ new ResizeObserver(measure).observe(list);
 for(const clip of list.querySelectorAll('video[data-src]')){
   const link=clip.closest('a');
   let over=false,requested=false,reset;
+  let source=clip.dataset.src;
+  if(clip.dataset.srcZh){
+    const poster=link.querySelector('img');
+    const englishPoster=poster.getAttribute('src');
+    function localize(){
+      const zh=document.documentElement.lang.startsWith('zh');
+      const next=zh?clip.dataset.srcZh:clip.dataset.src;
+      if(next===source)return;
+      source=next;
+      poster.setAttribute('src',zh?poster.dataset.srcZh:englishPoster);
+      stop();
+      clip.removeAttribute('src');
+      clip.load();
+      update();
+    }
+    new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    localize();
+  }
   function inView(){
     const box=link.getBoundingClientRect(),bounds=list.getBoundingClientRect();
     return box.left+box.width/2>bounds.left&&box.right-box.width/2<bounds.right;
@@ -57,8 +75,9 @@ for(const clip of list.querySelectorAll('video[data-src]')){
     requested=true;
     clearTimeout(reset);
     clip.muted=true;
-    if(!clip.hasAttribute('src'))clip.src=clip.dataset.src;
-    clip.play().catch(()=>{if(clip.paused)stop()});
+    if(!clip.hasAttribute('src'))clip.src=source;
+    const started=source;
+    clip.play().catch(()=>{if(started===source&&clip.paused)stop()});
   }
   clip.addEventListener('playing',()=>{
     if(requested&&eligible())link.classList.add('previewing');
