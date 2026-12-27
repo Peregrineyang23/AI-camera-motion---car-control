@@ -153,12 +153,27 @@ let form=0,flight=null,tapTimer=0,waiting=false,failed=false;
 const idleMs=30000;
 let touring=false,returnHome=false,returning=false,idleSince=0,landedAt=-Infinity;
 let clouds=[],drift,sculptureBuffers=[],cityBuffer,burstBuffer;
+// One growth field per destination. Resizing invalidates the cloud,
+// including during the short contour fade after a landing.
+let growing,buds,budBuffer,contextLost=false;
+function prepareGrowth(){
+  if(!flight&&t-landedAt>=streams.fadeTime)return;
+  const id=flight?.to??form,target=clouds[id];
+  if(target===growing)return;
+  buds=Tide.nursery(id,target);
+  growing=target;
+  if(gl){
+    if(budBuffer)gl.deleteBuffer(budBuffer);
+    budBuffer=upload(buds);
+  }
+}
 const models={1:{file:'sedan.bin',bytes:717000,build:PharosShapes.car},
   3:{file:'guardian.bin',bytes:594000,build:PharosShapes.guardian}};
 const lerp=(a,b,t)=>a+(b-a)*t;
 function ramp(a,b,v){const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
 function geometry(){
   const n=towerEnd-waterEnd;
+  growing=null;
   clouds=[PharosShapes.tower(data,waterEnd,n),null,PharosShapes.city(n),null,null,PharosShapes.companion(n)];
   for(const [id,model] of Object.entries(models))if(model.data)clouds[id]=model.build(n,model.data);
   if(models[1].data)clouds[4]=PharosShapes.replay(n,models[1].data);
@@ -169,7 +184,7 @@ function geometry(){
   sculptureBuffers=clouds.map(upload);burstBuffer=upload(drift);
 }
 function upload(vertices){
-  if(!vertices||!gl)return null;
+  if(!vertices||!gl||contextLost)return null;
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);return b;
 }
@@ -227,7 +242,7 @@ async function transform(to=Tide.next(form)){
   if(to&&!reduced){touring=true;art.dataset.tour='true'}
   const from={...cam,yaw:Math.atan2(sin(cam.yaw),cos(cam.yaw))};
   manual=returning=false;
-  flight={to,p:0,elapsed:0,from,shot:Tide.frame(0,to),instant:reduced||paused};
+  flight={to,p:0,elapsed:0,from,shot:Tide.frame(0,to,form),instant:reduced||paused};
   landedAt=-Infinity;
   Object.assign(cam,home);Object.assign(target,home);
   art.dataset.next=shapes[to];
@@ -248,7 +263,7 @@ function advance(dt,now=performance.now()){
   if(!paused)flight.elapsed+=dt;
   const prev=flight.p;
   flight.p=flight.instant||reduced?1:clamp(flight.elapsed/Tide.routes[flight.to].duration,0,1);
-  flight.shot=Tide.frame(flight.p,flight.to);
+  flight.shot=Tide.frame(flight.p,flight.to,form);
   if(!flight.to&&prev<.5&&flight.p>=.5){
     // Reset while the camera is between subjects, before the tower is visible.
     tripod.reset();kinetic.clear();select=null;manual=false;
@@ -297,13 +312,13 @@ function drawParticles(){
   gl.uniform1f(program.progress,flight?.p||0);
   Tide.bind(gl,program,flight?.shot);
   gl.uniform1i(program.subject,0);
-  for(const key of ['info','finishPos','finishColor','finishInfo','drift'])gl.disableVertexAttribArray(attr[key]);
+  for(const key of ['info','finishPos','finishColor','finishInfo','drift','bud'])gl.disableVertexAttribArray(attr[key]);
   bind(buffer,32,['pos','color']);
   if(!flight||flight.shot.wide<.999)gl.drawArrays(gl.POINTS,0,waterEnd);
   gl.drawArrays(gl.POINTS,towerEnd,data.length/8-towerEnd);
   // The skyline uses building geometry for occlusion. Draw its facades and
   // roofs into depth, then keep additive blending for their visible lights.
-  const city=weight(2);
+  const city=flight?.to===2?ramp(.628,.823,flight.p):weight(2);
   if(city>0){
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -319,9 +334,10 @@ function drawParticles(){
   bind(sculptureBuffers[form],48,['pos','color','info']);
   bind(sculptureBuffers[flight?.to??form],48,['finishPos','finishColor','finishInfo']);
   bind(burstBuffer,16,['drift']);
+  if(flight)bind(budBuffer,16,['bud']);
   // Depth-only splats occlude the solid parts of each foreground subject.
   // No opacity or depth write is applied to detached grains.
-  const solid=max(weight(3),weight(4),weight(5));
+  const solid=flight?.to>=3?ramp(.621,.806,flight.p):max(weight(3),weight(4),weight(5));
   const [ex,ey]=clouds[5].eye;
   gl.uniform3f(program.wink,ex,ey,wink());
   gl.uniform1f(program.solid,solid);
@@ -359,6 +375,21 @@ function camera(){
     unit,az,pan,tilt,aim:pivot,distance:focal/dolly,eyeX,eyeY,destination:next,
     cx:center+dx+first.dx*start+(eyeX*cos(roll)-eyeY*sin(roll))*follow,
     cy:line+dy+first.dy*start+(eyeY*cos(roll)+eyeX*sin(roll))*follow});
+  // Catch the approaching tip in the clear area of the stage, then let
+  // the tripod take over. Keep the vanishing point free of the copy.
+  if(shot){
+    const {p,mode,limits}=shot;
+    const catchUp=ramp(.456,.657,p)*(1-ramp(.706,.92,p));
+    if(catchUp>0){
+      const u=lerp(limits[0],limits[1],.837+.162*ramp(.487,.693,p));
+      const tip=project(...Tide.rail(shot,u,0));
+      const X=W*(stage.small?.5:[.555,.435,.561,.486,.583,.554][mode]);
+      const Y=lerp(stage.header,stage.work,[.43,.575,.631,.562,.578,.626][mode]);
+      const influence=catchUp*ramp(125,479,tip.d);
+      pose.cx+=W*.53*Math.tanh((X-tip.x)/(W*.53))*influence;
+      pose.cy+=H*.74*Math.tanh((Y-tip.y)/(H*.74))*influence;
+    }
+  }
 }
 function project(x,y,z){
   const {c,s,up,flat,cx,cy,distance,unit,cr,sr}=pose;
@@ -448,7 +479,7 @@ function compile(){
   attribute vec4 finishPos;
   attribute vec4 finishColor;
   attribute vec4 finishInfo;
-  attribute vec4 drift;
+  attribute vec4 drift,bud;
   uniform bool subject,occlusion;
   uniform float solid;
   uniform vec3 wink;
@@ -676,6 +707,25 @@ function compile(){
       alpha=mix(alpha,power,inFlight);
       alpha*=smoothstep(85.,340.,d);
     }
+    if(petal>0.&&subject){
+      float peak=petal*(.32+.68*pow(norm.w,4.));
+      col+=vec3(.28,.37,.49)*peak;
+      sz*=1.+.18*peak;
+    }
+    if(subject&&progress>0.&&progress<.4){
+      // Narrow the residual surface as it folds into a smaller volume.
+      float shed=smoothstep(.023,.171,progress)*(1.-inFlight);
+      float dense=(kind>6.5||kind==5.) ? 1. : .72;
+      if(kind==9.)shed=smoothstep(.018,.127,progress)*(1.-inFlight)*1.145;
+      alpha*=1.-shed*dense*.826;
+      sz*=1.-.279*shed;
+    }
+    if(subject&&progress>.49){
+      float ink=smoothstep(.701,.976,progress);
+      float settle=.21+.79*ink;
+      alpha*=mix(settle,1.,inFlight);
+      sz*=mix(.79+.21*ink,1.,inFlight);
+    }
     float hot=exp(-abs(uv.x-light.x)*12.)*light.y;
     if(pos.w<.5) {
       alpha*=smoothstep(95.,350.,d);
@@ -718,13 +768,14 @@ function compile(){
     }
     // Widen only the soft skirt of each spark. The centre retains the
     // original projected diameter, even when the camera pushes in.
-    if(subject&&tail.w==0.&&kind>3.5){
+    if(subject&&tail.w==0.&&(kind>3.5||inFlight>.01)){
       halo=kind==5.?2.12:2.82;
       if(doll)halo=(kind==13.||kind==15.) ? 3.7 : kind==10.?3.2:kind==12.?2.4:2.85;
       if(doll&&norm.w>.989&&inFlight<.014&&dot(col,col)>.3){
         float crest=pow(.5+.5*cos(783.*norm.w+1.53*t+.04*p.y+.05*p.x),3.);
         halo=mix(halo,11.5,crest);
       }
+      halo=mix(halo,2.38,inFlight);
       gl_PointSize=min(35.*view.z,gl_PointSize*halo);
     }
     if(d<20. || alpha<.009)gl_Position=vec4(-3.,-3.,0.,1.);
@@ -761,8 +812,8 @@ function compile(){
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
-  for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['stems','limits','petals'])program[key]=gl.getUniformLocation(program,key+'[0]');
+  for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift','bud'])program.attr[key]=gl.getAttribLocation(program,key);
+  for(const key of ['stems','limits','petals','sources'])program[key]=gl.getUniformLocation(program,key+'[0]');
   for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion','route','localSpin','arc1','arc2','arc3','bank','truck','occlusion','solid','wink'])program[key]=gl.getUniformLocation(program,key);
 }
 // Canvas has no depth attachment. A coarse depth map hides the far contours
@@ -799,8 +850,8 @@ function drawCPU(){
     let x=src[k],y=src[k+1],z=src[k+2],kind=src[k+3],sz=src[k+7],power=1;
     let warm=main?src[k+4]>src[k+6]:src[k+4]>.92;
     if(flight&&main){
-      if(flight.p>.5){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
-      Tide.move(flight.shot,x,y,z,to[k+1],drift[j*4],from[k+11],drift[j*4+3],sz,wet);
+      if(flight.p>.49){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
+      Tide.move(flight.shot,x,y,z,buds,j*4,drift[j*4],from[k+11],drift[j*4+3],sz,wet);
       x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha;
     }
     if(main&&kind===10&&dust>.72){
@@ -877,7 +928,7 @@ function drawCPU(){
   ctx.globalAlpha=1;
 }
 function draw(now=performance.now()){
-  camera();
+  camera();prepareGrowth();
   if(kinetic.capture(pose,now,min(W,H)))sceneDirty=true;
   const {cx,cy,distance,c,s,flat,up,unit}=pose;
   const parX=(cam.dx+(flight?flight.from.dx*flight.shot.start:0))*.07-s*(16+35*(flight?.shot.wide||0))+mx*3;
@@ -887,7 +938,7 @@ function draw(now=performance.now()){
   const dim=flight?.shot.wide||0;
   if(dim>0){ctx.fillStyle='rgba(0,1,8,'+(.87*dim)+')';ctx.fillRect(0,0,W,H)}
   ctx.globalCompositeOperation='lighter';
-  const visibility=weight(0);
+  const visibility=flight?.to===0?ramp(.902,1,flight.p):weight(0);
   lantern.update(t,pose,stage,visibility);
   if(visibility>0){
     lantern.beam(t);
@@ -935,7 +986,7 @@ function draw(now=performance.now()){
     gl.uniform4f(program.light,glintX,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
     drawParticles();
   }else drawCPU();
-  if(!reduced)streams.draw(stage,flight?.shot,form,t,t-landedAt,clouds[flight?.to??form],pose.destination);
+  if(!reduced)streams.draw(stage,flight?.shot,form,t,t-landedAt,clouds[flight?.to??form],pose.destination,buds);
   const outlineId=flight&&flight.p>.5?flight.to:form;
   optics.draw(pose,cam,t,stage,clouds[outlineId],data,waterEnd,outlineId,flight?.shot);
   letters.draw(W,H,D,t,mx,my,flight?.shot.copy??1);
@@ -1056,6 +1107,7 @@ function focus(point){
   change();
 }
 function resize(){
+  if(contextLost)return;
   catchCamera();
   const was=compact,oldW=W,oldH=H;bp();seed=3417;
   if(oldW)for(const v of (flight?[cam,target,flight.from]:[cam,target])){v.dx*=W/oldW;v.dy*=H/oldH}
@@ -1081,7 +1133,7 @@ function motionPreference(){
 }
 function run(now){
   raf=0;
-  if(document.hidden)return;
+  if(document.hidden||contextLost)return;
   motionPreference();
   if(!sceneDirty&&paused)return;
   if(!sceneDirty&&!flight&&t-landedAt>=streams.fadeTime&&now-last<32){sync();return}
@@ -1223,8 +1275,21 @@ function postpone(){
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown'])
   window.addEventListener(type,postpone,{capture:true,passive:true});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,90)});
-field.addEventListener('webglcontextlost',e=>e.preventDefault());
-field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();optics.restore();streams.restore();resize()});
+field.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();
+  contextLost=true;
+});
+field.addEventListener('webglcontextrestored',()=>{
+  // The old handles belong to the lost context. Drop them together before
+  // resize rebuilds the clouds and the growth field for the current flight.
+  program=buffer=cityBuffer=burstBuffer=budBuffer=null;
+  sculptureBuffers=[];
+  growing=buds=null;
+  letters.restore();optics.restore();streams.restore();
+  last=idleSince=performance.now();
+  contextLost=false;
+  resize();
+});
 $('#work').addEventListener('pointerdown',inspect);
 art.dataset.form=shapes[form];resize();sync();loadModel(3);loadModel(1);
 })();
