@@ -140,19 +140,28 @@ const home={yaw:0,pitch:.085,zoom:1,dx:0,dy:0};
 const cam={...home},target={...home},kinetic=pharosKinetics();
 let select=null,sceneDirty=true;
 const pose={};
+const streams=pharosStreams(gl,ctx,project);
 const lantern=pharosLantern(ctx,lens,project);
 const optics=pharosOptics(gl,ctx,kinetic,wind,lantern);
 const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
-// Morph the same particle IDs in 3D. The night sky and wave field keep moving independently.
-const shapes=['lighthouse','car','nyc'];
-const captions=[['灯塔','汽车','纽约'],['lighthouse','car','New York']];
-let form=0,flight=null,tapTimer=0,waiting=false,carFile=null,fetching=null,failed=false;
+// Form IDs are stable so the original project deep links never change.
+const shapes=['lighthouse','car','nyc','anchor17','reality','pets'];
+const captions=[['灯塔','Model 3','纽约天际线','白昼锚点巡卫','第五大道回放','拉布布'],
+  ['lighthouse','Model 3','New York skyline','Anchor17 Sentry','Fifth Avenue replay','LABUBU']];
+const widgets=[null,'camera-project','nyc','anchor17','reality-project','pets-project'];
+let form=0,flight=null,tapTimer=0,waiting=false,failed=false;
+const idleMs=30000;
+let touring=false,returnHome=false,returning=false,idleSince=0,landedAt=-Infinity;
 let clouds=[],drift,sculptureBuffers=[],cityBuffer,burstBuffer;
+const models={1:{file:'sedan.bin',bytes:717000,build:PharosShapes.car},
+  3:{file:'guardian.bin',bytes:594000,build:PharosShapes.guardian}};
 const lerp=(a,b,t)=>a+(b-a)*t;
 function ramp(a,b,v){const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
 function geometry(){
   const n=towerEnd-waterEnd;
-  clouds=[PharosShapes.tower(data,waterEnd,n),carFile?PharosShapes.car(n,carFile):null,PharosShapes.city(n)];
+  clouds=[PharosShapes.tower(data,waterEnd,n),null,PharosShapes.city(n),null,null,PharosShapes.companion(n)];
+  for(const [id,model] of Object.entries(models))if(model.data)clouds[id]=model.build(n,model.data);
+  if(models[1].data)clouds[4]=PharosShapes.replay(n,models[1].data);
   drift=PharosShapes.burst(n);
   if(!gl)return;
   for(const v of [...sculptureBuffers,burstBuffer,cityBuffer])if(v)gl.deleteBuffer(v);
@@ -164,52 +173,112 @@ function upload(vertices){
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);return b;
 }
-function loadCar(){
-  if(fetching)return fetching;
-  fetching=fetch('./sedan.bin').then(r=>{
-    if(!r.ok)throw Error('Car particles '+r.status);
+function loadModel(id){
+  const m=models[id];
+  if(m.pending)return m.pending;
+  m.pending=fetch('./'+m.file).then(r=>{
+    if(!r.ok)throw Error(m.file+' '+r.status);
     return r.arrayBuffer();
   }).then(bytes=>{
-    if(bytes.byteLength!==717000)throw Error('Car particles incomplete');
-    carFile=bytes;
-    clouds[1]=PharosShapes.car(towerEnd-waterEnd,bytes);
-    sculptureBuffers[1]=upload(clouds[1]);
-  }).catch(()=>{fetching=null;failed=true});
-  return fetching;
+    if(bytes.byteLength!==m.bytes)throw Error(m.file+' incomplete');
+    m.data=bytes;
+    clouds[id]=m.build(towerEnd-waterEnd,bytes);
+    sculptureBuffers[id]=upload(clouds[id]);
+    if(id===1){
+      clouds[4]=PharosShapes.replay(towerEnd-waterEnd,bytes);
+      sculptureBuffers[4]=upload(clouds[4]);
+    }
+  }).catch(()=>{m.pending=null});
+  return m.pending;
 }
 function weight(id){
   if(!flight)return Number(form===id);
-  if(form===id)return 1-ramp(.052,.159,flight.p);
-  return flight.to===id?ramp(.774,.98,flight.p):0;
+  if(form===id)return 1-ramp(.016,.137,flight.p);
+  if(flight.to!==id)return 0;
+  return id===5?ramp(.767,.944,flight.p):ramp(.806,.971,flight.p);
 }
 function stageMix(){
   return flight?lerp(Number(form!==0),Number(flight.to!==0),flight.shot.mix):Number(form!==0);
 }
-async function transform(){
+function mark(id,prepare=false){
+  const detail={id:widgets[id],prepare,instant:paused||reduced};
+  art.dispatchEvent(new CustomEvent('pharos-arrival',{detail}));
+}
+function endTour(){
+  const announce=touring||waiting;
+  touring=returnHome=false;
+  delete art.dataset.tour;
+  clearTimeout(tapTimer);
+  waiting=false;
+  if(announce)labels();
+}
+async function transform(to=Tide.next(form)){
   if(flight||waiting)return;
   catchCamera();
   clearTimeout(tapTimer);select=null;lastTap=null;failed=false;
-  const to=(form+1)%3;
-  if(to===1&&!carFile){
-    waiting=true;labels();await loadCar();waiting=false;
-    if(!carFile){labels();return}
+  if(!clouds[to]){
+    // A slow fetch may outlive an Escape, a drag or a second request.
+    const request={};
+    waiting=request;labels();await loadModel(to===4?1:to);
+    if(waiting!==request)return;
+    waiting=false;
+    if(!clouds[to]){endTour();failed=true;labels();return}
   }
+  if(to&&!reduced){touring=true;art.dataset.tour='true'}
   const from={...cam,yaw:Math.atan2(sin(cam.yaw),cos(cam.yaw))};
-  manual=false;
-  flight={to,p:0,start:performance.now(),from,shot:Tide.frame(0,to)};
+  manual=returning=false;
+  flight={to,p:0,elapsed:0,from,shot:Tide.frame(0,to),instant:reduced||paused};
+  landedAt=-Infinity;
   Object.assign(cam,home);Object.assign(target,home);
   art.dataset.next=shapes[to];
+  art.removeAttribute('data-hit');
   labels();change();
 }
-function advance(now){
-  if(!flight)return;
-  flight.p=reduced?1:clamp((now-flight.start)/Tide.duration,0,1);
+function advance(dt,now=performance.now()){
+  if(!flight){
+    // Use wall time while the page is visible. The animation delta is capped
+    // on a slow device and must not make a 30-second pause last longer.
+    if(!paused&&!waiting&&!pointers.size&&now-idleSince>=idleMs){
+      idleSince=now;
+      if(touring&&form&&!reduced)transform();
+      else if(manual||select){returning=true;reset()}
+    }
+    return;
+  }
+  if(!paused)flight.elapsed+=dt;
+  const prev=flight.p;
+  flight.p=flight.instant||reduced?1:clamp(flight.elapsed/Tide.routes[flight.to].duration,0,1);
   flight.shot=Tide.frame(flight.p,flight.to);
+  if(!flight.to&&prev<.5&&flight.p>=.5){
+    // Reset while the camera is between subjects, before the tower is visible.
+    tripod.reset();kinetic.clear();select=null;manual=false;
+    Object.assign(cam,home);Object.assign(target,home);
+  }
   const copy=flight.shot.copy;
   $('.title').style.opacity=copy;
   $('#wordmark').style.pointerEvents=copy>.8?'auto':'none';
-  if(flight.p<1){sceneDirty=true;return}
-  form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];labels();
+  if(prev<.16&&flight.p>=.16)art.dispatchEvent(new Event('pharos-departure'));
+  if(prev<.733&&flight.p>=.733)mark(flight.to,true);
+  if(prev<.85&&flight.p>=.85)mark(flight.to);
+  if(flight.p<1){if(!paused)sceneDirty=true;return}
+  landedAt=flight.instant||reduced?-Infinity:t;
+  form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];
+  idleSince=now;
+  if(!form){
+    endTour();reset();
+    art.removeAttribute('data-hit');
+    mark(0,true);mark(0);
+  }else if(returnHome){
+    returnHome=false;transform(0);
+  }
+  labels();
+}
+// Only wink on a settled visit. This clock freezes on pause and never
+// consumes input or advances the tour.
+function wink(){
+  if(form!==5||flight||reduced||!Number.isFinite(landedAt))return 0;
+  const beat=(t-landedAt)%10.6;
+  return ramp(2.12,2.34,beat)*(1-ramp(2.69,2.98,beat));
 }
 function drawParticles(){
   const {attr}=program;
@@ -226,12 +295,13 @@ function drawParticles(){
   gl.uniform1f(program.aim,pose.aim);
   gl.uniform1f(program.immersion,flight?.shot.wide||0);
   gl.uniform1f(program.progress,flight?.p||0);
+  Tide.bind(gl,program,flight?.shot);
   gl.uniform1i(program.subject,0);
   for(const key of ['info','finishPos','finishColor','finishInfo','drift'])gl.disableVertexAttribArray(attr[key]);
   bind(buffer,32,['pos','color']);
-  gl.drawArrays(gl.POINTS,0,waterEnd);
+  if(!flight||flight.shot.wide<.999)gl.drawArrays(gl.POINTS,0,waterEnd);
   gl.drawArrays(gl.POINTS,towerEnd,data.length/8-towerEnd);
-  // Only the city needs hidden-surface removal. Draw the actual facades and
+  // The skyline uses building geometry for occlusion. Draw its facades and
   // roofs into depth, then keep additive blending for their visible lights.
   const city=weight(2);
   if(city>0){
@@ -249,7 +319,22 @@ function drawParticles(){
   bind(sculptureBuffers[form],48,['pos','color','info']);
   bind(sculptureBuffers[flight?.to??form],48,['finishPos','finishColor','finishInfo']);
   bind(burstBuffer,16,['drift']);
+  // Depth-only splats occlude the solid parts of each foreground subject.
+  // No opacity or depth write is applied to detached grains.
+  const solid=max(weight(3),weight(4),weight(5));
+  const [ex,ey]=clouds[5].eye;
+  gl.uniform3f(program.wink,ex,ey,wink());
+  gl.uniform1f(program.solid,solid);
+  if(solid>.02){
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clear(gl.DEPTH_BUFFER_BIT);
+    // Shared depth mask. No colour fill behind the light points.
+    gl.colorMask(false,false,false,false);
+    gl.uniform1i(program.occlusion,1);gl.drawArrays(gl.POINTS,0,towerEnd-waterEnd);
+    gl.uniform1i(program.occlusion,0);gl.colorMask(true,true,true,true);
+    gl.depthMask(false);
+  }
   gl.drawArrays(gl.POINTS,0,towerEnd-waterEnd);
+  if(solid>.02){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
   if(city>0){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
 }
 function camera(){
@@ -257,26 +342,30 @@ function camera(){
   const shot=flight?.shot,wide=shot?.wide||0;
   const current=tripod.frame(form,clouds[form].hull,stage,focal,pivot);
   const next=flight?tripod.frame(flight.to,clouds[flight.to].hull,stage,focal,pivot):current;
-  // Dissolve the live composition into the splash shot, then pick up the
-  // new subject's orbit. Manual input is relative to this frozen composition.
   const blend=k=>lerp(current[k],next[k],shot?.mix||0);
   const start=shot?.start||0,first=flight?.from||home;
   const pan=blend('yaw')*(1-wide),tilt=(blend('pitch')-home.pitch)*(1-wide);
   const az=pan+yaw+start*first.yaw+(shot?.yaw||0);
-  const el=clamp(tilt+pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,0,1.24);
+  const el=clamp(tilt+pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,flight?-.72:0,1.24);
   const dolly=clamp((zoom+start*(first.zoom-1))*(shot?.zoom||1),.55,3.4);
-  const unit=lerp(blend('unit'),min(H*.0012,W*(compact?.00139:.00104)),wide);
-  const center=lerp(blend('cx'),W*.5,wide);
-  const line=lerp(blend('cy'),H*(compact?.486:(shot?.track||.415)),wide);
-  Object.assign(pose,{c:cos(az),s:sin(az),up:sin(el),flat:cos(el),unit,az,pan,tilt,aim:shot?.aim??pivot,
-    distance:focal/dolly,cx:center+dx+first.dx*start,cy:line+dy+first.dy*start});
+  const unit=lerp(blend('unit'),min(H*.00103,W*(compact?.00142:.00078)),wide)*(shot?.focal||1);
+  const center=lerp(blend('cx'),W*(.5+(shot?.shift||0)),wide);
+  const line=lerp(blend('cy'),min(stage.work*.67,H*(shot?.track||.43)),wide);
+  const roll=shot?.roll||0;
+  // Translate the lens off axis. Compensate at the focus plane so that
+  // nearby filaments track faster than the distant end of the curve.
+  const eyeX=shot?.eyeX||0,eyeY=shot?.eyeY||0,follow=unit*dolly*.8;
+  Object.assign(pose,{c:cos(az),s:sin(az),up:sin(el),flat:cos(el),cr:cos(roll),sr:sin(roll),
+    unit,az,pan,tilt,aim:pivot,distance:focal/dolly,eyeX,eyeY,destination:next,
+    cx:center+dx+first.dx*start+(eyeX*cos(roll)-eyeY*sin(roll))*follow,
+    cy:line+dy+first.dy*start+(eyeY*cos(roll)+eyeX*sin(roll))*follow});
 }
 function project(x,y,z){
-  const {c,s,up,flat,cx,cy,distance,unit}=pose;
-  const across=x*c-z*s,depth=x*s+z*c;
+  const {c,s,up,flat,cx,cy,distance,unit,cr,sr}=pose;
+  const across=x*c-z*s-pose.eyeX,depth=x*s+z*c,level=(y-pose.aim)*flat+depth*up-pose.eyeY;
   const d=distance+(y-pose.aim)*up-depth*flat;
   const scale=focal*unit/max(1,d);
-  return {x:cx+across*scale,y:cy+((y-pose.aim)*flat+depth*up)*scale,scale,d};
+  return {x:cx+(across*cr-level*sr)*scale,y:cy+(level*cr+across*sr)*scale,scale,d};
 }
 const profile=[[-59,0],[-49,2],[-47,7],[-42,9],[-39,12],[-32,18],[-26,24],[-23,24],[-21,29],[-19,28],[-17,20],[16,20],[18,27],[22,27],[24,33],[28,33],[31,27],[41,21],[47,21],[50,25],[53,25],[56,22],[129,25],[131,28],[135,28],[137,25],[212,30],[214,33],[219,33],[221,30],[299,38],[301,42],[307,42],[309,39],[342,44],[345,53],[351,53],[353,57],[365,61]];
 function radius(y){
@@ -360,7 +449,9 @@ function compile(){
   attribute vec4 finishColor;
   attribute vec4 finishInfo;
   attribute vec4 drift;
-  uniform bool subject;
+  uniform bool subject,occlusion;
+  uniform float solid;
+  uniform vec3 wink;
   uniform float progress;
   uniform float tower;
   uniform vec4 lamp;
@@ -370,6 +461,7 @@ function compile(){
   uniform vec4 rot;
   uniform vec4 light;
   varying vec4 tint;
+  varying float halo;
   ${kinetic.vertex}
   ${Tide.waveGL}
   ${wind.glsl}
@@ -385,7 +477,7 @@ function compile(){
     return air;
   }
   void main(){
-    slant=vec2(0.,1.);stretch=1.;tail=vec4(0.);pen=vec3(0.);
+    slant=vec2(0.,1.);stretch=1.;tail=vec4(0.);pen=vec3(0.);halo=1.;
     float t=origin.w;
     vec3 p=pos.xyz;
     float sz=color.w,alpha=1.;
@@ -395,6 +487,8 @@ function compile(){
       vec2 turn=vec2(p.x*cw-p.z*sw,p.x*sw+p.z*cw);
       float d=origin.z+(p.y-aim)*sp-turn.y*cp;
       vec2 xy=vec2(turn.x,(p.y-aim)*cp+turn.y*sp);
+      xy-=truck;
+      xy=vec2(xy.x*bank.x-xy.y*bank.y,xy.y*bank.x+xy.x*bank.y);
       vec2 clip=(origin.xy*d+1350.*view.w*xy)*2./view.xy-d;
       gl_Position=vec4(clip.x,-clip.y,d-100.,d);
       tint=vec4(0.);
@@ -404,7 +498,7 @@ function compile(){
       float k=p.z;
       vec2 uv=fract(p.xy+vec2(t*(.002+k*.004)+.012*sin(p.y*11.+t*.4),-.009*t*k+.008*sin(11.*p.x+t*.57))+
         (light.zw+vec2(-sw*.18,sp*.13))*k);
-      tint=vec4(col,(.25+.72*pow(.5+.5*sin(k*538.+t*1.2),3.))*k);
+      tint=vec4(col,(1.-immersion*.6)*(.25+.72*pow(.5+.5*sin(k*538.+t*1.2),3.))*k);
       gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
       gl_PointSize=(.85+sz*sz*1.9)*view.z;
       return;
@@ -412,6 +506,7 @@ function compile(){
     float kind=pos.w,loose=0.;
     vec4 norm=info;
     ${Tide.dropGL}
+    bool doll=kind==8.||kind>=10.;
     if(subject && loose<.32){
       float alive=1.-smoothstep(.0,.31,loose);
       float seed=norm.w;
@@ -465,6 +560,22 @@ function compile(){
       }
       alpha*=1.+(.4*twinkle-.18)*alive;
     }
+    if(subject&&kind>=14.&&wink.z>0.){
+      // Close the dotted ring into a crescent along the face tangent.
+      float u=(p.x-wink.x)/15.;
+      float dy=(wink.y-6.+u*u*10.-p.y)*wink.z;
+      p.y+=dy;
+      p.z-=dy*norm.y/max(.35,norm.z);
+      if(kind==15.)alpha*=1.-smoothstep(0.,.76,wink.z);
+    }
+    if(subject&&kind==10.){
+      float alive=1.-smoothstep(.0,.43,loose),grain=norm.w;
+      float u=fract(t*(.085+.095*grain)+grain*47.);
+      float flow=smoothstep(-25.,78.,p.x);
+      float breeze=.85+.19*cos(.72*t+.023*p.y);
+      p+=alive*vec3(u*(9.+46.*flow)*breeze,u*(21.*sin(.033*p.y+u*1.4)-24.),7.*cos(6.*u+p.z*.01));
+      alpha*=mix(1.,smoothstep(.0,.2,u)*(1.-smoothstep(.64,1.,u)),alive);
+    }
     float x=p.x*cw-p.z*sw,z=p.x*sw+p.z*cw;
     float r=length(p.xz);
     if(pos.w<.5){
@@ -492,7 +603,12 @@ function compile(){
       }
     }else if(kind>4.5){
       float facing=(norm.x*sw+norm.z*cw)*cp-norm.y*sp;
-      if(dot(norm.xyz,norm.xyz)>.1){
+      bool shell=dot(norm.xyz,norm.xyz)>.1;
+      if(doll&&shell){
+        // The visible rim is tangent to the lens, including off-axis views.
+        facing-=dot(norm.xyz,p-vec3(0.,aim,0.))/origin.z;
+      }
+      if(shell){
         alpha*=smoothstep(-.12,.08,facing);
         if(kind<5.5){
           float edge=pow(1.-clamp(facing,0.,1.),2.);
@@ -500,7 +616,26 @@ function compile(){
           col+=vec3(.5,.29,.07)*edge;
         }
       }
-      if(kind>5.5){
+      if(doll){
+        float grain=norm.w;
+        if(kind==10.)alpha*=1.14;
+        else if(kind>=12.){
+          float pulse=.5+.5*sin(grain*38.+t*1.63);
+          alpha*=(kind==13.||kind==15.) ? .92+.32*pulse : .92+.24*pulse;
+        }else{
+          float rim=1.-smoothstep(.07,.481,facing);
+          float wave=sin(.053*p.x+.031*p.y-.034*p.z-1.2*t);
+          float glint=pow(.5+.5*cos(t*1.47+grain*223.+.02*p.x),8.);
+          alpha*=kind==8.?(.45+2.85*rim+.96*glint+.145*wave):(1.2+1.9*rim);
+          sz*=1.16+.32*glint+.13*wave;
+        }
+      }else if(kind>6.5){
+        float edge=pow(1.-clamp(facing,0.,1.),2.);
+        float sheen=exp(-pow(abs(p.y+.33*p.x-565.+fract(t*.154)*820.)/36.,2.));
+        alpha*=.88+edge*1.15;
+        col+=vec3(.10,.28,.43)*edge*(1.-inFlight);
+        col*=1.+(.48*sheen+.12*max(0.,-norm.y))*(1.-inFlight);
+      }else if(kind>5.5){
         alpha*=.76+.24*sin(t*1.17+norm.w*147.);
         alpha*=mix(.52,1.12,smoothstep(-210.,124.,z));
         col=mix(col*vec3(.53,.83,1.26),col,smoothstep(-230.,70.,z));
@@ -525,7 +660,8 @@ function compile(){
     float y=p.y-aim;
     float d=origin.z+y*sp-z*cp;
     float scale=1350.*view.w/max(d,1.);
-    vec2 screen=origin.xy+vec2(x,y*cp+z*sp)*scale;
+    vec2 plane=vec2(x,y*cp+z*sp)-truck;
+    vec2 screen=origin.xy+vec2(plane.x*bank.x-plane.y*bank.y,plane.y*bank.x+plane.x*bank.y)*scale;
     vec2 uv=screen/view.xy;
     // Reject particles hidden by the tapered tower when looking down.
     if(tower>.5 && (kind<.5||kind>1.5)){
@@ -550,10 +686,27 @@ function compile(){
       }
       alpha*=mix(smoothstep(.54,.72,uv.y),1.,max(immersion,smoothstep(.42,.62,uv.x)));
     }
+    // Dark dust should not punch black holes in the stars behind it.
+    if(doll&&subject&&!occlusion&&inFlight<1.){
+      float coverage=clamp(3.*max(col.r,max(col.g,col.b)),.001,1.);
+      alpha*=coverage;
+      col/=coverage;
+    }
     tint=vec4(col+vec3(.48,.19,.025)*hot,alpha*(1.+.65*hot));
-    // Allow for the particle radius. The mask recedes during the splash.
+    // Ease the hidden-surface mask out as particles detach.
     float depthBias=4.+(1.-city)*690.;
+    if(doll)depthBias=(kind==8.?9.:2.6)+(1.-smoothstep(.04,.49,solid))*590.;
+    else if(kind>6.5)depthBias=7.+(1.-solid)*590.;
     float depth=kind>5.5?1.-100./max(51.,d-depthBias):0.;
+    if(occlusion){
+      gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,1.-100./max(51.,d),1.);
+      float diameter=kind==8.?6.2:kind==11.?5.5:kind>=12.?1.6:4.2;
+      gl_PointSize=clamp(diameter*scale*view.z,1.2,22.);
+      if(loose>.025||kind<6.5||d<54.||dot(norm.xyz,norm.xyz)<.5||alpha<.012)gl_Position=vec4(-3.,-3.,0.,1.);
+      if(doll)halo=-1.;
+      tint=vec4(0.);
+      return;
+    }
     gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,depth,1.);
     gl_PointSize=clamp(sz*stretch*view.z*pow(scale,.78),1.,15.*view.z);
     if(exposure.x>0.&&d>80.&&alpha>.035){
@@ -561,17 +714,43 @@ function compile(){
       float density=subject ? (kind==5. ? .016 : .029) : .017;
       if(seed<density)trace(vec3(p.x,y,p.z),screen,seed/density);
     }
+    // Widen only the soft skirt of each spark. The centre retains the
+    // original projected diameter, even when the camera pushes in.
+    if(subject&&tail.w==0.&&kind>3.5){
+      halo=kind==5.?2.12:2.82;
+      if(doll)halo=(kind==13.||kind==15.) ? 3.7 : kind==10.?3.2:kind==12.?2.4:2.85;
+      if(doll&&norm.w>.989&&inFlight<.014&&dot(col,col)>.3){
+        float crest=pow(.5+.5*cos(783.*norm.w+1.53*t+.04*p.y+.05*p.x),3.);
+        halo=mix(halo,11.5,crest);
+      }
+      gl_PointSize=min(35.*view.z,gl_PointSize*halo);
+    }
     if(d<20. || alpha<.009)gl_Position=vec4(-3.,-3.,0.,1.);
   }`);
   shader(gl.FRAGMENT_SHADER,`
     precision mediump float;
     varying vec4 tint;
+    varying float halo;
     ${wind.fragment}
     ${kinetic.fragment}
     void main(){
+      if(halo<0.){
+        vec2 p=gl_PointCoord-.5;
+        if(dot(p,p)>.25)discard;
+        gl_FragColor=tint;
+        return;
+      }
       if(tail.w>0.){gl_FragColor=streak();return;}
       vec2 p=brush();
-      float a=(1.-smoothstep(.015,.25,dot(p,p)))*tint.a;
+      float r=dot(p,p);
+      float a=1.-smoothstep(.015,.25,r*halo*halo);
+      if(halo>1.)a=.83*a+.136*exp(-16.*r);
+      if(halo>5.){
+        vec2 uv=abs(p);
+        float star=exp(-min(uv.x,uv.y)*115.)*(1.-smoothstep(.0,.42,max(uv.x,uv.y)));
+        a+=star*smoothstep(6.,11.,halo)*.89;
+      }
+      a*=tint.a;
       gl_FragColor=vec4(tint.rgb*a,a*.35);
     }`);
   gl.linkProgram(program);
@@ -581,28 +760,64 @@ function compile(){
   wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion'])program[key]=gl.getUniformLocation(program,key);
+  for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion','route','localSpin','arc1','arc2','arc3','bank','truck','occlusion','solid','wink'])program[key]=gl.getUniformLocation(program,key);
+}
+// Canvas has no depth attachment. A coarse depth map hides the far contours
+// (especially the ear bases and smile) when a visitor turns the companion.
+let depthGrid=new Float32Array(0);
+function companionDepth(points){
+  const cell=max(1.6,pose.unit*2.5),stride=Math.ceil(W/cell)+2;
+  const n=stride*(Math.ceil(H/cell)+2);
+  if(depthGrid.length<n)depthGrid=new Float32Array(n);
+  depthGrid.fill(Infinity,0,n);
+  const index=q=>(1+Math.floor(q.y/cell))*stride+1+Math.floor(q.x/cell);
+  for(let i=0;i<points.length;i+=12){
+    if(points[i+3]===10||points[i+3]>=12||!(points[i+8]||points[i+9]||points[i+10]))continue;
+    const q=project(points[i],points[i+1],points[i+2]);
+    if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
+    const j=index(q);
+    depthGrid[j]=min(depthGrid[j],q.d);
+  }
+  return q=>{
+    const j=index(q);
+    return min(depthGrid[j],depthGrid[j-1],depthGrid[j+1],depthGrid[j-stride],depthGrid[j+stride]);
+  };
 }
 function drawCPU(){
-  // The CPU path uses the same sampled subjects, camera and staggered burst.
+  // The CPU path uses the same samples, cubic rails and timing.
   const from=clouds[form],to=clouds[flight?.to??form],wet={};
-  for(let i=0;i<towerEnd;i+=i<waterEnd?7:2){
+  const dust=weight(5),pet=clouds[5],nearest=dust>.72?companionDepth(pet):null;
+  const closing=wink(),[ex,ey]=pet.eye;
+  // Thin the broad fields for Canvas, retaining every eye, tooth and edge sample.
+  for(let i=0;i<towerEnd;i+=i<waterEnd?min(8,waterEnd-i):nearest?1:flight?5:2){
     const main=i>=waterEnd,j=i-waterEnd,k=main?j*12:i*8;
     const src=main?from:data;
+    if(main&&nearest&&pet[k+3]<12&&j%2===1)continue;
     let x=src[k],y=src[k+1],z=src[k+2],kind=src[k+3],sz=src[k+7],power=1;
     let warm=main?src[k+4]>src[k+6]:src[k+4]>.92;
     if(flight&&main){
-      const rising=flight.p>=.535;
-      if(rising){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
-      if(!Tide.move(flight.p,t,x,y,z,drift[j*4],drift[j*4+2],(rising?to:src)[k+11],drift[j*4+3],sz,wet))continue;
+      if(flight.p>.5){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
+      Tide.move(flight.shot,x,y,z,to[k+1],drift[j*4],from[k+11],drift[j*4+3],sz,wet);
       x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha;
-      if(!rising&&flight.p>.26)warm=src[k+11]>.92;
+    }
+    if(main&&kind===10&&dust>.72){
+      const g=pet[k+11],age=(t*(.085+.095*g)+g*47)%1;
+      const drift=ramp(-25,78,x),breeze=.85+.19*cos(.72*t+.023*y);
+      x+=age*(9+46*drift)*breeze;
+      y+=age*(21*sin(.033*y+age*1.4)-24);
+      z+=7*cos(6*age+z*.01);
+      power*=ramp(0,.2,age)*(1-ramp(.64,1,age));
+    }
+    if(main&&kind>=14&&closing>0){
+      const u=(x-ex)/15,dy=(ey-6+u*u*10-y)*closing;
+      y+=dy;z-=dy*pet[k+9]/max(.35,pet[k+10]);
+      if(kind===15)power*=1-ramp(0,.76,closing);
     }
     let lift=0;
     if(main&&!flight){
       const phase=src[k+11],speed=drift[j*4+3],spark=.5+.5*sin(phase*178+t*2.5);
-      power=.68+.45*spark;
-      if(phase<(kind===2?.29:.043)){
+      power*=.68+.45*spark;
+      if(kind!==8&&kind<10&&phase<(kind===2?.29:.043)){
         const life=2.04+1.35*speed,age=(phase*47.3+t/life)%1;
         const anchor=project(x,y,z),air=wind.sample(anchor.x/W,anchor.y/H,age*life,speed);
         const feather=.46+.69*speed;
@@ -630,12 +845,28 @@ function drawCPU(){
       power*=lerp(.19+lit*.9,.46+.28*lit,ramp(14,21,abs(y)));
     }
     if(kind===0)y=Tide.wave(x,z,t,flight?.p||0)-lift;
-    if(kind===5&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
+    if((kind===5||kind>=7)&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
-    const hue=warm?'#ffd894':'#74d3f8';
+    if(!main)power*=1-(flight?.shot.wide||0);
+    let hue=warm?'#ffd894':'#74d3f8';
+    if((kind===8||kind>=10)&&dust){
+      const grain=pet[k+11];
+      if(nearest&&max(pet[k+4],pet[k+5],pet[k+6])<.035)continue;
+      if(nearest&&q.d>nearest(q)+(kind===8?13:7)+(1-dust)*380)continue;
+      if(dust>.36){
+        const facing=(pet[k+8]*pose.s+pet[k+10]*pose.c)*pose.flat-pet[k+9]*pose.up;
+        const rim=1-ramp(.06,.48,facing);
+        const factor=kind===8?1.09+1.72*rim:kind===11?1.24+1.81*rim:1.28;
+        const ch=i=>clamp(Math.round(255*pet[k+i]*factor),0,255);
+        hue='rgb('+ch(4)+','+ch(5)+','+ch(6)+')';
+        if(kind===10)sz*=1.34;
+        if(kind===8||kind===11)sz*=1.39+.31*grain;
+        if(kind>=12)sz*=1.11;
+      }
+    }
     if(kinetic.active)kinetic.trail(ctx,x,y-pose.aim,z,q,main?src[k+11]:src[k+6],hue,power);
-    dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),hue,power*(kind===0?.43:.8));
+    dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),hue,min(1,power*(kind===0?.43:.8)));
   }
   ctx.globalAlpha=1;
 }
@@ -647,6 +878,8 @@ function draw(now=performance.now()){
   const parY=(cam.dy+(flight?flight.from.dy*flight.shot.start:0))*.075+(up-.085)*26+my*3-(flight?.shot.wide||0)*H*.065;
   ctx.setTransform(D,0,0,D,0,0);
   ctx.drawImage(stored,-W*.07+parX,-H*.09+parY,W*1.14,H*1.18);
+  const dim=flight?.shot.wide||0;
+  if(dim>0){ctx.fillStyle='rgba(0,1,8,'+(.87*dim)+')';ctx.fillRect(0,0,W,H)}
   ctx.globalCompositeOperation='lighter';
   const visibility=weight(0);
   lantern.update(t,pose,stage,visibility);
@@ -673,23 +906,18 @@ function draw(now=performance.now()){
     glow(ctx,tip.x,tip.y,26*tip.scale,amber,.73*weight(2));
     glow(ctx,cx,cy+unit*91,unit*292,amber,.18*weight(2),.49);
   }
-  if(flight){
-    const shot=flight.shot,focus=project(0,waterY,0),k=focus.scale;
-    const light=shot.splash*.73+shot.lift*.62;
-    const across=focus.x,level=focus.y;
-    glow(ctx,across,level,k*420,cold,.28*shot.wide,.42);
-    glow(ctx,across,level-32*k,k*250,cold,.54*light,.41);
-    glow(ctx,across,level,k*169,amber,.36*light,.39);
-    glow(ctx,across,level,k*143,ivory,.4*shot.impact,.16);
-    glow(ctx,across,level,k*316,ivory,.42*light,.018);
-    // Soft, short-lived reflected glints along the wave crest.
-    for(let i=0;i<19;i++){
-      const a=flight.p*12.7+i*4.43;
-      const q=project(135*cos(a*.31+i*7),waterY-4+sin(a)*9,70*sin(i*36));
-      const flash=light*max(0,sin(a*2.3))**6;
-      if(flash>.02)glow(ctx,q.x,q.y,q.scale*(8+i%5*4),i%3?ivory:cold,.39*flash,.47);
+  if(weight(3)>0){
+    const eye=project(0,-19,29),core=project(0,64,56);
+    glow(ctx,eye.x,eye.y,eye.scale*36,cold,.63*weight(3),.18);
+    glow(ctx,core.x,core.y,core.scale*104,amber,.24*weight(3),.53);
+  }
+  if(weight(4)>0){
+    for(const x of [-189,189]){
+      const street=project(x,38,-195);
+      glow(ctx,street.x,street.y,36*street.scale,amber,.48*weight(4));
     }
   }
+  if(weight(5)>0)glow(ctx,cx,cy+unit*35,unit*210,cold,.13*weight(5),.94);
 
   ctx.globalCompositeOperation='source-over';
   if(gl){
@@ -701,6 +929,7 @@ function draw(now=performance.now()){
     gl.uniform4f(program.light,glintX,glint,mx*.022+cam.dx/W*.13,my*.021+cam.dy/H*.12);
     drawParticles();
   }else drawCPU();
+  if(!reduced)streams.draw(stage,flight?.shot,form,t,t-landedAt,clouds[flight?.to??form],pose.destination);
   optics.draw(pose,cam,t,stage,clouds[form],data,waterEnd,flight?.shot.wide||0);
   letters.draw(W,H,D,t,mx,my,flight?.shot.copy??1);
   if(select){
@@ -742,17 +971,19 @@ function pick(x,y){
     return {id:'sea',xyz:[u*c+z*s,waterY,-u*s+z*c]};
   return null;
 }
-const names={car:['汽车','Car'],nyc:['纽约','New York'],lantern:['塔灯','Lantern'],tower:['灯塔','Lighthouse'],rocks:['礁石','Island'],sea:['海面','Ocean']};
+const names={anchor17:['巡卫','Sentry'],reality:['街道','Street'],pets:['拉布布','LABUBU'],car:['汽车','Car'],nyc:['纽约','New York'],lantern:['塔灯','Lantern'],tower:['灯塔','Lighthouse'],rocks:['礁石','Island'],sea:['海面','Ocean']};
 function labels(){
   const name=captions[+english][form];
   let hint=english?'Click '+name+' or press Enter to transform. Drag to orbit, right-drag to pan, scroll to zoom.':'点击'+name+'或按回车变换造型。拖动旋转，右键平移，滚轮缩放。';
+  if(!form&&!paused&&!reduced)hint=english?'Click the lighthouse or press Enter to tour all five projects. Drag to orbit.':'点击灯塔或按回车巡游五件作品。拖动旋转。';
+  if(touring)hint=english?name+'. Click or press Enter to advance, or wait 30 seconds. Escape returns to the lighthouse.':name+'。点击造型或按回车提前换站，30 秒无操作后自动前进。按 Esc 返回灯塔。';
   if(select){
     marker.lastElementChild.textContent=names[select.id][+english];
     hint=english?'Double-click to focus':'双击聚焦';
   }
   if(flight)hint=english?'Forming '+captions[1][flight.to]:'正在汇聚成'+captions[0][flight.to];
-  if(waiting)hint=english?'Loading car':'正在载入汽车';
-  if(failed&&!carFile)hint=english?'Click again to reload the car':'点击重试加载汽车';
+  if(waiting)hint=english?'Loading sculpture':'正在载入粒子造型';
+  if(failed)hint=english?'Click to retry loading the sculpture':'点击重试载入造型';
   $('#gesture').textContent=hint;
 }
 function catchCamera(){
@@ -777,7 +1008,7 @@ function reset(){
   clearTimeout(tapTimer);lastTap=null;select=null;labels();change()
 }
 function zoomTo(zoom,x,y,point){
-  catchCamera();manual=true;
+  inspect();catchCamera();manual=true;
   const next=clamp(zoom,.55,3.4);
   let factor=next/target.zoom;
   if(point){
@@ -796,6 +1027,7 @@ function zoomBy(k){
   zoomTo(target.zoom*k,q.x,q.y,select);
 }
 function focus(point){
+  inspect();
   if(!point){reset();return}
   const [x,y,z]=point.xyz;
   if(point.id==='sea'){
@@ -805,7 +1037,7 @@ function focus(point){
     target.pitch=.29-pose.tilt;
     target.zoom=clamp(660/(Math.hypot(x,z)+100),.55,1.55);
   }else{
-    target.zoom=['tower','car','nyc'].includes(point.id)?1.43:2.1;
+    target.zoom=['tower',...shapes].includes(point.id)?1.43:2.1;
     if(point.id==='rocks')target.pitch=.5-pose.tilt;
   }
   const az=target.yaw+pose.pan,el=target.pitch+pose.tilt;
@@ -838,21 +1070,21 @@ function resize(){
 function motionPreference(){
   const value=still.matches;
   if(reduced===value)return;
-  catchCamera();paused=reduced=value;locale(english);sync();
+  catchCamera();paused=reduced=value;if(reduced)endTour();sceneDirty=true;locale(english);labels();sync();
 }
 function run(now){
   raf=0;
   if(document.hidden)return;
   motionPreference();
   if(!sceneDirty&&paused)return;
-  if(!sceneDirty&&now-last<32){sync();return}
+  if(!sceneDirty&&!flight&&t-landedAt>=streams.fadeTime&&now-last<32){sync();return}
   const dt=clamp((now-last)/1000,.005,.07);
   last=now;
   if(!paused){
-    if(!manual&&!pointers.size)tripod.advance(dt);
+    if(!manual&&!pointers.size&&!(flight?.to===0&&flight.p>=.5))tripod.advance(dt);
     wind.tick(dt);t+=dt;mx+=(tx-mx)*.077;my+=(ty-my)*.077;glint+=((hover?1:0)-glint)*.093;
   }
-  sceneDirty=letters.tick(now);advance(now);
+  sceneDirty=letters.tick(now);advance(dt*1000,now);
   const glide=kinetic.advance(now);
   if(glide?.remaining)sceneDirty=true;
   for(const k in target){
@@ -868,9 +1100,9 @@ function run(now){
   draw(now);sync();
 }
 function sync(){if(!raf&&(!paused||sceneDirty)&&!document.hidden)raf=requestAnimationFrame(run)}
-motion.onclick=()=>{catchCamera();paused=!paused;locale(english);sync()};
+motion.onclick=()=>{catchCamera();paused=!paused;last=idleSince=performance.now();locale(english);labels();sync()};
 still.addEventListener('change',motionPreference);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)catchCamera();else sync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)catchCamera();else {last=idleSince=performance.now();sync()}});
 window.addEventListener('blur',catchCamera);
 window.addEventListener('pointermove',e=>{tx=e.clientX/W*2-1;ty=e.clientY/H*2-1},{passive:true});
 function positionGlint(){
@@ -904,7 +1136,7 @@ art.onpointermove=e=>{
   if(!v&&!flight){art.toggleAttribute('data-hit',!!pick(x,y));return}
   if(!v)return;
   if(!v.drag&&Math.hypot(x-v.start.x,y-v.start.y)<4)return;
-  manual=true;v.drag=true;art.setAttribute('data-drag','');
+  inspect();manual=true;v.drag=true;art.setAttribute('data-drag','');
   const dx=x-v.x,dy=y-v.y;
   if(pointers.size===2){
     const other=Array.from(pointers.values()).find(p=>p!==v);
@@ -938,9 +1170,9 @@ function release(e){
     focus(select);lastTap=null;
   }else{
     lastTap={x,y,time};
-    if(!e.shiftKey&&['tower','lantern','car','nyc'].includes(select?.id)){
+    if(!e.shiftKey&&['tower','lantern','rocks',...shapes].includes(select?.id)){
       select=null;
-      tapTimer=setTimeout(transform,245);
+      tapTimer=setTimeout(transform,214);
     }
   }
   labels();change();
@@ -955,11 +1187,16 @@ art.addEventListener('wheel',e=>{
 window.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
   if((e.key==='Enter'||e.key===' ')&&e.target===art)transform();
-  else if(e.key==='Escape'||e.key==='Home')reset();
+  else if(e.key==='Escape'||e.key==='Home'){
+    endTour();
+    if(flight)returnHome=flight.to!==0;
+    else if(form)transform(0);
+    else reset();
+  }
   else if(e.key==='+'||e.key==='=')zoomBy(1.2);
   else if(e.key==='-')zoomBy(1/1.2);
   else if(e.key.startsWith('Arrow')){
-    catchCamera();manual=true;
+    inspect();catchCamera();manual=true;
     const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
     const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
     if(e.shiftKey){target.dx+=dx*30;target.dy+=dy*30}
@@ -968,23 +1205,19 @@ window.addEventListener('keydown',e=>{
   }else return;
   e.preventDefault();
 });
-// Return only the camera to its rest pose. Never reset the selected sculpture.
-let idleTimer,returnAt=0,returning=false;
-function recenter(){
-  if(!pointers.size&&returnAt&&performance.now()>=returnAt-2){
-    returnAt=0;returning=true;reset();
-  }
+// Inspecting a sculpture postpones departure without dropping its itinerary.
+function inspect(){
+  clearTimeout(tapTimer);
+  if(waiting){waiting=false;labels()}
 }
 function postpone(){
-  returning=false;clearTimeout(idleTimer);
-  returnAt=performance.now()+30000;
-  idleTimer=setTimeout(recenter,30000);
+  returning=false;idleSince=performance.now();
 }
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown'])
   window.addEventListener(type,postpone,{capture:true,passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)recenter()});
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,90)});
 field.addEventListener('webglcontextlost',e=>e.preventDefault());
-field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();optics.restore();resize()});
-art.dataset.form=shapes[form];resize();sync();loadCar();
+field.addEventListener('webglcontextrestored',()=>{program=null;letters.restore();optics.restore();streams.restore();resize()});
+$('#work').addEventListener('pointerdown',inspect);
+art.dataset.form=shapes[form];resize();sync();loadModel(3);loadModel(1);
 })();
