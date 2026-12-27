@@ -208,7 +208,7 @@ export function lightVehicle(renderer,scene,model,bytes,opened=null){
  studio.texture.name='Pharos Arc Studio · RGBE';
  room.children[0].geometry.dispose();room.children[0].material.dispose();
  scene.environment=studio.texture;scene.environmentIntensity=.88;
- const uniforms={wheelHousing:{value:wheelAtlas12()},wheelAtlasEnabled:{value:1},tint10:{value:new T.Color()},finish10:{value:new T.Vector4()},pane10:{value:new T.Vector4()},depth10:{value:new T.Vector3()},lens10:{value:new T.Vector4()},env10:{value:1},studioSharp:{value:room.userData.radiance},roomTint:{value:new T.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new T.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new T.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new T.Vector3()},partB:{value:new T.Vector3()},bodyHeight:{value:height},roadHDR:{value:studio.texture},
+ const uniforms={discHDR:{value:alloyProbe()},wheelHousing:{value:wheelAtlas12()},wheelAtlasEnabled:{value:1},tint10:{value:new T.Color()},finish10:{value:new T.Vector4()},pane10:{value:new T.Vector4()},depth10:{value:new T.Vector3()},lens10:{value:new T.Vector4()},env10:{value:1},studioSharp:{value:room.userData.radiance},roomTint:{value:new T.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new T.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new T.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new T.Vector3()},partB:{value:new T.Vector3()},bodyHeight:{value:height},roadHDR:{value:studio.texture},
    blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
  let cursor=0;
  const mats=new Set();
@@ -343,6 +343,25 @@ function addSamples(g,a,b,offset,vertices,visibility){
 
 // 128 angular samples by 28 points across the wheel width. For each
 // wheel, each of three annuli has low, standard and raised suspension slices.
+function alloyProbe(){
+ const size=128, pixels=new Uint16Array(size*size)
+ const soft=(offset,width)=>Math.exp(-((offset/width)**2))
+ const radiance=(x,z,soft)=>{
+ const strip=1.75*soft(z+.27*x-.34,.29)+7.6*soft(z+.31*x-.19,.073)+2.35*soft(z-.21*x+.45,.098)
+ return .028+strip*soft(x,.64)+5.4*soft(x-.86,.32)*soft(z-.08*x-.195,.067)
+}
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+   pixels[j*size+i]=T.DataUtils.toHalfFloat(radiance((i+.5)/size*2-1,(j+.5)/size*2-1,soft))
+ }
+ const map=new T.DataTexture(pixels,size,size,T.RedFormat,T.HalfFloatType)
+ map.name='Black alloy · linear HDR'
+ map.magFilter=T.LinearFilter
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true
+ map.needsUpdate=true
+ return map
+}
+
 function wheelAtlas12(){
  const raw=new Uint8Array(WHEEL_FIELD);
  if(raw.length!==128*28*36*4)throw Error('Wrong wheel visibility atlas');
@@ -385,9 +404,26 @@ function finishSurface(m,uniforms){
    m.customProgramCacheKey=()=> 'pharos-r10-socket';
    m.onBeforeCompile=s=>{
     bake(s);
-    s.vertexShader='attribute float pin10; varying float contact10;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncontact10=pin10;');
-    s.fragmentShader='varying float contact10;\n'+s.fragmentShader.replace('// Soft highlight shoulder',`
+    s.vertexShader='attribute float pin10; varying float contact10; varying vec3 guardP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncontact10=pin10;guardP=position;');
+    s.fragmentShader='varying vec3 guardP; varying float contact10;\n'+s.fragmentShader.replace('// Soft highlight shoulder',`
       if(contact10>.1)discard;
+      // Object coordinates on the original rigid shell track suspension and
+      // framing. Keep the socket hardware, window trim and painted chin intact.
+      float lowGuard=1.-smoothstep(.174,.21,guardP.z);
+      vec3 guardN=inverseTransformDirection(normal,viewMatrix);
+      float bounceFloor=.045+.045*smoothstep(-.9,.35,guardN.z);
+      outgoingLight*=mix(1.,bounceFloor,lowGuard);
+      float inlet=smoothstep(2.11,2.14,guardP.x)*(1.-smoothstep(.575,.60,abs(guardP.y)))
+                 *smoothstep(.185,.209,guardP.z)*(1.-smoothstep(.287,.31,guardP.z));
+      // An internal lip sees the duct above it, even when the sky probe contains
+      // a low sun. Limit reflected energy smoothly, retaining slat relief.
+      float escape=smoothstep(2.181,2.26,guardP.x)*smoothstep(.1,.84,guardN.x);
+      float energy=dot(outgoingLight,vec3(.21,.72,.07));
+      float limit=mix(.0028,.010,escape);
+      vec3 baffle=outgoingLight*(.14+.28*escape)/(1.+energy*(.14+.28*escape)/limit);
+      float ledge=smoothstep(2.205,2.255,guardP.x)*(.38+.62*max(0.,guardN.z));
+      baffle+=vec3(.0034,.004,.0047)*(.21+ledge)*(.6+.4*ambientAccess);
+      outgoingLight=mix(outgoingLight,baffle,inlet);
       // Soft highlight shoulder`);
    };
    return;
@@ -506,6 +542,8 @@ function finishSurface(m,uniforms){
 
    `;
   }else if(wheel){
+   const glossDisc=n==='Rim'||n==='Insert';
+   if(glossDisc)s.fragmentShader='uniform sampler2D discHDR;\n'+s.fragmentShader;
    s.vertexShader='varying vec2 archRadial;\n'+s.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vec2 turn12=position.xz-vec2(position.x>0.?1.4808:-1.3914,.3361);
@@ -563,9 +601,39 @@ function finishSurface(m,uniforms){
     float glossW=mix(1.,.10+.90*transmissionW,maskW);
     float contactW=mix(1.,.29+.71*groundW,atlasWeight);
     float blurW=${n==='Tire1Mtl'?'.215':n==='Rim'?'.335':'.105'};
-    vec3 spec=radianceBlend(parallaxR,min(.96,widthW+blurW*maskW+aa9),worldKey).rgb;
+    vec3 spec=radianceBlend(parallaxR,min(.96,${glossDisc?'mix(max(.208,widthW),widthW,silverStyle)':'widthW'}+blurW*maskW+aa9),worldKey).rgb;
     float spread=dot(spec,vec3(.24,.68,.08));
     vec3 steel=spec/(1.+.33*spread);
+    ${glossDisc?`
+    // Keep the backdrop colour and its moving highlights, low-pass the smaller
+    // details. The studio strip uses the unwarped world ray, never mesh UVs.
+    float discWeight=0.;
+    vec3 discSpec=vec3(0.);
+    if(silverStyle<.5){
+      float ca=cos(studioAngle),sa=sin(studioAngle);
+      vec2 dir=vec2(ca*R.x-sa*R.y,R.z);
+      // The cap sits behind the spokes but in front of the barrel. Give it
+      // a broader satin reflection to avoid tiny reflected patches at the roots.
+      float cap=(1.-smoothstep(.054,.099,radius))*smoothstep(.822,.845,yW);
+      float lod=clamp(log2(max(1.,aa9*122.)),3.45*cap,6.);
+      float panel=textureLod(discHDR,.5+.5*dir,lod).r;
+      float frontDisc=smoothstep(.05,.64,sideW*N.y);
+      // Wheel axis stays fixed while the spokes rotate. Flag the broad faces
+      // progressively at grazing angles without muting the narrow bevels.
+      float broad=smoothstep(.943,.998,sideW*N.y);
+      float graze=1.-smoothstep(.36,.986,abs(V.y));
+      panel*=1.-.88*broad*graze;
+      float escapeDisc=smoothstep(-.13,.35,sideRay);
+      float exposedDisc=max(outerW,cap)*(1.-max(backW,boreW));
+      discWeight=exposedDisc*(.52+.48*frontDisc);
+      float power=1.;
+      vec3 tint=clamp((spec+.055)/(spread+.055),vec3(.62),vec3(1.42));
+      float share=0.32*wheelResponse.y;
+      float flux=panel*power*(.17+.83*escapeDisc)*(.42+.58*skyRayW);
+      vec3 softbox=flux*mix(vec3(1.),tint,.78*wheelResponse.y);
+      discSpec=mix(softbox,spec/(1.+.28*spread),share);
+      discSpec=mix(discSpec,.12*power+.23*discSpec,cap);
+    }`:''}
     ${n==='Tire1Mtl'?`
      // Keep the source sidewall lettering and normal map. Tread blocks use
      // a wider, lower-energy reflection with a soft return at the contact patch.
@@ -591,6 +659,8 @@ function finishSurface(m,uniforms){
      outgoingLight=(vec3(.008,.008,.009)*diffuseW+steel*.021*glossW)*(.54+.76*sweep)*mix(.29,1.,brake)*grooves*evW*(.56+.44*diffuseAO);
     `:n==='Insert'?`
      outgoingLight=(vec3(.003,.0036,.0046)*diffuseW+steel*(.023+.18*edge+.055*silverStyle)*glossW)*shadeW*evW;
+     vec3 enamelDisc=vec3(.003,.0036,.0046)*diffuseW+discSpec*(.024+.05*edge)*glossW;
+     outgoingLight=mix(outgoingLight,enamelDisc*shadeW*evW,discWeight*.83);
     `:n==='HubMark'?`
      outgoingLight=(.037+steel*(.18+.26*edge))*evW;
     `:`
@@ -598,6 +668,8 @@ function finishSurface(m,uniforms){
      vec3 conductor=mix(F0,vec3(.94),edge);
      vec3 bounce=mix(vec3(.003,.0034,.004),vec3(.053,.056,.061),silverStyle);
      vec3 face=(bounce+conductor*spec/(1.+.085*spread))*evW*shadeW;
+     vec3 polished=(bounce+discSpec*(F0+mix(.056,.24,1.-smoothstep(.92,.994,sideW*N.y))*edge))*evW*shadeW;
+     face=mix(face,polished,discWeight);
      // The dark inner barrel is a separate finish on the same indexed mesh.
      vec3 inner=(vec3(.0058,.0062,.0073)*diffuseW+steel*(.006+.021*apertureW)*glossW)*evW*shadeW;
      float wellW=max(boreW,backW);
@@ -629,6 +701,8 @@ function finishSurface(m,uniforms){
      `:`
        vec3 pp=vec3(.012,.014,.017)*(.46+.96*turnUp);
        outgoingLight=(pp+bank*(.008+.059*fresnel))*air*studioEV;
+       float underside=(1.-smoothstep(.235,.32,vVehicle.z-rideDelta))*smoothstep(.18,.77,-N.z);
+       outgoingLight*=mix(1.,.037,underside);
      `}
    `;
   }else if(n==='RedCover'||n==='Tail_Lamp'){
