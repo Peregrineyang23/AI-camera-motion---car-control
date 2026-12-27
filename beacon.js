@@ -572,7 +572,9 @@ function compile(){
       float alive=1.-smoothstep(.0,.43,loose),grain=norm.w;
       float u=fract(t*(.085+.095*grain)+grain*47.);
       float flow=smoothstep(-25.,78.,p.x);
-      float breeze=.85+.19*cos(.72*t+.023*p.y);
+      vec4 air=airAt(p,u*2.9,grain);
+      p+=alive*air.xyz*(.25+.29*grain);
+      float breeze=.63+.12*cos(.72*t+.023*p.y);
       p+=alive*vec3(u*(9.+46.*flow)*breeze,u*(21.*sin(.033*p.y+u*1.4)-24.),7.*cos(6.*u+p.z*.01));
       alpha*=mix(1.,smoothstep(.0,.2,u)*(1.-smoothstep(.64,1.,u)),alive);
     }
@@ -760,6 +762,7 @@ function compile(){
   wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift'])program.attr[key]=gl.getAttribLocation(program,key);
+  for(const key of ['stems','limits','petals'])program[key]=gl.getUniformLocation(program,key+'[0]');
   for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion','route','localSpin','arc1','arc2','arc3','bank','truck','occlusion','solid','wink'])program[key]=gl.getUniformLocation(program,key);
 }
 // Canvas has no depth attachment. A coarse depth map hides the far contours
@@ -803,7 +806,10 @@ function drawCPU(){
     if(main&&kind===10&&dust>.72){
       const g=pet[k+11],age=(t*(.085+.095*g)+g*47)%1;
       const drift=ramp(-25,78,x),breeze=.85+.19*cos(.72*t+.023*y);
-      x+=age*(9+46*drift)*breeze;
+      const q=project(x,y,z),air=wind.sample(q.x/W,q.y/H,age*2.9,g);
+      x+=age*(9+46*drift)*breeze*.72+(air.x*pose.c+air.z*pose.s)*(.25+.29*g);
+      y+=air.y*(.25+.29*g);
+      z+=(air.z*pose.c-air.x*pose.s)*(.25+.29*g);
       y+=age*(21*sin(.033*y+age*1.4)-24);
       z+=7*cos(6*age+z*.01);
       power*=ramp(0,.2,age)*(1-ramp(.64,1,age));
@@ -930,7 +936,8 @@ function draw(now=performance.now()){
     drawParticles();
   }else drawCPU();
   if(!reduced)streams.draw(stage,flight?.shot,form,t,t-landedAt,clouds[flight?.to??form],pose.destination);
-  optics.draw(pose,cam,t,stage,clouds[form],data,waterEnd,flight?.shot.wide||0);
+  const outlineId=flight&&flight.p>.5?flight.to:form;
+  optics.draw(pose,cam,t,stage,clouds[outlineId],data,waterEnd,outlineId,flight?.shot);
   letters.draw(W,H,D,t,mx,my,flight?.shot.copy??1);
   if(select){
     const q=project(...select.xyz);

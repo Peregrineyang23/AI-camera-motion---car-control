@@ -241,13 +241,97 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
       spot(sx,sy,radius*2.1,col,intensity*.094*blur,true);
     }
   }
-  function draw(p,cam,t,stage,cloud,sea,end,immersion){
+  // Pick emitters on the camera-facing boundary. The indices refer to
+  // actual 3D samples, so turning the model never moves a released fleck
+  // onto a neighbouring ear, wheel or rooftop.
+  const bins=192,edgeIndex=new Int32Array(4*bins);
+  const extremes=new Float32Array(4*bins),sources=new Int32Array(4*bins);
+  const flurry=Array.from({length:2130},()=>({
+    site:rand(),delay:rand(),life:1.95+1.73*rand(),weight:rand(),swirl:rand(),glint:rand(),
+    anchor:-1,last:1,nx:0,ny:0
+  }));
+  let emitter,heading=0,tilt=0,range=0,available=0;
+  function outline(p,cloud,id){
+    if(cloud===emitter&&Math.abs(p.az-heading)<.135&&Math.abs(p.up-tilt)<.10&&
+      Math.abs(p.distance-range)<range*.08)return;
+    if(cloud!==emitter)for(const flake of flurry)flake.anchor=-1;
+    heading=p.az;tilt=p.up;range=p.distance;emitter=cloud;
+    extremes.fill(-Infinity);edgeIndex.fill(-1);available=0;
+    function keep(slot,value,i){
+      if(value>extremes[slot]){extremes[slot]=value;edgeIndex[slot]=i}
+    }
+    // Scan pairs of opposing sides. Ignore fill, facial features and the
+    // skyline's reflections. The lighthouse has its own rail emitters.
+    for(let i=0;i<cloud.length;i+=36){
+      if(!cloud.surface[i/12]||(id===5&&cloud[i+3]!==8)||(id===2&&cloud[i+1]>350))continue;
+      const x=cloud[i],y=cloud[i+1]-p.aim,z=cloud[i+2];
+      const depth=x*p.s+z*p.c,k=range/max(80,range+y*p.up-depth*p.flat);
+      const u=k*(x*p.c-z*p.s),v=k*(y*p.flat+depth*p.up);
+      const col=floor(bins*.5+u*.228),row=floor(bins*.5+v*.278);
+      if(row>=0&&row<bins){keep(row,-u,i);keep(row+bins,u,i)}
+      if(col>=0&&col<bins){keep(col+2*bins,-v,i);keep(col+3*bins,v,i)}
+    }
+    for(let j=0;j<edgeIndex.length;j++)if(edgeIndex[j]>=0)sources[available++]=j;
+  }
+  function windRim(p,t,cloud,id,shot){
+    const alpha=shot?1-fade(0,.119,shot.p)+fade(.854,.996,shot.p):1;
+    if(id===0||alpha<.004)return;
+    outline(p,cloud,id);
+    if(!available)return;
+    const n=gl?(W<=700?1160:flurry.length):440;
+    const offset=shot&&Tide.atStation(shot,shot.p>.5);
+    for(let i=0;i<n;i++){
+      const f=flurry[i],clock=t/f.life+f.delay,age=clock-floor(clock);
+      if(f.anchor<0||age<f.last){
+        const q=f.site+floor(clock)*.61803399;
+        const slot=sources[floor(available*(q-floor(q)))];
+        f.anchor=edgeIndex[slot];
+        f.nx=slot<bins?-1:slot<2*bins?1:0;
+        f.ny=slot<2*bins?0:slot<3*bins?-1:1;
+      }
+      f.last=age;
+      const j=f.anchor;
+      let x=cloud[j],y=cloud[j+1]-p.aim,z=cloud[j+2];
+      if(offset){
+        const X=x*offset.c+z*offset.s;
+        z=z*offset.c-x*offset.s+offset.z;x=X+offset.x;y+=offset.y;
+      }
+      const depth=x*p.s+z*p.c,d=p.distance+y*p.up-depth*p.flat;
+      if(d<88)continue;
+      const k=1350*p.unit/d,X=x*p.c-z*p.s-p.eyeX,Y=y*p.flat+depth*p.up-p.eyeY;
+      const u=X*p.cr-Y*p.sr,v=Y*p.cr+X*p.sr;
+      const air=wind.sample((p.cx+k*u)/W,(p.cy+k*v)/H,age*f.life,f.swirl);
+      const w=f.weight,phase=f.swirl*6.283+age*4.1+.82*t;
+      const push=age*(6+43*w),eddy=age*(8+19*f.glint);
+      const lift=age*(17+34*age),carry=.35+.76*w;
+      const dx=push*f.nx+carry*air.x+eddy*sin(phase);
+      const dy=push*f.ny+carry*air.y-lift+eddy*cos(phase+.44);
+      const dz=carry*air.z+age*23*sin(phase*.64);
+      const zoom=1350*p.unit/max(80,d-dz);
+      const sx=p.cx+(u+dx)*zoom,sy=p.cy+(v+dy)*zoom;
+      if(sx<0||sx>W||sy<header-8||sy>work+10)continue;
+      const distance=dx*f.nx+dy*f.ny;
+      const flutter=.5+.5*cos(t*(1.38+w*2.56)+f.delay*113);
+      const glint=flutter**4*f.glint;
+      const open=fade(-14,19,distance);
+      const life=fade(0,.14,age)*(1-fade(.46,1,age));
+      const intensity=life*alpha*open*(.33+.46*w+.66*glint);
+      if(intensity<.015)continue;
+      const warm=cloud[j+4]>cloud[j+6];
+      const col=f.swirl<.21?pearl:f.swirl<(warm?.61:.36)?amber:w>.65?ice:blue;
+      const radius=(2.5+2.4*glint+1.03*w)*max(.61,min(1.62,sqrt(zoom)));
+      spot(sx,sy,radius,col,intensity,false);
+      if(glint>.32)spot(sx,sy,radius*1.9,col,intensity*.13,true);
+    }
+  }
+  function draw(p,cam,t,stage,cloud,sea,end,id,shot){
     W=stage.W;H=stage.H;scale=max(.64,min(1.32,min(W,H)/780));
     copy=stage.copy;header=stage.header;work=stage.work;
     baseX=p.cx-cam.dx;baseY=p.cy-cam.dy;count=0;
     if(!gl){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1}
     if(kinetic.strength>0)sparks(p,cloud,sea,end,t,W<=700);
-    const visibility=1-.79*immersion;
+    windRim(p,t,cloud,id,shot);
+    const visibility=1-.79*(shot?.wide||0);
     dust(p,t,mist,false,visibility);dust(p,t,near,true,visibility);
     if(gl)flush();else ctx.restore();
   }

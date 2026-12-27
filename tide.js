@@ -72,16 +72,21 @@ const Tide=(()=>{
     const focal=1+(lens-1)*wide+(swing?.091:-.064)*rush;
     const track=.458+wide*[.012,.057,.021,.043,.022,.053][mode]*sin(p*5.7+mode);
     const shift=(swing?.097:.046)*wide*sin(p*2*PI-1.1)*Math.sign(side);
-    return {to,p,travel,wide,copy,mix:S(.14,.828),start:1-S(0,.362),flow,yaw,pitch,roll,zoom,
-      mode,eyeX,eyeY,focal,a1,a2,a3,heading,spread:1,track,shift,
+    const shot={to,p,travel,wide,copy,mix:S(.14,.828),start:1-S(0,.362),flow,yaw,pitch,roll,zoom,
+      mode,eyeX,eyeY,focal,a1,a2,a3,track,shift,
       arc:[sin(-heading),cos(heading),sin(angle-heading),cos(angle-heading)]};
+    grow(shot);
+    return shot;
   }
 
   function bind(gl,pr,shot){
     if(shot){
       gl.uniform3fv(pr.arc1,shot.a1);gl.uniform3fv(pr.arc2,shot.a2);gl.uniform3fv(pr.arc3,shot.a3);
       gl.uniform4fv(pr.localSpin,shot.arc);
-      gl.uniform4f(pr.route,shot.travel,shot.flow,shot.spread,shot.mode);
+      gl.uniform3fv(pr.stems,shot.stems);
+      gl.uniform2fv(pr.limits,shot.limits);
+      gl.uniform3fv(pr.petals,palette[shot.mode]);
+      gl.uniform2f(pr.route,shot.travel,shot.flow);
     }
     gl.uniform2f(pr.truck,shot?.eyeX||0,shot?.eyeY||0);
     gl.uniform2f(pr.bank,cos(shot?.roll||0),sin(shot?.roll||0));
@@ -94,47 +99,95 @@ const Tide=(()=>{
     const [x,y,z]=arcPoint(shot,(incoming?1:0)-shot.travel);
     return {x,y,z,c:shot.arc[q+1],s:shot.arc[q]};
   }
-  // The line renderer, floating grains and Canvas fallback share these guides.
-  function rail(shot,u,lane,f=0){
-    const xyz=arcPoint(shot,u);
-    const v=shot.travel+u,p=shot.p,k=lane-1,m=shot.mode;
-    let x,y,z=0;
-    if(m===0){
-      const a=6.45*v+lane*2.094+2.1*p+f*.006;
-      const r=102+33*sin(10*v+lane*3)+f*1.62;
-      x=r*cos(a)+31*sin(11*v);y=.79*r*sin(a)+26*cos(7*v);
-    }else if(m===1){
-      const a=12*v-2.4*p+.45*k;
-      x=73*sin(8*v)+k*34+f*cos(a*.74);
-      y=74*sin(a)+32*cos(a*1.78-lane*.54)+f*(1.65*sin(a*.64)+.23);
-      z=f*.52;
-    }else if(m===2){
-      const a=7.3*v+1.3*k-2.2*p;
-      x=73*sin(a+.22)+32*k+f*(1.65*cos(v*5)+.56);
-      y=126*cos(8*v+1.13*k)-36*sin(a*2)+f*.54;
-      z=-f*.7;
-    }else if(m===3){
-      x=88*k+67*sin(v*6.45)+f*.86;
-      y=59*cos(v*9.74)-33+1.3*f*sin(v*4.6)+k*16;
-    }else if(m===4){
-      const a=v*13.73-1.9*p+lane*1.66;
-      x=98*cos(a*.77)+22*sin(26*v)+1.36*f*sin(a);
-      y=42*sin(a)+26*cos(a*.54)+k*48+1.93*f*cos(a*.63);
-      z=39*cos(a);
-    }else{
-      const a=v*6.28+1.28*k-p;
-      x=65*cos(a)+k*44+f*2.4;
-      y=91*sin(8*v+.52*k)+f*.82*cos(v*7)+17*cos(2.32*a);
+  // A travelling volume of light. Each cubic spine is sampled once per
+  // frame. The GPU particle field, the threads and Canvas use the same knots.
+  const spans=16,stride=spans+3;
+  // Reuse one buffer for the current frame and its draw calls.
+  const stems=new Float32Array(stride*3*3),limits=new Float32Array(6);
+  const lightRoutes=[
+    // Heading, half-wave, phase, span, depth, opening, turn
+    [ 3.37,166, .51,1670, 137, 142,-.94],
+    [ -.15,125,1.49,1910, 118, 128, .58],
+    [-1.15,173, .45,1390, 236, 135, .72],
+    [ 2.88,121,2.43,1800, 154, 102,-.91],
+    [ -.38,128, .92,1510, 166,  97, .81],
+    [ 3.38,126, .22,1730, 196, 103,-.52]
+  ];
+  function grow(shot){
+    const {p,travel,mode,zoom}=shot;
+    const [angle,height,phase,length,relief,spread,turn]=lightRoutes[mode];
+    const go=ease(.032,.842,p);
+    const center=.76*go+.24*travel;
+    const r=angle+turn*(p-.45),c=cos(r),s=sin(r);
+    const sc=zoom**(-.77);
+    // Allow the camera to overtake the foreground of the curve. Its full
+    // rotation and off-axis lens are applied later by project().
+    const a=shot.yaw*.80,b=(shot.pitch-.085)*.8;
+    const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
+    const tail=.86*smoother(.411,.945,p)+.14*smoother(.238,.913,p);
+    const end=ease(.018,.722,p);
+    const sprout=.114*sin(PI*ease(.046,.37,p));
+    const reach=1-.81*ease(.748,.92,p);
+    const origin=atStation(shot,false),goal=atStation(shot,true);
+    const root=1-ease(.056,.205,p),landing=ease(.631,.841,p);
+    const tx=origin.x*root+goal.x*landing,ty=origin.y*root+goal.y*landing;
+    const tz=origin.z*root+goal.z*landing;
+    for(let lane=0;lane<3;lane++){
+      const k=lane===0?0:lane===1?1:-1;
+      const head=sat(end+sprout+.221*sin(PI*end)-lane*.044*(1-ease(.55,.79,p)));
+      limits[2*lane]=min(head,tail);limits[2*lane+1]=head;
+      for(let j=0;j<stride;j++){
+        const v=(j-1)/spans,u=v-center;
+        const f=v*7.16+phase+1.2*p,h=sin(PI*v);
+        const open=spread*h;
+        const along=u*length+height*.95*cos(f+.13)+k*open*.45*sin(f*1.62);
+        const across=height*sin(f+.02)+height*.32*cos(1.81*f+.91)+k*open*(.42+.78*cos(1.04*f-2.55*p+.26*k));
+        const depth=-u*728+relief*cos(.93*f+.3)+k*open*.88;
+        const x=(c*along-s*across)*sc*reach;
+        const y=((s*along+c*across)*.86-17*sin(PI*p))*sc*reach;
+        const z=depth*sc*reach;
+        const Z=z*cb+y*sb;
+        const i=(stride*lane+j)*3;
+        stems[i]=x*ca+Z*sa+tx;
+        stems[i+1]=155+y*cb-z*sb+ty;
+        stems[i+2]=Z*ca-x*sa+tz;
+      }
     }
-    xyz[0]+=x;xyz[1]+=155+y;xyz[2]+=z;
-    return xyz;
+    shot.stems=stems;shot.limits=limits;shot.phase=phase;
   }
+  function rail(shot,v,lane,offset=0){
+    const x=sat(v)*spans,i=min(spans-1,Math.floor(x)),u=x-i;
+    const a=(lane*stride+i)*3,b=a+3,c=a+6,d=a+9;
+    const knots=shot.stems;
+    const A=u*(u*(1-.5*u)-.5),B=1+u*u*(1.5*u-2.5);
+    const C=u*(.5+u*(2-1.5*u)),D=u*u*(.5*u-.5);
+    const read=k=>A*knots[a+k]+B*knots[b+k]+C*knots[c+k]+D*knots[d+k];
+    return [read(0)+offset*.3,read(1)+offset,read(2)-offset*.52];
+  }
+  const palette=[
+    [0x45c6e8,0xbd83de,0xe9b48c],[0x57cee5,0x858fe1,0xd5a1bd],
+    [0x61b9ed,0xb587db,0xf2c48d],[0x7cbfe4,0xe097ba,0xdeb48c],
+    [0xb283ef,0x65c9e0,0xe693c9],[0x65ccde,0xe1ba89,0x9891ed]
+  ].map(row=>new Float32Array(row.flatMap(n=>[n>>16,n>>8&255,n&255].map(x=>x/255))));
 
   const waveGL=`
+  // 3 lanes, each with 16 spans plus its 3 control points.
+  uniform vec3 stems[57];
+  uniform vec2 limits[3];
+  uniform vec3 petals[3];
+  vec3 stemAt(int lane,float v){
+    float x=clamp(v,0.,1.)*16.;
+    int j=int(min(15.,floor(x)));
+    float u=x-float(j);
+    int i=19*lane+j;
+    vec3 a=stems[i],b=stems[i+1],c=stems[i+2],d=stems[i+3];
+    return b+.5*u*(c-a+u*(2.*a-5.*b+4.*c-d+u*(3.*(b-c)+d-a)));
+  }
   uniform float aim,immersion;
   uniform vec3 arc1,arc2,arc3;
   uniform vec2 bank,truck;
-  uniform vec4 route,localSpin;
+  uniform vec2 route;
+  uniform vec4 localSpin;
   varying float stretch;
   vec3 arcAt(float u){return u*(arc1+u*(arc2+u*arc3));}
   vec3 twist(vec3 p,vec2 sc){
@@ -172,66 +225,30 @@ const Tide=(()=>{
       norm.xyz=twist(norm.xyz,spin);
       loose=depart*(1.-arrive);
       if(loose>0.){
-        float lane=floor(seed*2.999);
+        int lane=int(min(2.,floor(seed*3.)));
         float latent=fract(grain*17.1+seed*53.9);
-        float longitudinal=fract(3.0*seed)-.5;
-        float u=longitudinal*(.22+.43*route.y)+(.064-.178*travel);
-        u=clamp(u,-travel-.025,1.025-travel);
-        float v=travel+u, k=lane-1., m=route.w;
-        vec3 rail=arcAt(u)+center;
-        vec3 tintA;
-        float radiusScale, intensity, dotSize;
-        if(m==0.){
-          float a=6.45*v+lane*2.094+2.1*progress;
-          float r=102.+33.*sin(10.*v+lane*3.);
-          rail.x+=r*cos(a)+31.*sin(11.*v);
-          rail.y+=.79*r*sin(a)+26.*cos(7.*v);
-          tintA=lane<.5?vec3(.14,.59,1.):lane<1.5?vec3(1.,.64,.25):vec3(.27,.32,1.);
-          radiusScale=1.08;intensity=.91;dotSize=1.;
-        }else if(m==1.){
-          float a=12.*v-2.4*progress+.45*k;
-          rail.x+=73.*sin(8.*v)+k*34.;
-          rail.y+=74.*sin(a)+32.*cos(a*1.78-lane*.54);
-          tintA=lane<.5?vec3(.37,.97,1.):lane<1.5?vec3(.17,.53,1.):vec3(.72,.48,1.);
-          radiusScale=.76;intensity=.62;dotSize=.87;
-        }else if(m==2.){
-          float a=7.3*v+1.3*k-2.2*progress;
-          rail.x+=73.*sin(a+.22)+32.*k;
-          rail.y+=126.*cos(8.*v+1.13*k)-36.*sin(a*2.);
-          tintA=lane<.5?vec3(1.,.72,.26):lane<1.5?vec3(.22,.63,1.):vec3(1.,.53,.28);
-          radiusScale=1.35;intensity=.91;dotSize=1.16;
-        }else if(m==3.){
-          rail.x+=88.*k+67.*sin(v*6.45);rail.y+=59.*cos(v*9.74)-33.+k*16.;
-          tintA=lane<.5?vec3(.09,.69,.99):lane<1.5?vec3(1.,.37,.21):vec3(1.,.74,.24);
-          radiusScale=.46;intensity=.54;dotSize=.76;
-        }else if(m==4.){
-          float a=v*13.73-1.9*progress+lane*1.66;
-          rail.x+=98.*cos(a*.77)+22.*sin(26.*v);
-          rail.y+=42.*sin(a)+26.*cos(a*.54)+k*48.;
-          rail.z+=39.*cos(a);
-          tintA=lane<.5?vec3(1.,.38,.25):lane<1.5?vec3(1.,.73,.29):vec3(.35,.58,1.);
-          radiusScale=1.61;intensity=.77;dotSize=1.24;
-        }else{
-          float a=v*6.28+1.28*k-progress;
-          rail.x+=65.*cos(a)+k*44.;rail.y+=91.*sin(8.*v+.52*k)+17.*cos(2.32*a);
-          tintA=lane<.5?vec3(.14,.59,.96):lane<1.5?vec3(.31,.86,.91):vec3(1.,.74,.38);
-          radiusScale=.9;intensity=.68;dotSize=.94;
-        }
-        float swirl=grain*31.416+(m==4.?-5.:9.)*progress+5.*u;
-        float fringe=pow(1.-latent,4.);
-        float radius=(3.+14.*grain+fringe*(62.+112.*route.y))*radiusScale;
-        rail+=vec3(cos(swirl),sin(swirl),.69*cos(swirl*1.7))*radius;
-        rail+=drift.xyz*(.012+.12*fringe);
-        if(m==2.)rail.y+=sin(grain*56.-9.*progress)*(16.+104.*fringe);
-        if(m==1.)rail.y+=.79*drift.y*sin(v*7.68+5.*progress)*.18;
+        vec2 interval=limits[lane];
+        float g=seed*3.-float(lane);
+        float width=interval.y-interval.x;
+        float v=interval.x+g*width;
+        vec3 rail=stemAt(lane,v);
+        float haloDust=pow(1.-latent,4.);
+        float curl=grain*31.416+sin(v*10.+progress*3.)+progress*3.1;
+        float tip=smoothstep(.69,1.,g);
+        float slack=.6+.4*cos(v*16.-progress*5.+float(lane));
+        float radius=(5.+grain*(9.+17.*slack)+haloDust*(47.+90.*route.y))*(1.-.47*tip);
+        rail+=vec3(cos(curl),sin(curl),.79*cos(curl*1.7))*radius;
+        rail+=drift.xyz*(.016+.11*haloDust);
         float wake=sin(loose*3.141593);
-        p=mix(p,rail,loose)+drift.xyz*wake*.139;
-
-        inFlight=smoothstep(.0,.58,loose);
-        col=mix(col,mix(tintA,vec3(.8,.93,1.),.38*pow(grain,5.)),inFlight);
-        float sparkle=pow(fract(grain*227.73),18.);
-        power=intensity*(.125+.21*fringe+.37*sparkle)*(.94+.26*sin(78.*seed+9.*progress));
-        sz=mix(sz,dotSize*(.84+.62*grain+1.35*sparkle),inFlight);
+        p=mix(p,rail,loose)+drift.xyz*wake*.131;
+        inFlight=smoothstep(.0,.49,loose);
+        float gleam=pow(fract(grain*227.73),23.);
+        float front=smoothstep(.19,.56,width)*(.48+.52*sin(g*2.66));
+        vec3 hue=mix(petals[lane],vec3(.78,.89,1.),.16+.38*gleam);
+        col=mix(col,hue,inFlight);
+        power=(.033+.13*haloDust+.34*gleam)*(.76+.32*sin(78.*seed+9.*progress));
+        power*=mix(.23,1.,front)*(1.-.197*float(lane))*(1.-.51*tip);
+        sz=mix(sz,.88+.5*grain+1.31*gleam,inFlight);
       }
     }
   `;
@@ -253,46 +270,38 @@ const Tide=(()=>{
     return 362+(sin(q)+.65*sin(q*1.87-z*.004+t*.23)+.33*cos(q*3.47+t*.65))*(4+s*52)-s*(23+25*sin(.008*x+.35*t));
   }
   function move(shot,x,y,z,endHeight,jitter,grain,seed,sz,out){
-    const {p,travel,flow,arc}=shot;
+    const {p,travel,arc}=shot;
     const level=sat((356-endHeight)/420);
     const loose=ease(.012+.112*grain,.151+.16*grain,p)*(1-ease(.586+.10*level+.068*seed,.824+.10*level+.074*grain,p));
     const k=p>.5?2:0,center=arcPoint(shot,(k?1:0)-travel);
-    const u=max(-travel-.025,min(1.025-travel,(seed*3%1-.5)*(.22+.43*flow)+.064-.178*travel));
-    const pt=rail(shot,u,Math.floor(seed*2.999),sin(37*grain+9*p)*42);
+    const lane=min(2,Math.floor(seed*3));
+    const lo=shot.limits[2*lane],hi=shot.limits[2*lane+1];
+    const pt=rail(shot,mix(lo,hi,seed*3-lane),lane,sin(37*grain+3*p)*21);
     out.x=mix(center[0]+x*arc[k+1]+z*arc[k],pt[0]+jitter*.16,loose);
     out.y=mix(center[1]+y,pt[1]+sin(grain*127)*38,loose);
     out.z=mix(center[2]-x*arc[k]+z*arc[k+1],pt[2],loose);
     out.size=mix(sz,1.24,loose);
-    out.alpha=1-loose*.73;
+    out.alpha=1-loose*.925;
   }
-  return {routes,next,modeFor,frame,bind,rail,atStation,wave,move,waveGL,dropGL,waterGL};
+  return {routes,palette,next,modeFor,frame,bind,rail,atStation,wave,move,waveGL,dropGL,waterGL};
 })();
 
-// Project real 3D filaments alongside the grains. A strip has a hot spine,
+// Project real 3D filaments alongside the grains. A strip has a fine spine,
 // a much broader translucent sheath and textured dots at different depths.
 function pharosStreams(gl,ctx,project){
-  const {max,min,abs,sin,cos,hypot,sqrt,exp,PI}=Math;
+  const {max,min,abs,sin,cos,hypot,exp,PI}=Math;
   const smooth=(a,b,u)=>{const r=min(1,max(0,(u-a)/(b-a)));return r*r*(3-2*r)};
   const a=new Float32Array(51000*9);
   let program,buffer,count=0,screen,band;
   let seed=15003;
   const rng=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const grains=Array.from({length:1170},()=>[rng(),rng(),rng(),rng(),rng()]);
-  // Keep the shaft, loose sparks and filaments in the same light.
-  const lights=[
-    [0x2496ff,0xffa443,0x4552ff],
-    [0x5bf8ff,0x2b89ff,0xb97bff],
-    [0xffb845,0x38a1ff,0xff8747],
-    [0x17b0fc,0xff5e36,0xffbd3d],
-    [0xff613f,0xffba4a,0x5994ff],
-    [0x2496f4,0x50dce8,0xffbd61]
-  ].map(colors=>{
-    const hues=colors.map(n=>[n>>16,n>>8&255,n&255].map(v=>v/255));
-    return {hues,cores:hues.map(rgb=>rgb.map(v=>.49+.51*v)),
-      hex:colors.map(n=>'#'+n.toString(16).padStart(6,'0'))};
+  const lights=Tide.palette.map(row=>{
+    const hues=[0,3,6].map(i=>Array.from(row.slice(i,i+3)));
+    return {hues,cores:hues.map(rgb=>rgb.map(v=>.43+.57*v))};
   });
-  let hues,cores,hex;
-  function inkFor(mode){({hues,cores,hex}=lights[mode])}
+  let hues,cores;
+  function inkFor(mode){({hues,cores}=lights[mode])}
 
   function restore(){program=buffer=null}
   function init(){
@@ -328,9 +337,9 @@ function pharosStreams(gl,ctx,project){
           float v=abs(uv.x);
           k=exp(-5.*v*v);
           if(uv.z>.1){
-            float light=exp(-124.*v*v);
-            k=.24*k+.27*exp(-24.*v*v)+light;
-            rgb=mix(rgb,vec3(.87,.965,1.),light*.59);
+            float light=exp(-35.*v*v);
+            k=.137*k+.18*exp(-13.*v*v)+.71*light;
+            rgb=mix(rgb,vec3(.87,.965,1.),light*.18);
           }
         }
         gl_FragColor=vec4(rgb,.1)*k*col.a;
@@ -377,116 +386,166 @@ function pharosStreams(gl,ctx,project){
   }
   // Offsets use the projected tangent at each vertex, giving hairlines
   // continuous joins through the bends even when close to the lens.
+  // Colour and opacity evolve together, from a cool, muted stem to a
+  // coloured edge and a very small pale bud. Avoid uniform white cores.
+  const silver=[.87,.94,1];
+  function tone(lane,x){
+    const chroma=.33+.67*smooth(.03,.74,x),pearl=.41*smooth(.88,1,x);
+    const c=hues[lane],grey=c[0]*.28+c[1]*.55+c[2]*.17;
+    return c.map((v,k)=>(grey+(v-grey)*chroma)*(1-pearl)+silver[k]*pearl);
+  }
   function strip(points,radius,power,lane,style=1){
-    if(!gl){
-      ctx.lineWidth=max(.8,radius*.15);ctx.strokeStyle=hex[lane];
-      ctx.globalAlpha=min(1,power*.77);ctx.beginPath();
-      for(const p of points){if(p.d>90&&p.a>.06)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}
-      ctx.stroke();return;
-    }
+    if(power<.001)return;
     const col=style===2?cores[lane]:hues[lane];
-    let x0=0,y0=0,x1=0,y1=0,last=0;
+    if(!gl){
+      // Draw a continuous path for each short gradient stop. Round end
+      // caps per sample would stack into bright disks at the tight bends.
+      ctx.lineCap='butt';ctx.lineJoin='round';
+      const step=radius>8?10:5;
+      for(let i=0;i<points.length-1;i+=step){
+        const end=min(i+step,points.length-1),p=points[(i+end)>>1];
+        if(p.d<=54||p.a<.015)continue;
+        ctx.strokeStyle='rgb('+(p.col||col).map(v=>Math.round(v*255)).join(',')+')';
+        ctx.lineWidth=max(.68,radius*p.width*(style?.31:.72));
+        ctx.globalAlpha=min(1,power*p.a*(style?.9:radius>8?.39:.62));
+        ctx.beginPath();
+        for(let j=i;j<=end;j++){
+          const q=points[j];if(q.d<=54)continue;
+          if(j===i||points[j-1].d<=54)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
+        }
+        ctx.stroke();
+      }
+      return;
+    }
+    let x0=0,y0=0,x1=0,y1=0,last=0,tint=col;
     if(count+points.length*54>a.length)flush();
     for(let i=0;i<points.length;i++){
       const pt=points[i],prev=points[i-1]||pt,next=points[i+1]||pt;
       const dx=next.x-prev.x,dy=next.y-prev.y;
-      const thickness=radius*pt.width;
+      const thickness=max(.67,radius*pt.width);
       const k=thickness/max(.001,hypot(dx,dy));
       const a0=pt.x-dy*k,b0=pt.y+dx*k,a1=pt.x+dy*k,b1=pt.y-dx*k;
-      const light=power*pt.a;
+      const light=power*pt.a*min(1,radius*pt.width/.67),ink=pt.col||col;
       if(i&&pt.d>54&&prev.d>54&&(last>.002||light>.002)&&
         !(min(pt.x,prev.x)>band.W+210||max(pt.x,prev.x)<-210||min(pt.y,prev.y)>band.H+210||max(pt.y,prev.y)<-210)){
-        vertex(x0,y0,-1,0,col,last,style);
-        vertex(x1,y1,1,0,col,last,style);
-        vertex(a0,b0,-1,0,col,light,style);
-        vertex(a0,b0,-1,0,col,light,style);
-        vertex(x1,y1,1,0,col,last,style);
-        vertex(a1,b1,1,0,col,light,style);
+        vertex(x0,y0,-1,0,tint,last,style);
+        vertex(x1,y1,1,0,tint,last,style);
+        vertex(a0,b0,-1,0,ink,light,style);
+        vertex(a0,b0,-1,0,ink,light,style);
+        vertex(x1,y1,1,0,tint,last,style);
+        vertex(a1,b1,1,0,ink,light,style);
       }
-      x0=a0;y0=b0;x1=a1;y1=b1;last=light;
+      x0=a0;y0=b0;x1=a1;y1=b1;last=light;tint=ink;
     }
   }
-  // Strands per lane, bloom, grain count, depth, streak, drift and phase.
-  const currents=[
-    [12,1.05,1170,148,3.38, .93,22],
-    [19, .58, 722,104, .49, .39,11],
-    [ 9, .89, 986,197,1.04,-.52,17],
-    [ 6, .71, 637, 54,3.32,1.32,34],
-    [14, .64, 912,157, .34,-.35,10],
-    [11, .84, 790,122,1.26, .75,15]
+  function visibility(q,shot){
+    const r=band.copy;
+    const distance=max(0,r.x-q.x,q.x-r.right,r.y-q.y,q.y-r.bottom);
+    const space=smooth(band.header-6,band.header+46,q.y)*(1-smooth(band.work-59,band.work+5,q.y));
+    return smooth(118,385,q.d)*(1-smooth(2250,3200,q.d))*space*
+      (1-(1-smooth(0,104,distance))*.96*shot.copy);
+  }
+  // Each shot has a different number of filaments and budding sites.
+  const shoots=[
+    [13,[.096,.345,.562,.754],[.176,.467],[.218,.665]],
+    [11,[.148,.427,.744],[.241,.584],[.368]],
+    [15,[.094,.248,.537,.747],[.203,.404,.678],[.551]],
+    [ 9,[.132,.44,.713],[.249],[.528]],
+    [13,[.165,.385,.627],[.213,.559],[.277,.653]],
+    [11,[.095,.346,.583,.759],[.21,.615],[.396]]
   ];
   function fly(shot,time){
-    const {travel,p,mode}=shot;
-    const energy=smooth(.047,.233,p)*(1-smooth(.622,.805,p));
-    if(energy<.003)return;
-    const [lines,glow,dots,spread,streak,rate,hz]=currents[mode];
-    const start=max(-.56,-travel-.06),end=min(.68,1.018-travel);
-    const step=(end-start)/138,veil=mode===1||mode===4;
+    const {p,mode}=shot;
+    const energy=smooth(.038,.201,p)*(1-soften(.672,.852,p));
+    if(energy<.001)return;
+    const small=band.small,scale=min(1.38,max(.83,band.H/758));
+    const [density,...branches]=shoots[mode];
+    const vx=sin(shot.yaw)*cos(shot.pitch),vy=-sin(shot.pitch),vz=cos(shot.yaw)*cos(shot.pitch);
+    // Tips open in sequence. Young shoots stay tangent to the stem at
+    // their root, unfurl in depth, then shed a few cold flecks.
     for(let lane=0;lane<3;lane++){
-      const gain=energy*glow*[1,.87,.77][lane];
-      for(let j=0;j<lines;j++){
-        const pts=[];
-        const fine=j===0?0:(j%2?-1:1)*(2.25+j**1.34*(veil?1.42:1.64));
-        for(let i=0;i<=138;i++){
-          const u=start+i*step,world=travel+u;
-          const xyz=Tide.rail(shot,u,lane,fine*(.86+.32*sin(12*world+j*3.23+time*.47)));
-          const pt=project(...xyz),d=pt.d;
-          const width=min(3.3,max(.33,pt.scale**.76));
-          const bright=.59+.41*cos(hz*world-9*p+lane*2+j*.66);
-          const taper=smooth(0,21,i)*(1-smooth(110,138,i))*smooth(68,320,d)*(1-smooth(1800,3280,d));
-          pt.a=taper*(.49+bright*.68)*(1-.45*smooth(2,6,pt.scale));
-          if(mode===3&&j>0)pt.a*=smooth(-.51,.1,sin(76*world-24*p+j+lane));
-          if(mode===2&&j>4)pt.a*=.22+bright;
-          pt.width=width*(.68+.41*bright);
+      const a=shot.limits[2*lane],b=shot.limits[2*lane+1],width=b-a;
+      if(width<.01)continue;
+      const gain=energy*[1.19,.821,.525][lane]*smooth(.001,.19,width);
+      const phase=shot.phase;
+      const angle=phase*.52+lane*1.64;
+      const stems=small?density-6:density;
+      for(let j=0;j<stems;j++){
+        const q=(j%2?-1:1)*j/(stems-1),pts=[];
+        for(let i=0;i<=128;i++){
+          const u=i/128,v=a+width*u*(1-.088*abs(q));
+          const f=11*v+angle-2.1*p;
+          const fan=sin(PI*u)**.85*q*(52+35*cos(f+q*.43));
+          const [X,Y,Z]=Tide.rail(shot,v,lane);
+          const pt=project(X+fan*cos(f*.73),Y+fan*sin(f*.83+q*.41),Z+fan*1.12);
+          const light=(.5+.5*cos(12*v-7*p+angle+.5*q))**2;
+          const bud=exp(-(((u-.93)*15)**2));
+          const taper=smooth(.0,.275,u)*(1-smooth(.871,1,u));
+          pt.width=scale*(.62+.36*light+.15*bud)*(.44+.63*taper);
+          pt.a=visibility(pt,shot)*taper*(.19+.53*light+.3*u+.36*bud);
+          pt.col=tone(lane,u);
+          if(!j){
+            const [r,s,t,z,w]=grains[i+lane*135];
+            const puff=(3+51*r*r)*sin(PI*u)**.52;
+            grain(pt.x+(s-.5)*puff,pt.y+(w-.5)*puff,(1.35+3.12*t**4)*scale,
+              .07,.04,pt.col,gain*pt.a*(.37+.88*z),.05);
+            if(t>.78)grain(pt.x+puff*(s-.5),pt.y+puff*(w-.5),5.9*scale,.03,.03,pt.col,gain*pt.a*.13,.14);
+          }
           pts.push(pt);
         }
-        if(j===0){
-          strip(pts,145,gain*.125,lane,0);
-          strip(pts,52,gain*.235,lane,0);
-          strip(pts,veil?14:22,gain*.63,lane,1);
-          strip(pts,2.7,gain*.48,lane,2);
+        if(!j){
+          strip(pts,75,gain*.106,lane,0);strip(pts,22,gain*.157,lane,0);
+          strip(pts,5.1,gain*.62,lane,1);strip(pts,1.64,gain*.29,lane,0);
         }else{
-          strip(pts,j===2?5:1.31+(j%3)*.42,gain*(j>6?.204:.37),lane,0);
-          if(veil||j<5)strip(pts,12+j*1.26,gain*(veil?.084:.055),lane,0);
+          strip(pts,1.31+.58*abs(q),gain*(.33-.16*abs(q)),lane,0);
+          strip(pts,7+14*abs(q),gain*.041,lane,0);
         }
       }
-    }
-    // The camera passes long pinstripes, hanging gold rain or drifting dust.
-    const limit=band.small?Math.ceil(dots*.65):dots;
-    for(let i=0;i<limit;i++){
-      const [seed,v,q,r,w]=grains[i],lane=i%3;
-      const u=(1+seed+rate*travel)%1-.36;
-      if(u<start||u>end)continue;
-      const radius=10+q*q*spread;
-      const fine=(v-.5)*radius*2;
-      const xyz=Tide.rail(shot,u,lane,fine),behind=Tide.rail(shot,u-.002,lane,fine);
-      const x=sin(i*1.83+(veil?p*1.7:0))*radius;
-      const y=cos(i*.39+(mode===2?p*5:0))*radius;
-      xyz[0]+=x;xyz[1]+=y;
-      const at=project(...xyz);
-      if(at.d<60||at.d>2100)continue;
-      const speed=1-smooth(115,923,at.d);
-      const tail=project(behind[0]+x,behind[1]+y,behind[2]);
-      const dx=tail.x-at.x,dy=tail.y-at.y+(mode===2?9*r:0);
-      const focus=1-smooth(128,667,at.d);
-      const length=(.18+1.3*speed*r)*streak*min(2.8,30/max(1,hypot(dx,dy)));
-      const size=(.98+(veil?4.79:2.89)*r**4)*min(4,sqrt(at.scale))*(1+1.57*focus);
-      const intensity=energy*smooth(70,205,at.d)*(1-smooth(1260,2100,at.d))*smooth(start,start+.05,u)*(1-smooth(end-.079,end,u));
-      grain(at.x,at.y,size,dx*length,dy*length,cores[lane],intensity*(.16+.72*w)*(1-.59*focus),focus*.48);
-      if(mode===0&&r>.72){
-        // Out-of-focus streaks widen at the sides of the passing lens.
-        grain(at.x,at.y,size*4.3,dx*length*1.35,dy*length*1.35,
-          hues[lane],intensity*(.035+.152*speed),focus*.32);
+      // Integrate a rotating tangent, starting on the live spine. As the
+      // tip turns, its radius and its rate of growth both diminish.
+      const origins=branches[lane];
+      for(let j=0;j<origins.length;j++){
+        const [r,s,t,h]=grains[620+lane*19+j];
+        const base=origins[j]+.04*r;
+        const side=(j+lane+mode)%2?1:-1;
+        const unfurl=soften(base,base+.173+.07*s,b);
+        const alpha=gain*unfurl*(1-smooth(base-.187,base+.012,a));
+        if(alpha<.002)continue;
+        let [x,y,z]=Tide.rail(shot,base,lane);
+        const [x1,y1,z1]=Tide.rail(shot,base+.002,lane);
+        const size=hypot(x1-x,y1-y,z1-z)||1;
+        const tx=(x1-x)/size,ty=(y1-y)/size,tz=(z1-z)/size;
+        const nx=vy*tz-vz*ty,ny=vz*tx-vx*tz,nz=vx*ty-vy*tx;
+        const bend=side/max(.16,hypot(nx,ny,nz));
+        const length=(138+145*r)*(lane?.74:1)*shot.zoom**(-.68);
+        const sweep=2.14+2.16*s+.35*sin(time*.76+5*r);
+        const pts=[],steps=48;
+        for(let i=0;i<=steps;i++){
+          const u=i/steps,w=(i-.5)*unfurl/steps;
+          if(i){
+            const angle=w*(.78+(sweep-.78)*w);
+            const d=length*(1-.66*w*w)*unfurl/steps;
+            const l=d*cos(angle),m=d*sin(angle)*bend,n=d*(h-.5)*sin(PI*w);
+            x+=tx*l+nx*m+vx*n;y+=ty*l+ny*m+vy*n;z+=tz*l+nz*m+vz*n;
+          }
+          const pt=project(x,y,z);
+          const tip=exp(-(((u-.935)*16)**2));
+          pt.width=scale*(1.03-.59*u+.28*tip);
+          pt.col=tone(lane,.27+.73*u);
+          pt.a=visibility(pt,shot)*smooth(0,.17,u)*(1-smooth(.84,1,u))*(.59+.3*t+.38*tip);
+          if(i%3===1){
+            const [q,m,k]=grains[403+i+j*10];
+            grain(pt.x+(q-.5)*17,pt.y+(m-.5)*17,1+k*1.7,.062,.034,pt.col,pt.a*alpha*k,.02);
+          }
+          pts.push(pt);
+        }
+        strip(pts,3.4,alpha*.66,lane,1);
+        strip(pts,1.14,alpha*.38,lane,0);
+        strip(pts,15,alpha*.15,lane,0);
+        const tip=pts[steps-1],glint=visibility(tip,shot)*alpha;
+        grain(tip.x,tip.y,2.67*scale,.05,.03,silver,glint*.85,0);
+        grain(tip.x,tip.y,9*scale,.05,.03,tip.col,glint*.17,0);
       }
-      if(mode===2&&q>.72){
-        // Narrow vertical dashes break away from the rising column.
-        grain(at.x,at.y,1+2.18*r,.11,4+21*q*q,cores[lane],intensity*.43*(.5+w),0);
-      }
-      if(mode===4&&w>.44){
-        grain(at.x,at.y,(2.4+13*v**4)*min(2.9,sqrt(at.scale)),.05,.02,
-          hues[lane],intensity*(.15+.2*r),.62);
-      }
-      if(r>.72)grain(at.x,at.y,size*3.1,dx*length,dy*length,hues[lane],intensity*.11,0);
     }
   }
 
@@ -588,12 +647,13 @@ function pharosStreams(gl,ctx,project){
     if(a<.003)return;
     const start=soften(.704+.046*seed,.939+.024*seed,p);
     const [x,y,z]=anchor;
-    const pts=[],copies=band.small?2:3;
+    const pts=[],copies=band.small?1:2;
     for(let j=0;j<copies;j++){
       pts.length=0;
       for(let i=0;i<=66;i++){
         const v=i/66,u=start+(1-start)*v;
-        const rail=Tide.rail(shot,-.268+.271*u,lane,j*(j===1?9:-12));
+        const lead=shot.limits[2*lane+1],trail=shot.limits[2*lane];
+        const rail=Tide.rail(shot,trail+(lead-trail)*u,lane,j*13);
         const join=soften(.106,1.07,u),bend=sin(PI*u)**2;
         const pt=project(rail[0]+(x-rail[0])*join+68*(seed-.5)*bend,
           rail[1]+(y-rail[1])*join+((lane-1)*93+39*j-19)*bend,
@@ -615,10 +675,10 @@ function pharosStreams(gl,ctx,project){
         }
       }
       if(!j){
-        strip(pts,63,a*.21,lane,0);
-        strip(pts,18,a*.54,lane,1);
+        strip(pts,31,a*.062,lane,0);
+        strip(pts,9,a*.19,lane,1);
       }
-      strip(pts,j?2.3:3.4,a*(j?.45:.89),lane,2);
+      strip(pts,j?1.25:2.45,a*(j?.24:.44),lane,2);
     }
   }
 
@@ -632,8 +692,8 @@ function pharosStreams(gl,ctx,project){
       const {path,secondary}=strokes[k],last=path.length-1;
       const [jitter,wave,bias]=grains[k%grains.length];
       const lane=id===5?(secondary?1:k%2):k%3;
-      const paint=gain*(secondary?.63:1);
-      const tip=(phase-.694-.075*jitter-.021*secondary)/.236;
+      const paint=gain*(secondary?.32:.62);
+      const tip=(phase-.66-.05*jitter-.018*secondary)/.231;
       const pts=[];
       for(let i=0;i<=last;i++){
         const v=i/last;
@@ -648,7 +708,8 @@ function pharosStreams(gl,ctx,project){
           if(gather<1){
             // Take the local rail and open out onto the matching point.
             // The sinusoidal displacement and its velocity vanish at both ends.
-            const u=-(.11+.123*wave)*(1-v)+.018*v;
+            const trail=shot.limits[2*lane];
+            const u=trail+(shot.limits[2*lane+1]-trail)*(.53+.41*v+.06*wave);
             const p=Tide.rail(shot,u,lane,(bias-.5)*38);
             const bend=sin(PI*gather)**2;
             x=p[0]+(x-p[0])*gather+67*(wave-.5)*bend;
@@ -668,7 +729,8 @@ function pharosStreams(gl,ctx,project){
           (.29+.71*gather)*(.64+.36*pulse+.48*halo);
         const width=.84+.31*pulse+.46*halo;
         pt.width=min(2,max(.53,pt.scale**.67))*width;
-        pt.a=safe*depth*alpha;
+        pt.a=safe*depth*alpha*smooth(v-.29,v+.02,tip+.18);
+        pt.col=tone(lane,.4+.5*halo);
         pts.push(pt);
         if(!i||pt.a*paint<.016)continue;
         const prev=pts[i-1],dx=pt.x-prev.x,dy=pt.y-prev.y;
@@ -681,9 +743,9 @@ function pharosStreams(gl,ctx,project){
         if(halo>.47&&i%3===0)grain(pt.x,pt.y,7*pt.width,.4*dx+.01,.4*dy,
           cores[lane],power*halo*.48,0);
       }
-      strip(pts,22,paint*.22,lane,0);
-      strip(pts,7,paint*.58,lane,1);
-      strip(pts,1.83,paint*.69,lane,2);
+      strip(pts,14,paint*.11,lane,0);
+      strip(pts,4.1,paint*.39,lane,1);
+      strip(pts,1.32,paint*.49,lane,2);
     }
   }
   function draw(stage,shot,form,clock,age,cloud,view){
