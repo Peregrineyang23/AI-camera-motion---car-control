@@ -36,6 +36,27 @@ html[lang=en] .tag{letter-spacing:.035em;font-weight:300;font-size:clamp(14px,1.
 .entries::-webkit-scrollbar{display:none}
 .entries a{scroll-snap-align:start;min-width:0}
 .entries a:focus-visible{outline-offset:-3px}
+.entries .project[aria-current]{
+  position:relative;
+  border-color:#abe7ffee;
+  background:linear-gradient(112deg,#245f89d6,#143956b8 66%,#213e5bc4);
+  box-shadow:inset 0 1px 0 #e5f8ff4d,inset 0 0 28px #65d7ff21,0 0 14px #3eaff355;
+  transform:translateY(-5px);
+}
+.entries .project[aria-current]::after{
+  content:"";position:absolute;pointer-events:none;inset:auto 13% -1px;height:2px;
+  background:linear-gradient(90deg,transparent,#8ddeff 27%,#fff,#8ddeff 73%,transparent);
+  filter:drop-shadow(0 0 4px #57cbff);
+}
+.entries .project[aria-current] .arrow{background:#bef2ff;color:#07131d;border-color:#fff7}
+.entries .project[aria-current] .category{color:#b4eaff}
+@media(prefers-reduced-motion:no-preference){
+  .frame:not(:has(.paused)) .entries .project[aria-current]::after{
+    animation:arrive .72s cubic-bezier(.18,.72,.18,1) both;
+  }
+  @keyframes arrive{from{opacity:0;transform:scaleX(.06)}to{opacity:1;transform:scaleX(1)}}
+}
+@media(prefers-reduced-motion:reduce){.entries .project[aria-current]{transform:none}}
 .pager:not([hidden]){pointer-events:auto;display:flex;align-items:center;gap:9px;margin-block:-8px;color:var(--ink)}
 .pager button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #c2ddf244;border-radius:50%;background:#09192570}
 .pager svg{fill:none;stroke:currentColor;stroke-width:1.5;width:17px}

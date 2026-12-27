@@ -2,8 +2,8 @@
 (()=>{
 const list=document.querySelector('.entries'),links=[...list.querySelectorAll('.project')];
 const motion=document.getElementById('motion'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const pager=document.querySelector('.pager'),counter=document.getElementById('work-page');
-let page=0,pages=1,step=0;
+const pager=document.querySelector('.pager'),counter=document.getElementById('work-page'),art=document.querySelector('.art');
+let page=0,pages=1,step=0,columns=1;
 function position(){
   const next=list.scrollWidth-list.clientWidth-list.scrollLeft<2?pages-1:Math.round(list.scrollLeft/step);
   page=Math.min(pages-1,Math.max(0,next));
@@ -12,10 +12,13 @@ function position(){
 }
 function measure(){
   const css=getComputedStyle(list),gap=parseFloat(css.columnGap);
-  step=list.clientWidth+gap;
+  columns=Number(css.getPropertyValue('--cols'))||1;
+  step=list.getBoundingClientRect().width+gap;
   pages=Math.ceil((list.scrollWidth+gap-1)/step);
   pager.hidden=pages<=1;
   position();
+  const active=list.querySelector('[aria-current]');
+  if(active)reveal(active,true);
 }
 function move(delta){
   const destination=(page+delta+pages)%pages;
@@ -32,6 +35,33 @@ list.addEventListener('keydown',e=>{
 });
 measure();
 new ResizeObserver(measure).observe(list);
+
+// Only change pages if the new work is outside the visible row. Scroll
+// the strip itself so keyboard focus and document position stay intact.
+function reveal(card,instant){
+  const bounds=list.getBoundingClientRect(),box=card.getBoundingClientRect();
+  if(box.left>=bounds.left-1&&box.right<=bounds.right+1)return;
+  const left=list.scrollLeft+box.left-bounds.left;
+  // Rounding widths to clientWidth loses a pixel by page three on landscape phones.
+  const column=Math.round(left*columns/step);
+  const offset=Math.floor(column/columns)*step;
+  list.scrollTo({left:offset,behavior:instant||reduce.matches?'instant':'smooth'});
+}
+art.addEventListener('pharos-departure',()=>{
+  list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+});
+art.addEventListener('pharos-arrival',event=>{
+  const {id,instant,prepare}=event.detail;
+  const card=id?document.getElementById(id):null;
+  if(prepare){
+    if(card)reveal(card,instant);
+    else list.scrollTo({left:0,behavior:instant?'instant':'smooth'});
+  }
+  else{
+    for(const link of links)if(link!==card)link.removeAttribute('aria-current');
+    card?.setAttribute('aria-current','true');
+  }
+});
 
 for(const clip of list.querySelectorAll('video[data-src]')){
   const link=clip.closest('a');

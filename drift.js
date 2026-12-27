@@ -33,8 +33,8 @@ function pharosDrift(random=Math.random){
   function frame(id,hull,stage,focal,pivot){
     const {left,right,top,bottom,W,H,small,L}=stage;
     const [orbit,crane,dolly,pan,lift]=move;
-    const yaw=[0,.035,-.39][id]+orbit*[.78,.44,.32][id];
-    const pitch=[.176,.104,.308][id]+crane*[.067,.101,.144][id];
+    const yaw=[0,.035,-.39,-.278,-.65,.048][id]+orbit*[.78,.44,.32,.37,.26,.285][id];
+    const pitch=[.176,.104,.308,.083,.67,.028][id]+crane*[.067,.101,.144,.067,.109,.046][id];
     const c=cos(yaw),s=sin(yaw),up=sin(pitch),flat=cos(pitch);
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
     // Project the extrema of the occupied cells, excluding loose spray and sparks.
@@ -46,7 +46,8 @@ function pharosDrift(random=Math.random){
     }
     const width=right-left,height=bottom-top;
     const fit=min(width/(x1-x0),height/(y1-y0));
-    const preferred=id===0?L/360:id===1?min(H*.00139,W*(small?.00158:.000827)):H*.00122;
+    const preferred=id===0?L/360:id===1?min(H*.00139,W*(small?.00158:.000827)):
+      id===2?H*.00122:id===4?H*.00132:H*.00138;
     const unit=limit(preferred*(1+dolly*.119),fit*(.962+.037*dolly),fit*.11);
     const midX=(small?(id?.501:.735):.725)*W;
     const midY=small?(top+bottom)*.5:H*.402;
@@ -54,5 +55,10 @@ function pharosDrift(random=Math.random){
     const cy=within(midY+lift*height*.067-(y0+y1)*unit*.5,top-y0*unit,bottom-y1*unit);
     return {yaw,pitch,unit,cx,cy};
   }
-  return {advance,frame};
+  function reset(){
+    // Re-enter the same centred lighthouse composition on the return leg.
+    phase=0;move.fill(0);
+    path.splice(0,4,a.map(v=>-v),[0,0,0,0,0],a,knot());
+  }
+  return {advance,frame,reset};
 }
