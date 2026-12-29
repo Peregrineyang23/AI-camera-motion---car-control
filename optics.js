@@ -1,11 +1,20 @@
 // A thin strip follows the camera history in screen space, so its length
 // is independent of the device's point-size limit. The same pass draws
 // nearby grains with a soft circle of confusion.
-function pharosOptics(gl,ctx,kinetic,wind,lantern){
+function pharosOptics(gl,ctx,kinetic,wind,lantern,links,scan){
   const {sin,cos,min,max,sqrt,floor}=Math;
   const sat=x=>max(0,min(1,x));
   const fade=(a,b,v)=>{const u=sat((v-a)/(b-a));return u*u*(3-2*u)};
-  const amber=[1,.68,.285],ice=[.28,.75,1],pearl=[1,.9,.63],blue=[.58,.88,1];
+  const amber=[.758,.682,.578],ice=[.406,.509,.61],pearl=[.92,.876,.811],blue=[.641,.749,.831];
+  const shades=new Map([amber,ice,pearl,blue].map(c=>[c,PharosShapes.shades(c)]));
+  const tint=(c,seed)=>shades.get(c)[seed<.05?0:seed<.15?1:2];
+  const css=new Map();
+  if(!gl)for(const [base,row] of shades){
+    // The legacy Canvas glow uses a different base from the WebGL pass.
+    const palette=base[0]>base[2]?['255,174,43','255,185,78','255,192,102']
+      :['43,175,255','78,194,255','102,205,255'];
+    row.forEach((rgb,i)=>css.set(rgb,palette[i]));
+  }
   const mesh=new Float32Array(85000*8),path=new Float32Array(kinetic.history.length/8*3);
   let count=0,program,buffer,W,H,scale,baseX,baseY,copy,header,work;
   function clearOfText(x,y){
@@ -82,7 +91,7 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
     if(a<.005||x< -r||x>W+r||y< -r||y>H+r)return;
     a*=clearOfText(x,y);
     if(!gl){
-      const c=col===amber||col===pearl?'255,192,102':'102,205,255';
+      const c=css.get(col);
       const g=ctx.createRadialGradient(x,y,0,x,y,r);
       g.addColorStop(0,'rgba('+c+','+min(1,a)+')');
       g.addColorStop(soft?.33:.16,'rgba('+c+','+min(1,a*.58)+')');
@@ -101,7 +110,7 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
       for(let i=3;i<n;i+=3){
         ctx.beginPath();ctx.moveTo(path[i-3],path[i-2]);ctx.lineTo(path[i],path[i+1]);
         ctx.globalAlpha=alpha*path[i-1];ctx.lineWidth=width*.32;
-        ctx.strokeStyle=col===ice||col===blue?'#73ceff':'#ffcf83';ctx.stroke();
+        ctx.strokeStyle=col[2]>col[0]?'#b1c3cf':'#e1d6c0';ctx.stroke();
       }
       ctx.globalAlpha=1;return;
     }
@@ -170,12 +179,13 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
     const num=mobile?155:275;
     for(let i=0;i<num;i++){
       const j=floor(i*(cloud.length/12)/num)*12;
-      const x=cloud[j],y=cloud[j+1]-p.aim,z=cloud[j+2],kind=cloud[j+3];
+      const a=links.point(cloud,j),x=a[0],y=a[1]-p.aim,z=a[2],kind=cloud[j+3];
       const depth=x*p.s+z*p.c;
+      if(kind===9&&scan.visible(cloud.joints[j/12],x,a[1],z)<.24)continue;
       if(kind===1&&depth<0)continue;
       if(kind>4&&((cloud[j+8]*p.s+cloud[j+10]*p.c)*p.flat-cloud[j+9]*p.up)<-.05)continue;
       const grain=cloud[j+11];
-      const col=cloud[j+4]>cloud[j+6]?(grain>.45?amber:pearl):ice;
+      const col=tint(cloud[j+4]>cloud[j+6]?(grain>.45?amber:pearl):ice,grain*73.19%1);
       trace(x,y,z,grain,col,(kind===5?.16:.24)*(.5+grain));
     }
     const count=mobile?235:405;
@@ -184,7 +194,7 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
       const depth=x*p.s+z*p.c;
       if(depth< -150-p.up*950||depth>p.distance*.86)continue;
       const y=Tide.wave(x,z,t,0)-p.aim;
-      const col=sea[j+4]>.65?amber:grain>.68?blue:ice;
+      const col=tint(sea[j+4]>.65?amber:grain>.68?blue:ice,grain*83.73%1);
       trace(x,y,z,grain,col,.22+.28*grain);
     }
   }
@@ -229,7 +239,7 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
       const pulse=.76+.24*sin(phase*2.34+grain*15);
       const energy=visibility*focus*zone*edge*pulse;
       if(energy<.005)continue;
-      const col=seed>.62?amber:seed>.48?pearl:grain>.58?blue:ice;
+      const col=tint(seed>.62?amber:seed>.48?pearl:grain>.58?blue:ice,grains[i]*.417%1);
       const radius=scale*min(36,(close?5400:3530)/d)*(.53+.92*grain);
       const lit=lantern.illumination(x,y+p.aim,z);
       const intensity=energy*(.55+.45*grain);
@@ -248,12 +258,13 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
   const extremes=new Float32Array(4*bins),sources=new Int32Array(4*bins);
   const flurry=Array.from({length:2130},()=>({
     site:rand(),delay:rand(),life:1.95+1.73*rand(),weight:rand(),swirl:rand(),glint:rand(),
-    anchor:-1,last:1,nx:0,ny:0
+    anchor:-1,last:1,nx:0,ny:0,x:0,y:0,z:0
   }));
-  let emitter,heading=0,tilt=0,range=0,available=0;
-  function outline(p,cloud,id){
+  let emitter,heading=0,tilt=0,range=0,available=0,sampledAt=0;
+  function outline(p,cloud,id,t){
     if(cloud===emitter&&Math.abs(p.az-heading)<.135&&Math.abs(p.up-tilt)<.10&&
-      Math.abs(p.distance-range)<range*.08)return;
+      Math.abs(p.distance-range)<range*.08&&((id!==3&&id!==5&&id!==4)||t-sampledAt<.32))return;
+    sampledAt=t;
     if(cloud!==emitter)for(const flake of flurry)flake.anchor=-1;
     heading=p.az;tilt=p.up;range=p.distance;emitter=cloud;
     extremes.fill(-Infinity);edgeIndex.fill(-1);available=0;
@@ -263,8 +274,9 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
     // Scan pairs of opposing sides. Ignore fill, facial features and the
     // skyline's reflections. The lighthouse has its own rail emitters.
     for(let i=0;i<cloud.length;i+=36){
-      if(!cloud.surface[i/12]||(id===5&&cloud[i+3]!==8)||(id===2&&cloud[i+1]>350))continue;
-      const x=cloud[i],y=cloud[i+1]-p.aim,z=cloud[i+2];
+      if(!cloud.surface[i/12]||(id===5&&cloud[i+3]!==8)||(id===2&&(cloud[i+1]>350||cloud.joints[i/12])))continue;
+      const a=links.point(cloud,i),x=a[0],y=a[1]-p.aim,z=a[2];
+      if(id===4&&scan.visible(cloud.joints[i/12],x,a[1],z)<.24)continue;
       const depth=x*p.s+z*p.c,k=range/max(80,range+y*p.up-depth*p.flat);
       const u=k*(x*p.c-z*p.s),v=k*(y*p.flat+depth*p.up);
       const col=floor(bins*.5+u*.228),row=floor(bins*.5+v*.278);
@@ -276,7 +288,7 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
   function windRim(p,t,cloud,id,shot){
     const alpha=shot?1-fade(0,.119,shot.p)+fade(.854,.996,shot.p):1;
     if(id===0||alpha<.004)return;
-    outline(p,cloud,id);
+    outline(p,cloud,id,t);
     if(!available)return;
     const n=gl?(W<=700?1160:flurry.length):440;
     const offset=shot&&Tide.atStation(shot,shot.p>.5);
@@ -286,12 +298,16 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
         const q=f.site+floor(clock)*.61803399;
         const slot=sources[floor(available*(q-floor(q)))];
         f.anchor=edgeIndex[slot];
+        // Capture the animated surface once. Loose grains no longer follow
+        // a retreating arm or a wheel once they are carried away.
+        const a=links.point(cloud,f.anchor);
+        f.x=a[0];f.y=a[1];f.z=a[2];
         f.nx=slot<bins?-1:slot<2*bins?1:0;
         f.ny=slot<2*bins?0:slot<3*bins?-1:1;
       }
       f.last=age;
       const j=f.anchor;
-      let x=cloud[j],y=cloud[j+1]-p.aim,z=cloud[j+2];
+      let x=f.x,y=f.y-p.aim,z=f.z;
       if(offset){
         const X=x*offset.c+z*offset.s;
         z=z*offset.c-x*offset.s+offset.z;x=X+offset.x;y+=offset.y;
@@ -315,10 +331,11 @@ function pharosOptics(gl,ctx,kinetic,wind,lantern){
       const glint=flutter**4*f.glint;
       const open=fade(-14,19,distance);
       const life=fade(0,.14,age)*(1-fade(.46,1,age));
-      const intensity=life*alpha*open*(.33+.46*w+.66*glint);
+      const seen=id===4?scan.visible(cloud.joints[j/12],f.x,f.y,f.z):1;
+      const intensity=seen*life*alpha*open*(.33+.46*w+.66*glint);
       if(intensity<.015)continue;
       const warm=cloud[j+4]>cloud[j+6];
-      const col=f.swirl<.21?pearl:f.swirl<(warm?.61:.36)?amber:w>.65?ice:blue;
+      const col=tint(f.swirl<.21?pearl:f.swirl<(warm?.44:.23)?amber:w>.65?ice:blue,f.delay);
       const radius=(2.5+2.4*glint+1.03*w)*max(.61,min(1.62,sqrt(zoom)));
       spot(sx,sy,radius,col,intensity,false);
       if(glint>.32)spot(sx,sy,radius*1.9,col,intensity*.13,true);

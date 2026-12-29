@@ -42,14 +42,14 @@ function pharosLantern(ctx,lens,project){
     g.fillStyle=grad;g.fillRect(0,0,size,size);
     return canvas;
   }
-  const haze=texture([[0,'#ffe2a0'],[.11,'#ffda8ded'],[.23,'#ffcd75be'],[.35,'#ffc15b87'],
-    [.49,'#ffb74a4a'],[.68,'#ffb44917'],[.83,'#ffa93f07'],[1,'#ff9c3300']]);
-  const hot=texture([[0,'#fffffa'],[.09,'#fff7d3ef'],[.24,'#ffe8a69b'],[.48,'#ffad4141'],
-    [.78,'#ff98320c'],[1,'#ff8e1b00']]);
-  const halo=texture([[0,'#ffcd7812'],[.52,'#ffb33c08'],[.69,'#ff90390b'],[.764,'#ff5d241a'],
-    [.792,'#ffb45435'],[.812,'#ffefbc36'],[.829,'#93ffe830'],[.85,'#53abff1b'],[.88,'#4084ff0c'],[1,'#4086ff00']],768);
-  const cool=texture([[0,'#4fd1ff31'],[.54,'#48caff28'],[.72,'#6af5fe38'],[.83,'#5cebff50'],[.91,'#239fff18'],[1,'#329aff00']]);
-  const gold=texture([[0,'#ffbe5d40'],[.5,'#ffa04032'],[.76,'#ff78244e'],[.85,'#ffc75158'],[.92,'#ffb62512'],[1,'#ff7e1700']]);
+  const haze=texture([[0,'#e9dfc9'],[.11,'#e4d7bded'],[.23,'#dccbadbe'],[.35,'#d5c09d87'],
+    [.49,'#cfb6914a'],[.68,'#ceb49017'],[.83,'#c8ab8707'],[1,'#c2a17d00']]);
+  const hot=texture([[0,'#fefefd'],[.09,'#f7f4e8ef'],[.24,'#ece4ce9b'],[.48,'#caae8a41'],
+    [.78,'#c19e7b0c'],[1,'#ba946d00']]);
+  const halo=texture([[0,'#dccbaf12'],[.52,'#ccb28908'],[.69,'#be997b0b'],[.764,'#a9725f1a'],
+    [.792,'#cfb59535'],[.812,'#f1ecda36'],[.829,'#c5eae230'],[.85,'#88a6c21b'],[.88,'#7087b10c'],[1,'#7188b200']],768);
+  const cool=texture([[0,'#94c0d031'],[.54,'#8ebacc28'],[.72,'#afdee138'],[.83,'#a4d5dc50'],[.91,'#6b95b618'],[1,'#7194b600']]);
+  const gold=texture([[0,'#d4be9d40'],[.5,'#c5a58432'],[.76,'#b385694e'],[.85,'#d6c39a58'],[.92,'#cab18012'],[1,'#b4886500']]);
   function stamp(image,x,y,rx,ry,alpha){
     if(x+rx<0||y+ry<0||x-rx>W||y-ry>H||alpha<.002)return;
     ctx.globalAlpha=min(1,alpha*visibility);
@@ -82,7 +82,7 @@ function pharosLantern(ctx,lens,project){
     shaft(-1,foreshorten,power);
     // Illuminated aerosols are anchored in the air. As the cone passes, the
     // glints light up in sequence instead of orbiting with the lamp.
-    ctx.fillStyle='#ffda8e';
+    ctx.fillStyle='#e4d7bd';
     for(let i=0;i<2900;i++){
       const a=i*2.39996323+.017*sin(t*.37+i*11);
       const ax=cos(a),az=sin(a),along=abs(ax*dx+az*dz);

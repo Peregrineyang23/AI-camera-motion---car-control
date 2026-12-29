@@ -47,10 +47,10 @@ const Tide=(()=>{
   // its point cloud. An early exit to the lighthouse uses the actual form.
   const sources=[
     [18,20,18, -23,132,12, 31,303,17],
-    [-69,129,65, 164,141,-33, -169,214,124],
+    [-69,172,130, 164,134,-13, -146,208,190],
     [-36,-14,17, -127,178,37, 39,301,177],
-    [-83,17,33, 53,92,87, 49,228,44],
-    [126,91,-51, -153,177,32, 9,182,74],
+    [-82,17,34, 47,53,40, 48,229,27],
+    [-38,166,-55, 37,146,35, 9,182,98],
     [58,27,4, -104,166,49, 44,291,17]
   ].map(row=>new Float32Array(row));
   function frame(p,to,from=routes[to].from){
@@ -192,10 +192,11 @@ const Tide=(()=>{
     const read=k=>A*knots[a+k]+B*knots[b+k]+C*knots[c+k]+D*knots[d+k];
     return [read(0)+offset*.3,read(1)+offset,read(2)-offset*.52];
   }
+  // Change the order of the same inks between flights.
+  const silver=0xd6dce0,slate=0x879eaf,linen=0xc9bdab;
   const palette=[
-    [0x70d1e8,0xc19ae4,0xebb98b],[0x62c6df,0x939be2,0xe0ae9d],
-    [0x73c3f0,0xb091d9,0xf1ca9c],[0x83bcdf,0xe0a0c1,0xe1bd8b],
-    [0xc396ee,0x72c9df,0xe8abbe],[0x73cddc,0xe8bf91,0x9c9ad8]
+    [silver,slate,linen],[slate,silver,linen],[silver,linen,slate],
+    [linen,silver,slate],[slate,linen,silver],[linen,slate,silver]
   ].map(row=>new Float32Array(row.flatMap(n=>[n>>16,n>>8&255,n&255].map(x=>x/255))));
 
   const waveGL=`
@@ -237,7 +238,7 @@ const Tide=(()=>{
   const dropGL=`
     float inFlight=0.,power=1.,petal=0.;
     if(subject&&progress>0.){
-      float seed=drift.w,grain=info.w;
+      float seed=drift.w,grain=norm.w;
       float rank=bud.w;
       // The surface unthreads in an oblique wave. Neighbours lift
       // together, with small differences in their individual inertia.
@@ -250,8 +251,10 @@ const Tide=(()=>{
       bool homeward=progress>.49;
       vec2 spin=homeward?localSpin.zw:localSpin.xy;
       if(homeward){
-        p=finishPos.xyz;kind=finishPos.w;norm=finishInfo;
+        p=finishPos.xyz;kind=finishPos.w;norm=finishInfo;norm.w=fract(norm.w);
         col=finishColor.rgb;sz=finishColor.w;
+        // Keep street returns in the car's wake until the first exposure.
+        if(kind==9.&&!observer(floor(finishInfo.w)))p=bud.xyz;
       }
       vec3 center=vec3(0.,155.,0.);
       vec3 station=arcAt((homeward?1.:0.)-travel);
@@ -315,7 +318,9 @@ const Tide=(()=>{
         }
         inFlight=smoothstep(.0,homeward ? .46 : .38,loose);
         float room=smoothstep(.075,.52,width);
-        vec3 hue=mix(petals[lane],vec3(.86,.94,1.),.13+.43*glint);
+        // Assign the tint before the white glint so it stays constant.
+        vec3 ink=fleck(petals[lane],fract(seed*127.17));
+        vec3 hue=mix(ink,vec3(.89,.929,.952),.13+.43*glint);
         col=mix(col,hue,inFlight);
         power=(.028+.093*air+.48*glint)*(.44+.38*pulse+.35*silk);
         power*=mix(.085,1.,room)*(.45+.55*spread)*(1.-.23*ribbon);
@@ -327,7 +332,7 @@ const Tide=(()=>{
         float bead=pollen*(.46+.54*flicker)*collect;
         power=mix(power,(.014+.073*air+.261*glint)*(.5+.5*flicker),collect);
         power+=bead*.61;
-        col=mix(col,vec3(1.,.812,.58),bead*.79);
+        col=mix(col,vec3(.966,.911,.816),bead*.79);
         sz=mix(sz,.94+.57*grain+1.64*glint+1.92*bead,inFlight);
       }
     }
@@ -338,7 +343,8 @@ const Tide=(()=>{
       float spray=pow(color.b,16.)*(.2+.8*foam);
       p.y=level.x-level.w*spray*68.;
       float gold=step(.956-.56*exp(-abs(x)/(46.+.27*r)),color.r+.11*foam);
-      col=mix(mix(vec3(.14,.51,.74),vec3(.38,.85,1.),foam),vec3(1.,.64,.23),gold);
+      col=mix(mix(vec3(.325,.428,.51),vec3(.614,.713,.792),foam),vec3(.846,.776,.66),gold);
+      col=fleck(col,fract(color.b*83.73));
       alpha=(.19+1.64*color.g+.31*foam)*(.27+.73*color.r)*(.64+foam*.91+spray*.54);
       float horizon=170.+1800.*smoothstep(.07,.79,sp);
       alpha*=smoothstep(-horizon,15.,z)*(1.-smoothstep(1570.,2230.,r));
@@ -353,26 +359,29 @@ const Tide=(()=>{
   const branches=[
     // Lantern rises from the water.
     [[[0,353,10,0],[0,222,8,.22],[0,126,8,.41],[0,26,3,.62],[0,-54,0,.78]]],
-    // Follow the bonnet, windows and sill from the front headlight.
-    [[[-201,196,130,0],[-94,157,62,.16],[-19,102,-69,.31],[113,105,-127,.48],[224,154,-113,.65]],
-     [[-201,196,130,0],[-112,247,133,.17],[91,197,24,.38],[173,179,-46,.54]]],
+    // Split at the front lamp into roof, shoulder and wheel arcs.
+    [[[-147,207,189,0],[-74,176,132,.16],[43,120,69,.31],[167,123,-16,.47],[258,137,-92,.67]],
+     [[-147,207,189,0],[-78,201,185,.17],[58,168,85,.36],[190,155,-9,.53]],
+     [[-147,207,189,0],[-81,247,174,.21],[68,230,66,.43],[195,213,-12,.65]]],
     // Along the bridge deck, out through the streets, then up the spires.
     [[[-104,299,234,0],[36,300,173,.13],[194,303,104,.29]],
      [[-104,299,234,0],[-43,292,51,.18],[-32,150,8,.38],[-32,-54,8,.71]],
      [[-43,292,51,.18],[-137,221,-9,.33],[-137,21,-24,.67]],
      [[-43,292,51,.18],[94,251,-41,.32],[109,10,-43,.67]],
      [[-43,292,51,.18],[-5,259,-190,.38]]],
-    // The armour lights first, followed by a fork at each joint.
-    [[[0,85,98,0],[0,15,40,.17],[0,-39,28,.43]],
-     [[0,85,98,0],[0,152,12,.2]],
+    // Pulse from the badge to the visor, shoulder caps, gauntlets and
+    // planted boots. The near leg is one step ahead of its partner.
+    [[[0,26,67,0],[0,-7,35,.16],[0,-37,49,.35]],
+     [[0,26,67,0],[0,123,20,.24]],
      ...[-1,1].flatMap(s=>[
-       [[0,85,98,0],[s*84,16,3,.25],[s*92,-47,-30,.46]],
-       [[s*84,16,3,.25],[s*102,109,94,.46],[s*94,170,144,.64]],
-       [[0,152,12,.2],[s*48,226,37,.42],[s*57,337,34,.76]]])],
-    // A ripple of traffic moving between the three lanes.
-    [[[0,173,78,0],[0,139,-63,.22],[0,200,-253,.47]],
-     [[0,173,78,0],[-140,166,107,.24],[-154,163,-59,.51]],
-     [[0,173,78,0],[144,161,61,.27],[153,93,-68,.48],[155,146,-167,.65]]],
+       [[0,26,67,0],[s*82,14,25,.21],[s*113,29,13,.32]],
+       [[s*82,14,25,.21],[s*93,107,15,.42],[s*89,186,55,.62]],
+       [[0,123,20,.24],[s*44,231,23-s*15,.46],[s*49,339,39-s*15,.77]]])],
+    // The windscreen and both shoulders are the sole source of the scan.
+    [[[0,136,-12,0],[0,149,-42,.14],[0,165,-90,.26],[0,180,-106,.38]],
+     ...[-1,1].flatMap(s=>[
+       [[0,136,-12,0],[s*33,135,13,.15],[s*34,144,93,.43],[s*33,176,122,.61]],
+       [[0,136,-12,0],[s*39,161,-64,.28],[s*45,190,-64,.38],[s*44,185,79,.68]]])],
     // Start at the hem. Separate flows climb the two sides of the hood.
     [[[0,257,31,0],[0,205,38,.125],[-87,182,27,.29],[-123,132,37,.47]],
      [[0,205,38,.125],[87,213,28,.33]],
@@ -391,6 +400,7 @@ const Tide=(()=>{
     let count=0;
     for(let i=0,j=0;i<points.length;i+=12,j+=4){
       const x=points[i],y=points[i+1],z=points[i+2],kind=points[i+3];
+      const reserved=id===4&&!PharosShapes.ego(points.joints[i/12]);
       const haze=id===0 ? kind!==1&&kind!==3 : !points.surface[i/12]||kind===10;
       const tree=veins[id],pace=speed[id];
       let sx=0,sy=0,sz=0,rank=Infinity;
@@ -415,7 +425,7 @@ const Tide=(()=>{
       if(id===5&&kind>=11)g=kind===11?.535+.16*g:.743+.071*g;
       plan[j]=sx;plan[j+1]=sy;plan[j+2]=sz;
       plan[j+3]=sat(g+.074*(grain-.5));
-      if(!haze){
+      if(!haze&&!reserved){
         density[1+min(63,Math.floor(plan[j+3]*64))]++;
         count++;
       }
@@ -460,7 +470,8 @@ const Tide=(()=>{
     out.z=mix(center[2]-X*arc[k]+Z*arc[k+1],pt[2]+r*sin(angle*.81),carry);
     const glint=(.5+.5*sin(42*p+61*grain))**6;
     out.size=mix(sz,1.1+glint*.66,loose);
-    out.alpha=mix(1,.023+.084*glint,ease(0,.52,loose));
+    out.inFlight=ease(0,.52,loose);
+    out.alpha=mix(1,.023+.084*glint,out.inFlight);
     if(!landing)out.alpha*=1-.61*ease(.036,.171,p)*(1-loose);
     if(landing)out.alpha*=1-(1-loose)*.6*(1-ease(.669,.978,p));
   }
@@ -844,6 +855,7 @@ function pharosStreams(gl,ctx,project){
     const f=1350,grid=f/step;
     for(let i=0;i<cloud.length;i+=12){
       const kind=cloud[i+3];
+      if(id===4&&!PharosShapes.ego(cloud.joints[i/12]))continue;
       if(id===0?kind!==1:!cloud.surface[i/12]||kind===10)continue;
       const x=cloud[i],y=cloud[i+1]-155,z=cloud[i+2];
       if((id===2&&y>188)||(id===4&&y>46))continue;
@@ -858,7 +870,7 @@ function pharosStreams(gl,ctx,project){
       const accent=id===0?abs(y+140)<19||abs(y+28)<5||abs(y-60)<5:
         id===1?cloud.surface[i/12]===2:
         id===2?z+x*.44>146&&y>32:
-        id===3?depth>63:
+        id===3?depth>49||cloud.surface[i/12]===2:
         id===4?y<19:kind>=11;
       detail[j]=accent?i+1:0;
     }
