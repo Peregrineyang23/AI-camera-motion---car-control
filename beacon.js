@@ -89,7 +89,7 @@ function glow(g,x,y,r,color,alpha=1,aspect=1){
   const stop=g.createRadialGradient(0,0,0,0,0,r);stop.addColorStop(0,color+alpha+')');stop.addColorStop(.29,color+(alpha*.38)+')');stop.addColorStop(.69,color+(alpha*.085)+')');stop.addColorStop(1,color+'0)');
   g.fillStyle=stop;g.fillRect(-r,-r,r*2,r*2);g.restore();
 }
-const cold='rgba(26,130,172,',amber='rgba(253,167,61,',ivory='rgba(255,237,180,';
+const cold='rgba(71,101,125,',amber='rgba(193,177,151,',ivory='rgba(250,238,215,';
 function dot(g,x,y,size,color,alpha){
   g.globalAlpha=alpha;g.fillStyle=color;
   if(size<1.5)g.fillRect(x,y,size,size);
@@ -97,28 +97,28 @@ function dot(g,x,y,size,color,alpha){
 }
 function night(){
   const g=layer();
-  g.fillStyle='#030912';g.fillRect(0,0,W,H);
+  g.fillStyle='#070c12';g.fillRect(0,0,W,H);
   glow(g,X,Y+.45*L,W*.6,cold,.26,.62);
   glow(g,W*.12,base,W*.48,cold,.16,.49);
   glow(g,X,base,W*.42,cold,.38,.12);
-  glow(g,X,Y,L*.67,amber,.20);
+  glow(g,X,Y,L*.67,amber,.14);
   // Star field with a faint diagonal band of dust.
   for(let i=0;i<W*H/475;i++){
     const x=rand()*W,y=rand()*base,k=rand()**5;
-    dot(g,x,y,.48+k*1.3,rand()<.18?'#f6d697':'#b5dff6',.09+rand()*.58);
+    dot(g,x,y,.48+k*1.3,rand()<.18?'#dcd1ba':'#b4c6d4',.09+rand()*.58);
     if(k>.89){g.globalAlpha=1;glow(g,x,y,5,cold,.32)}
   }
   for(let i=0;i<9100;i++){
     const x=rand()*W,y=Y-(x-X)*.44+L*(signed()+signed()+signed())*.24;
-    dot(g,x,y,rand()*1.35,'#7bbbbf',rand()*.22);
+    dot(g,x,y,rand()*1.35,'#8ea1ae',rand()*.22);
   }
   for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){
-    g.globalAlpha=rand()*.013;g.fillStyle='#b1eeff';g.fillRect(x,y,2,2);
+    g.globalAlpha=rand()*.013;g.fillStyle='#cbdae3';g.fillRect(x,y,2,2);
   }
   g.globalAlpha=1;
   // Broken orbital arcs and etched navigational ticks, centred on the lantern.
   for(const [r,a,b,opacity] of [[.58,-2.87,.6,.18],[.585,-2.62,-1.85,.46],[.76,-1.52,1.74,.16],[.98,3.5,5.27,.13]]){
-    g.strokeStyle='rgba(174,213,228,'+opacity+')';g.lineWidth=.7;
+    g.strokeStyle='rgba(177,191,204,'+opacity+')';g.lineWidth=.7;
     g.beginPath();g.arc(X,Y,L*r,a,b);g.stroke();
     for(let i=0;i<200;i++){
       const th=i/200*TAU-Math.PI;if(th<a||th>b)continue;
@@ -142,7 +142,8 @@ let select=null,sceneDirty=true;
 const pose={};
 const streams=pharosStreams(gl,ctx,project);
 const lantern=pharosLantern(ctx,lens,project);
-const optics=pharosOptics(gl,ctx,kinetic,wind,lantern);
+const joints=pharosMotion(),scan=pharosSurvey();
+const optics=pharosOptics(gl,ctx,kinetic,wind,lantern,joints,scan);
 const letters=particleWord(gl,ctx,$('#wordmark'),()=>{sceneDirty=true;sync()},still,wind);
 // Form IDs are stable so the original project deep links never change.
 const shapes=['lighthouse','car','nyc','anchor17','reality','pets'];
@@ -151,7 +152,7 @@ const captions=[['灯塔','Model 3','纽约天际线','白昼锚点巡卫','第�
 const widgets=[null,'camera-project','nyc','anchor17','reality-project','pets-project'];
 let form=0,flight=null,tapTimer=0,waiting=false,failed=false;
 const idleMs=30000;
-let touring=false,returnHome=false,returning=false,idleSince=0,landedAt=-Infinity;
+let touring=false,returnHome=false,returning=false,idleSince=0,landedAt=-Infinity,arrived=0,scanSkip=false;
 let clouds=[],drift,sculptureBuffers=[],cityBuffer,burstBuffer;
 // One growth field per destination. Resizing invalidates the cloud,
 // including during the short contour fade after a landing.
@@ -169,6 +170,19 @@ function prepareGrowth(){
 }
 const models={1:{file:'sedan.bin',bytes:717000,build:PharosShapes.car},
   3:{file:'guardian.bin',bytes:594000,build:PharosShapes.guardian}};
+// Both legacy files were the same size. Reject stale layouts before
+// assigning samples to the joint uniforms. A failed load can be retried.
+function validLayout(model,bytes){
+  if(bytes.byteLength!==model.bytes)return false;
+  const car=model===models[1],stride=car?10:9,tags=new Uint8Array(bytes);
+  let seen=0;
+  for(let i=stride-1;i<tags.length;i+=stride){
+    const tag=tags[i],material=tag&15;
+    if(car&&(material===5||material>11))return false;
+    seen|=1<<(tag>>4);
+  }
+  return seen===(car?7:8191);
+}
 const lerp=(a,b,t)=>a+(b-a)*t;
 function ramp(a,b,v){const x=clamp((v-a)/(b-a),0,1);return x*x*(3-2*x)}
 function geometry(){
@@ -186,18 +200,18 @@ function geometry(){
 function upload(vertices){
   if(!vertices||!gl||contextLost)return null;
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
-  gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);return b;
+  gl.bufferData(gl.ARRAY_BUFFER,joints.pack(vertices),gl.STATIC_DRAW);return b;
 }
 function loadModel(id){
   const m=models[id];
   if(m.pending)return m.pending;
-  m.pending=fetch('./'+m.file).then(r=>{
+  m.pending=fetch('./'+m.file+'?v=motion-1').then(r=>{
     if(!r.ok)throw Error(m.file+' '+r.status);
     return r.arrayBuffer();
   }).then(bytes=>{
-    if(bytes.byteLength!==m.bytes)throw Error(m.file+' incomplete');
-    m.data=bytes;
+    if(!validLayout(m,bytes))throw Error(m.file+' incompatible');
     clouds[id]=m.build(towerEnd-waterEnd,bytes);
+    m.data=bytes;
     sculptureBuffers[id]=upload(clouds[id]);
     if(id===1){
       clouds[4]=PharosShapes.replay(towerEnd-waterEnd,bytes);
@@ -277,7 +291,8 @@ function advance(dt,now=performance.now()){
   if(prev<.85&&flight.p>=.85)mark(flight.to);
   if(flight.p<1){if(!paused)sceneDirty=true;return}
   landedAt=flight.instant||reduced?-Infinity:t;
-  form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];
+  if(flight.to===4)scanSkip=paused||reduced;
+  arrived=t;form=flight.to;flight=null;delete art.dataset.next;art.dataset.form=shapes[form];
   idleSince=now;
   if(!form){
     endTour();reset();
@@ -288,12 +303,22 @@ function advance(dt,now=performance.now()){
   }
   labels();
 }
-// Only wink on a settled visit. This clock freezes on pause and never
-// consumes input or advances the tour.
+// The gesture clock also drives the last frames of the outgoing pose.
+// Pausing freezes it, and each landing starts a new gesture.
 function wink(){
-  if(form!==5||flight||reduced||!Number.isFinite(landedAt))return 0;
-  const beat=(t-landedAt)%10.6;
+  if(form!==5||reduced)return 0;
+  const beat=(t-arrived)%10.6;
   return ramp(2.12,2.34,beat)*(1-ramp(2.69,2.98,beat));
+}
+const traffic=PharosShapes.traffic();
+let lightBuffer;
+// Both transient light fields use a single streaming buffer in world space.
+function exposure(){
+  if(form===4)return scan.lights();
+  const p=flight?.p||0;
+  const visibility=flight?.to===2?ramp(.845,.989,p):form===2?1-ramp(.006,.104,p):0;
+  if(!visibility)return;
+  return traffic(reduced?0:t,visibility);
 }
 function drawParticles(){
   const {attr}=program;
@@ -305,6 +330,7 @@ function drawParticles(){
     })
   }
   wind.send(gl,program);kinetic.send(gl,program);
+  gl.uniform4fv(program.survey,scan.state);
   gl.uniform1f(program.tower,weight(0));
   gl.uniform4f(program.lamp,lantern.x,lantern.z,lantern.glare,lantern.core);
   gl.uniform1f(program.aim,pose.aim);
@@ -331,13 +357,15 @@ function drawParticles(){
   }
   gl.uniform1f(program.city,city);
   gl.uniform1i(program.subject,1);
+  gl.uniform4fv(program.links,joints.links);
   bind(sculptureBuffers[form],48,['pos','color','info']);
   bind(sculptureBuffers[flight?.to??form],48,['finishPos','finishColor','finishInfo']);
   bind(burstBuffer,16,['drift']);
   if(flight)bind(budBuffer,16,['bud']);
   // Depth-only splats occlude the solid parts of each foreground subject.
   // No opacity or depth write is applied to detached grains.
-  const solid=flight?.to>=3?ramp(.621,.806,flight.p):max(weight(3),weight(4),weight(5));
+  const landing=flight?.to===1||flight?.to>=3?ramp(.621,.806,flight.p):0;
+  const solid=max(weight(1),weight(3),weight(4),weight(5),landing);
   const [ex,ey]=clouds[5].eye;
   gl.uniform3f(program.wink,ex,ey,wink());
   gl.uniform1f(program.solid,solid);
@@ -350,8 +378,22 @@ function drawParticles(){
     gl.depthMask(false);
   }
   gl.drawArrays(gl.POINTS,0,towerEnd-waterEnd);
-  if(solid>.02){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
-  if(city>0){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
+  if(city>0||form===4){
+    const lights=exposure();
+    if(lights?.length){
+      gl.uniform1i(program.subject,0);
+      for(const key of ['info','finishPos','finishColor','finishInfo','drift','bud'])gl.disableVertexAttribArray(attr[key]);
+      bind(lightBuffer,32,['pos','color']);
+      gl.bufferData(gl.ARRAY_BUFFER,lights,gl.STREAM_DRAW);
+      gl.drawArrays(gl.POINTS,0,lights.length/8);
+    }
+  }
+  if(city>0||solid>.02){gl.depthMask(true);gl.disable(gl.DEPTH_TEST)}
+}
+function surveyAge(){
+  if(reduced)return 6;
+  if(form!==4)return 0;
+  return (scanSkip?5:0)+t-arrived;
 }
 function camera(){
   const {yaw,pitch,zoom,dx,dy}=cam;
@@ -363,7 +405,10 @@ function camera(){
   const pan=blend('yaw')*(1-wide),tilt=(blend('pitch')-home.pitch)*(1-wide);
   const az=pan+yaw+start*first.yaw+(shot?.yaw||0);
   const el=clamp(tilt+pitch+start*(first.pitch-home.pitch)+(shot?.pitch??home.pitch)-home.pitch,flight?-.72:0,1.24);
-  const dolly=clamp((zoom+start*(first.zoom-1))*(shot?.zoom||1),.55,3.4);
+  // Frame the observer first, then open up as it finds the adjacent lanes.
+  const framing=shot?.to===4?ramp(.743,.97,shot.p):form===4?(shot?.start??1):0;
+  const close=framing*(1-ramp(.29,3.28,surveyAge()));
+  const dolly=clamp((zoom+start*(first.zoom-1))*(shot?.zoom||1)*(1+.40*close),.55,3.4);
   const unit=lerp(blend('unit'),min(H*.00103,W*(compact?.00142:.00078)),wide)*(shot?.focal||1);
   const center=lerp(blend('cx'),W*(.5+(shot?.shift||0)),wide);
   const line=lerp(blend('cy'),min(stage.work*.67,H*(shot?.track||.43)),wide);
@@ -410,7 +455,7 @@ function particles(){
   function add(x,y,z,kind,rgb,size,a=1){
     points.push(x,y,z,kind,rgb[0]*a,rgb[1]*a,rgb[2]*a,size);
   }
-  const gold=[1,.69,.32],ivory=[1,.91,.64],blue=[.26,.73,.95],white=[.84,.97,1];
+  const gold=[.86,.79,.68],ivory=[1,.946,.86],blue=[.51,.615,.69],white=[.85,.90,.93];
   // Circles of water particles, denser close to the island.
   for(let j=0;j<(compact?166:242);j++){
     const r=35+2200*(j/(compact?166:242))**1.26;
@@ -463,6 +508,7 @@ function particles(){
   towerEnd=points.length/8;
   for(let j=0;j<(compact?470:1300);j++)add(rand(),rand(),rand(),4,rand()>.46?gold:blue,rand());
   data=new Float32Array(points);
+  PharosShapes.accents(data,8,towerEnd*8+4);
 }
 function compile(){
   program=gl.createProgram();
@@ -471,6 +517,7 @@ function compile(){
     if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
     gl.attachShader(program,sh);gl.deleteShader(sh)
   }
+  const inks=PharosShapes.patina.map(c=>'vec3('+c.map(x=>x.toFixed(3))+')');
   shader(gl.VERTEX_SHADER,`
   precision highp float;
   attribute vec4 pos;
@@ -483,6 +530,10 @@ function compile(){
   uniform bool subject,occlusion;
   uniform float solid;
   uniform vec3 wink;
+  uniform vec4 links[24];
+  vec3 rotateLink(vec3 p,vec4 q){
+    return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);
+  }
   uniform float progress;
   uniform float tower;
   uniform vec4 lamp;
@@ -496,6 +547,26 @@ function compile(){
   ${kinetic.vertex}
   ${Tide.waveGL}
   ${wind.glsl}
+  // These palettes are procedural. Their seeds belong to the particle,
+  // never to the frame, the camera position or a passing wave.
+  vec3 fleck(vec3 c,float seed){
+    if(seed>=.15||abs(c.r-c.b)<=.12*max(c.r,c.b))return c;
+    vec3 hue=c.r>c.b
+      ? (seed<.05 ? ${inks[0]} : ${inks[1]})
+      : (seed<.05 ? ${inks[2]} : ${inks[3]});
+    vec3 luma=vec3(.213,.715,.072);
+    return hue*(dot(c,luma)/dot(hue,luma));
+  }
+  // x is the advancing front, y the moving camera's local Z. z and w
+  // are the retained map and the light of the current sweep.
+  uniform vec4 survey;
+  float rangeAt(vec3 p){
+    p-=vec3(0.,135.,survey.y);
+    return length(p*vec3(1.,.734846923,.916515139));
+  }
+  bool observer(float link){
+    return (link>=1.&&link<=3.)||link==10.;
+  }
   // Project the undisturbed source so the front crosses the same part of
   // the screen as the text. Rotate its displacement back into world space.
   vec4 airAt(vec3 point,float seconds,float grain){
@@ -515,6 +586,11 @@ function compile(){
     vec3 col=color.rgb;
     float sw=rot.x,cw=rot.y,sp=rot.z,cp=rot.w;
     if(pos.w<-.5){
+      // Project the road lamps and depth-only city in the same local frame.
+      if(progress>0.){
+        bool entering=progress>.49;
+        p=twist(p,entering?localSpin.zw:localSpin.xy)+arcAt((entering?1.:0.)-route.x);
+      }
       vec2 turn=vec2(p.x*cw-p.z*sw,p.x*sw+p.z*cw);
       float d=origin.z+(p.y-aim)*sp-turn.y*cp;
       vec2 xy=vec2(turn.x,(p.y-aim)*cp+turn.y*sp);
@@ -522,7 +598,14 @@ function compile(){
       xy=vec2(xy.x*bank.x-xy.y*bank.y,xy.y*bank.x+xy.x*bank.y);
       vec2 clip=(origin.xy*d+1350.*view.w*xy)*2./view.xy-d;
       gl_Position=vec4(clip.x,-clip.y,d-100.,d);
-      tint=vec4(0.);
+      if(pos.w< -1.5){
+        float scale=1350.*view.w/max(50.,d);
+        halo=2.65;
+        gl_PointSize=clamp(sz*view.z*scale,1.,12.*view.z)*halo;
+        // Fade alpha along with radiance against the canvas underneath.
+        float coverage=clamp(max(col.r,col.b),.001,1.);
+        tint=vec4(col/coverage,coverage);
+      }else tint=vec4(0.);
       return;
     }
     if(!subject && pos.w>3.5){
@@ -536,6 +619,46 @@ function compile(){
     }
     float kind=pos.w,loose=0.;
     vec4 norm=info;
+    norm.w=fract(norm.w);
+    // Close the dotted ring into a crescent before moving the head.
+    if(subject&&kind>=14.&&wink.z>0.&&progress<=.49){
+      float u=(p.x-wink.x)/15.;
+      float dy=(wink.y-6.+u*u*10.-p.y)*wink.z;
+      p.y+=dy;
+      p.z-=dy*norm.y/max(.35,norm.z);
+      if(kind==15.)alpha*=1.-smoothstep(0.,.76,wink.z);
+    }
+    if(subject&&info.w>=1.&&progress<=.49){
+      int joint=int(info.w),j=2*(joint-1);
+      vec4 q=links[j],shift=links[j+1];
+      p=rotateLink(p,q)+shift.xyz;
+      norm.xyz=rotateLink(norm.xyz,q);
+      alpha*=mix(shift.w,1.,smoothstep(.02,.20,progress));
+    }
+    // Fade the same end marks during assembly and at rest. Use street
+    // coordinates before the camera carries them into the flight path.
+    bool arriving=progress>.49;
+    if(subject&&(arriving?finishPos.w:kind)==9.&&int(arriving?finishInfo.w:info.w)==12){
+      float laneZ=arriving?finishPos.z:p.z;
+      alpha*=smoothstep(-200.,-168.,laneZ)*(1.-smoothstep(211.,261.,laneZ));
+    }
+    // Read the street in world space before the next flight pulls it apart.
+    // The Model 3 is the only part of this station drawn on arrival.
+    float seen=1.,echo=0.,pavement=0.;
+    if(subject&&(arriving?finishPos.w:kind)==9.){
+      float link=floor(arriving?finishInfo.w:info.w);
+      if(!observer(link)){
+        if(arriving)seen=0.;
+        else{
+          float delta=survey.x-rangeAt(p)+(norm.w-.5)*14.;
+          seen=mix(survey.z,1.,smoothstep(-4.,24.,delta));
+          echo=survey.w*smoothstep(-8.,7.,delta)*(1.-smoothstep(7.,39.,delta));
+          pavement=step(200.,p.y)*step(link,.5);
+          p.y-=echo*(1.-seen)*(3.+18.*norm.w);
+          p.xz+=echo*(1.-seen)*drift.xz*.017;
+        }
+      }
+    }
     ${Tide.dropGL}
     bool doll=kind==8.||kind>=10.;
     if(subject && loose<.32){
@@ -560,14 +683,15 @@ function compile(){
         p+=air.xyz*feather*alive;
         float rush=air.w*alive;
         alpha*=mix(1.,smoothstep(0.,.086,age)*(1.-smoothstep(.36,1.,age))*(.52+twinkle*.81),alive);
-        col=mix(col,mix(vec3(.38,.8,1.),vec3(1.,.74,.36),step(.35,drift.w)),alive*.88);
+        vec3 dust=mix(vec3(.528,.624,.703),vec3(.818,.767,.691),step(.84,drift.w));
+        col=mix(col,fleck(dust,fract(drift.w*119.21)),alive*.88);
         float fine=kind==2. ? .81 : 1.;
         sz=mix(sz,(.9+1.85*pow(twinkle,4.)+.24*rush)*fine,alive);
         stretch+=rush*(.19+1.62*pow(twinkle,5.));
       }else if(kind<2.5){
         // Sweep a spiral of light up the tower while motes peel away around the rails.
         float ray=pow(.5+.5*cos(p.y*.048+atan(p.z,p.x)*1.9+t*1.82),9.);
-        col+=vec3(.36,.21,.066)*ray*alive;
+        col+=vec3(.26,.238,.20)*ray*alive;
         sz+=ray*.47*alive;
         if(kind>1.5){
           float angle=t*.37*(.4+drift.w)*alive;
@@ -578,26 +702,13 @@ function compile(){
         // A narrow reflection travels along the hood, glazing and wheel rims.
         float phase=fract(t*.144);
         float shine=exp(-pow(abs(p.x+.47*p.y-.24*p.z+324.-phase*850.)/39.,2.));
-        col+=vec3(.32,.25,.13)*shine*alive;
+        col+=vec3(.22,.216,.199)*shine*alive;
         sz+=(shine*.37+.14*twinkle)*alive;
       }else if(kind==6.){
         float lights=pow(.5+.5*cos(p.x*.13+p.y*.034+t*.71),5.);
-        float traffic=pow(.5+.5*cos(p.x*.096-t*2.74),6.);
-        if(abs(p.z+.44*p.x-190.)<13.&&p.y>298.&&p.y<310.){
-          float cars=traffic*alive*(1.-smoothstep(132.,197.,abs(p.x-25.)));
-          col+=vec3(.73,.45,.16)*cars;sz+=cars;
-        }
-        else col+=vec3(.42,.255,.082)*lights*alive;
+        if(p.y<297.)col+=vec3(.238,.208,.174)*lights*alive;
       }
       alpha*=1.+(.4*twinkle-.18)*alive;
-    }
-    if(subject&&kind>=14.&&wink.z>0.){
-      // Close the dotted ring into a crescent along the face tangent.
-      float u=(p.x-wink.x)/15.;
-      float dy=(wink.y-6.+u*u*10.-p.y)*wink.z;
-      p.y+=dy;
-      p.z-=dy*norm.y/max(.35,norm.z);
-      if(kind==15.)alpha*=1.-smoothstep(0.,.76,wink.z);
     }
     if(subject&&kind==10.){
       float alive=1.-smoothstep(.0,.43,loose),grain=norm.w;
@@ -630,7 +741,7 @@ function compile(){
         p.y-=loft*airPower*(13.+55.*color.r);
         alpha*=mix(1.,smoothstep(.0,.09,airAge)*(1.-smoothstep(.62,1.,airAge)),smoothstep(0.,.06,carry));
         alpha+=.76*loft*airPower;
-        col=mix(col,mix(vec3(.31,.81,1.),vec3(1.,.79,.41),gold),.5*loft*airPower);
+        col=mix(col,mix(vec3(.59,.7,.77),vec3(.86,.81,.73),gold),.5*loft*airPower);
         sz+=.62*loft*airPower;
         stretch+=airPower*(.27+1.62*pow(color.r,4.));
       }
@@ -645,8 +756,8 @@ function compile(){
         alpha*=smoothstep(-.12,.08,facing);
         if(kind<5.5){
           float edge=pow(1.-clamp(facing,0.,1.),2.);
-          alpha*=.86+edge*1.65;
-          col+=vec3(.5,.29,.07)*edge;
+          alpha*=.84+edge*1.17;
+          col+=vec3(.245,.25,.266)*edge;
         }
       }
       if(doll){
@@ -665,13 +776,17 @@ function compile(){
       }else if(kind>6.5){
         float edge=pow(1.-clamp(facing,0.,1.),2.);
         float sheen=exp(-pow(abs(p.y+.33*p.x-565.+fract(t*.154)*820.)/36.,2.));
-        alpha*=.88+edge*1.15;
-        col+=vec3(.10,.28,.43)*edge*(1.-inFlight);
-        col*=1.+(.48*sheen+.12*max(0.,-norm.y))*(1.-inFlight);
+        // One soft key shapes the moving plates. Keep the pin lights
+        // readable by leaving unlit panels below the silver rim.
+        float key=max(0.,dot(norm.xyz,vec3(-.48,-.68,.554)));
+        float gain=kind==7. ? .69+.39*key : .62+.24*key;
+        alpha*=.84+edge*1.08;
+        col+=vec3(.109,.155,.19)*edge*(1.-inFlight);
+        col*=mix(gain+.37*sheen,1.,inFlight);
       }else if(kind>5.5){
         alpha*=.76+.24*sin(t*1.17+norm.w*147.);
         alpha*=mix(.52,1.12,smoothstep(-210.,124.,z));
-        col=mix(col*vec3(.53,.83,1.26),col,smoothstep(-230.,70.,z));
+        col=mix(col*vec3(.676,.734,.78),col,smoothstep(-230.,70.,z));
       }
     }else if(kind<1.5){
       float side=z/max(r,.1);
@@ -681,7 +796,7 @@ function compile(){
         float lit=pow(min(1.,abs(dot(p.xz,lamp.xy))/max(r,.1)),5.);
         float glass=1.-smoothstep(14.,21.,abs(p.y));
         alpha*=mix(.46+.28*lit,.19+lit*.9,glass);
-        col+=vec3(.57,.33,.12)*lit;
+        col+=vec3(.45,.39,.31)*lit;
       }
     }else if(kind<2.5){
       if(z<0. && abs(x)<r*.48)alpha=0.;
@@ -709,7 +824,7 @@ function compile(){
     }
     if(petal>0.&&subject){
       float peak=petal*(.32+.68*pow(norm.w,4.));
-      col+=vec3(.28,.37,.49)*peak;
+      col+=vec3(.313,.355,.38)*peak;
       sz*=1.+.18*peak;
     }
     if(subject&&progress>0.&&progress<.4){
@@ -726,6 +841,14 @@ function compile(){
       alpha*=mix(settle,1.,inFlight);
       sz*=mix(.79+.21*ink,1.,inFlight);
     }
+    if(subject&&kind==9.){
+      float spark=echo*(.27+.82*pow(norm.w,3.))*(.7+.86*pavement);
+      col=mix(col,vec3(.405,.645,.826),echo*(.46+.36*pavement));
+      col+=vec3(.179,.332,.474)*spark;
+      alpha*=mix(seen+.76*spark,1.,inFlight);
+      if(arriving&&seen==0.)alpha*=1.-smoothstep(.596,.829,progress);
+      sz*=1.+(.22+.15*pavement)*echo;
+    }
     float hot=exp(-abs(uv.x-light.x)*12.)*light.y;
     if(pos.w<.5) {
       alpha*=smoothstep(95.,350.,d);
@@ -733,7 +856,7 @@ function compile(){
         float flicker=.5+.5*sin(p.z*.19+t*2.7+color.r*31.);
         float stripe=exp(-abs(screen.x-origin.x)/((19.+54.*flicker)*view.w));
         float glint=stripe*flicker*(.41*lamp.z+.69*lamp.w);
-        col+=vec3(1.,.54,.14)*glint;
+        col+=vec3(.75,.68,.57)*glint;
         alpha*=1.+glint;
       }
       alpha*=mix(smoothstep(.54,.72,uv.y),1.,max(immersion,smoothstep(.42,.62,uv.x)));
@@ -744,17 +867,18 @@ function compile(){
       alpha*=coverage;
       col/=coverage;
     }
-    tint=vec4(col+vec3(.48,.19,.025)*hot,alpha*(1.+.65*hot));
+    tint=vec4(col+vec3(.315,.28,.222)*hot,alpha*(1.+.65*hot));
     // Ease the hidden-surface mask out as particles detach.
     float depthBias=4.+(1.-city)*690.;
     if(doll)depthBias=(kind==8.?9.:2.6)+(1.-smoothstep(.04,.49,solid))*590.;
     else if(kind>6.5)depthBias=7.+(1.-solid)*590.;
-    float depth=kind>5.5?1.-100./max(51.,d-depthBias):0.;
+    if(kind==5.)depthBias=11.+(1.-solid)*590.;
+    float depth=kind>4.5?1.-100./max(51.,d-depthBias):0.;
     if(occlusion){
       gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,1.-100./max(51.,d),1.);
-      float diameter=kind==8.?6.2:kind==11.?5.5:kind>=12.?1.6:4.2;
+      float diameter=kind==5.?5.2:kind==8.?6.2:kind==11.?5.5:kind>=12.?1.6:4.2;
       gl_PointSize=clamp(diameter*scale*view.z,1.2,22.);
-      if(loose>.025||kind<6.5||d<54.||dot(norm.xyz,norm.xyz)<.5||alpha<.012)gl_Position=vec4(-3.,-3.,0.,1.);
+      if(loose>.025||kind<4.5||d<54.||dot(norm.xyz,norm.xyz)<.5||alpha<.012)gl_Position=vec4(-3.,-3.,0.,1.);
       if(doll)halo=-1.;
       tint=vec4(0.);
       return;
@@ -809,12 +933,13 @@ function compile(){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  lightBuffer=gl.createBuffer();
   buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   wind.link(gl,program);kinetic.link(gl,program);
   program.attr={};
   for(const key of ['pos','color','info','finishPos','finishColor','finishInfo','drift','bud'])program.attr[key]=gl.getAttribLocation(program,key);
-  for(const key of ['stems','limits','petals','sources'])program[key]=gl.getUniformLocation(program,key+'[0]');
-  for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion','route','localSpin','arc1','arc2','arc3','bank','truck','occlusion','solid','wink'])program[key]=gl.getUniformLocation(program,key);
+  for(const key of ['stems','limits','petals','sources','links'])program[key]=gl.getUniformLocation(program,key+'[0]');
+  for(const key of ['view','origin','rot','light','tower','lamp','city','subject','progress','aim','immersion','route','localSpin','arc1','arc2','arc3','bank','truck','occlusion','solid','wink','survey'])program[key]=gl.getUniformLocation(program,key);
 }
 // Canvas has no depth attachment. A coarse depth map hides the far contours
 // (especially the ear bases and smile) when a visitor turns the companion.
@@ -837,11 +962,54 @@ function companionDepth(points){
     return min(depthGrid[j],depthGrid[j-1],depthGrid[j+1],depthGrid[j-stride],depthGrid[j+stride]);
   };
 }
+// In Canvas, sample the same hidden walls and deck as the WebGL pass.
+// Linear interpolation in screen space applies to reciprocal depth.
+function streetProject(points,i,offset){
+  let x=points[i],y=points[i+1],z=points[i+2];
+  if(offset){
+    const X=x*offset.c+z*offset.s;
+    z=z*offset.c-x*offset.s+offset.z;x=X+offset.x;y+=offset.y;
+  }
+  return project(x,y,z);
+}
+function streetDepth(walls,offset){
+  const cell=max(1.45,pose.unit*1.86),stride=Math.ceil(W/cell),rows=Math.ceil(H/cell);
+  const n=rows*stride;
+  if(depthGrid.length<n)depthGrid=new Float32Array(n);
+  depthGrid.fill(Infinity,0,n);
+  function corner(i){
+    const q=streetProject(walls,i,offset);
+    q.x=q.x/cell-.5;q.y=q.y/cell-.5;
+    return q;
+  }
+  for(let i=0;i<walls.length;i+=12){
+    const a=corner(i),b=corner(i+4),c=corner(i+8);
+    if(min(a.d,b.d,c.d)<50)continue;
+    const x0=max(0,Math.ceil(min(a.x,b.x,c.x))),x1=min(stride-1,Math.floor(max(a.x,b.x,c.x)));
+    const y0=max(0,Math.ceil(min(a.y,b.y,c.y))),y1=min(rows-1,Math.floor(max(a.y,b.y,c.y)));
+    const bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y,det=bx*cy-by*cx;
+    if(abs(det)<.001)continue;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const u=((x-a.x)*cy-(y-a.y)*cx)/det,v=(bx*(y-a.y)-by*(x-a.x))/det;
+      if(u<0||v<0||u+v>1)continue;
+      const j=y*stride+x;
+      depthGrid[j]=min(depthGrid[j],1/((1-u-v)/a.d+u/b.d+v/c.d));
+    }
+  }
+  return q=>depthGrid[Math.floor(q.y/cell)*stride+Math.floor(q.x/cell)];
+}
+function accentCSS(points,i,base){
+  const r=points[i+4],b=points[i+6],chroma=abs(r-b)/max(.0001,r,b);
+  if(chroma<.4)return base;
+  return r>b?(chroma>.66?'#ffb73b':'#ffd087'):(chroma>.66?'#34abff':'#88c9ff');
+}
 function drawCPU(){
   // The CPU path uses the same samples, cubic rails and timing.
-  const from=clouds[form],to=clouds[flight?.to??form],wet={};
-  const dust=weight(5),pet=clouds[5],nearest=dust>.72?companionDepth(pet):null;
-  const closing=wink(),[ex,ey]=pet.eye;
+  const response={};
+  const closing=wink(),from=joints.canvas(closing),to=clouds[flight?.to??form],wet={};
+  const dust=weight(5),pet=form===5?from:clouds[5],nearest=dust>.72?companionDepth(pet):null;
+  const city=weight(2),offset=flight&&(city||form===4)&&Tide.atStation(flight.shot,flight.to===2);
+  const skyline=city>.5?streetDepth(clouds[2].walls,offset):null;
   // Thin the broad fields for Canvas, retaining every eye, tooth and edge sample.
   for(let i=0;i<towerEnd;i+=i<waterEnd?min(8,waterEnd-i):nearest?1:flight?5:2){
     const main=i>=waterEnd,j=i-waterEnd,k=main?j*12:i*8;
@@ -849,10 +1017,29 @@ function drawCPU(){
     if(main&&nearest&&pet[k+3]<12&&j%2===1)continue;
     let x=src[k],y=src[k+1],z=src[k+2],kind=src[k+3],sz=src[k+7],power=1;
     let warm=main?src[k+4]>src[k+6]:src[k+4]>.92;
+    if(main){
+      const arriving=flight&&flight.p>.49;
+      if(arriving){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
+      const joint=(arriving?to:clouds[form]).joints?.[j];
+      if(joint&&!arriving)power*=joints.links[joint*8-1];
+      if(kind===9){
+        scan.read(joint,x,y,z,(arriving?to:src)[k+11],response);
+        if(arriving&&!PharosShapes.ego(joint)){x=buds[4*j];y=buds[4*j+1];z=buds[4*j+2]}
+      }
+      if(kind===9&&joint===12)power*=ramp(-200,-168,z)*(1-ramp(211,261,z));
+      if(kind===15&&closing>0&&!arriving)power*=1-ramp(0,.76,closing);
+    }
     if(flight&&main){
-      if(flight.p>.49){x=to[k];y=to[k+1];z=to[k+2];kind=to[k+3];warm=to[k+4]>to[k+6];sz=to[k+7]}
       Tide.move(flight.shot,x,y,z,buds,j*4,drift[j*4],from[k+11],drift[j*4+3],sz,wet);
-      x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha;
+      x=wet.x;y=wet.y;z=wet.z;sz=wet.size;power=wet.alpha*lerp(power,1,wet.inFlight);
+    }
+    if(main&&kind===9){
+      const {light,echo}=response;
+      power*=lerp(light+.58*echo,1,flight?wet.inFlight:0);
+      if(flight?.to===4&&light===0)power*=1-ramp(.596,.829,flight.p);
+      if(power<.005)continue;
+      y-=echo*(1-light)*(3+18*src[k+11]);
+      sz*=1+.37*echo;
     }
     if(main&&kind===10&&dust>.72){
       const g=pet[k+11],age=(t*(.085+.095*g)+g*47)%1;
@@ -864,11 +1051,6 @@ function drawCPU(){
       y+=age*(21*sin(.033*y+age*1.4)-24);
       z+=7*cos(6*age+z*.01);
       power*=ramp(0,.2,age)*(1-ramp(.64,1,age));
-    }
-    if(main&&kind>=14&&closing>0){
-      const u=(x-ex)/15,dy=(ey-6+u*u*10-y)*closing;
-      y+=dy;z-=dy*pet[k+9]/max(.35,pet[k+10]);
-      if(kind===15)power*=1-ramp(0,.76,closing);
     }
     let lift=0;
     if(main&&!flight){
@@ -905,8 +1087,14 @@ function drawCPU(){
     if((kind===5||kind>=7)&&!flight&&((src[k+8]*pose.s+src[k+10]*pose.c)*pose.flat-src[k+9]*pose.up)<-.1)continue;
     const q=project(x,y,z);
     if(q.d<60||q.x<0||q.y<0||q.x>=W||q.y>=H)continue;
+    if(kind===6&&skyline&&q.d>skyline(q)+6+(1-city)*470)continue;
     if(!main)power*=1-(flight?.shot.wide||0);
-    let hue=warm?'#ffd894':'#74d3f8';
+    let hue=warm?'#dfd4bf':'#acbecb';
+    if(main&&!flight&&(kind===5||kind===6||kind===7||kind===9)){
+      const level=max(src[k+4],src[k+5],src[k+6]);
+      power*=min(1.2,level);
+      hue=warm?'#ede2cd':src[k+4]>.9*level?'#e3e8ea':'#a9becb';
+    }
     if((kind===8||kind>=10)&&dust){
       const grain=pet[k+11];
       if(nearest&&max(pet[k+4],pet[k+5],pet[k+6])<.035)continue;
@@ -922,13 +1110,28 @@ function drawCPU(){
         if(kind>=12)sz*=1.11;
       }
     }
+    if(main&&!flight&&(kind<8||kind===9))hue=accentCSS(src,k,hue);
+    if(kind===9&&response.echo>.28)hue='#b9d9ed';
     if(kinetic.active)kinetic.trail(ctx,x,y-pose.aim,z,q,main?src[k+11]:src[k+6],hue,power);
     dot(ctx,q.x,q.y,clamp(q.scale*sz,.75,6),hue,min(1,power*(kind===0?.43:.8)));
+  }
+  const lights=exposure();
+  if(lights){
+    for(let k=0;k<lights.length;k+=8){
+      const q=streetProject(lights,k,offset);
+      if(q.d<60||q.x<0||q.x>=W||q.y<0||q.y>=H||skyline&&q.d>skyline(q)+3)continue;
+      const r=lights[k+4],b=lights[k+6];
+      const hue=accentCSS(lights,k,r>b?'#f5d9ae':'#acd7ff');
+      dot(ctx,q.x,q.y,clamp(q.scale*lights[k+7],.82,5),hue,min(1,max(r,b)));
+    }
   }
   ctx.globalAlpha=1;
 }
 function draw(now=performance.now()){
   camera();prepareGrowth();
+  joints.update(clouds[form],form,reduced?0:t-arrived);
+  // Link 1 holds the Model 3 transform. Its seventh component is the travel in Z.
+  if(form===4||flight?.to===4)scan.update(surveyAge(),form===4?joints.links[6]:0,flight?.p||0);
   if(kinetic.capture(pose,now,min(W,H)))sceneDirty=true;
   const {cx,cy,distance,c,s,flat,up,unit}=pose;
   const parX=(cam.dx+(flight?flight.from.dx*flight.shot.start:0))*.07-s*(16+35*(flight?.shot.wide||0))+mx*3;
@@ -948,7 +1151,7 @@ function draw(now=performance.now()){
         const q=project(side*r*c,y,-side*r*s);ctx.lineTo(q.x,q.y);
       }
     }
-    ctx.fillStyle='#04111de8';ctx.fill();ctx.restore();
+    ctx.fillStyle='#09121be8';ctx.fill();ctx.restore();
     lantern.flare();
   }
   ctx.globalCompositeOperation='lighter';
@@ -965,13 +1168,18 @@ function draw(now=performance.now()){
   }
   if(weight(3)>0){
     const eye=project(0,-19,29),core=project(0,64,56);
-    glow(ctx,eye.x,eye.y,eye.scale*36,cold,.63*weight(3),.18);
-    glow(ctx,core.x,core.y,core.scale*104,amber,.24*weight(3),.53);
+    glow(ctx,eye.x,eye.y,eye.scale*31,cold,.52*weight(3),.17);
+    glow(ctx,core.x,core.y,core.scale*82,ivory,.105*weight(3),.53);
   }
   if(weight(4)>0){
+    if(scan.state[3]>0){
+      const origin=project(0,131.5,scan.state[1]);
+      glow(ctx,origin.x,origin.y,18*origin.scale,cold,.69*scan.state[3]);
+    }
     for(const x of [-189,189]){
+      const visible=scan.visible(0,x,38,-195);
       const street=project(x,38,-195);
-      glow(ctx,street.x,street.y,36*street.scale,amber,.48*weight(4));
+      glow(ctx,street.x,street.y,36*street.scale,amber,.48*visible*weight(4));
     }
   }
   if(weight(5)>0)glow(ctx,cx,cy+unit*35,unit*210,cold,.13*weight(5),.94);
@@ -1003,7 +1211,9 @@ function pick(x,y){
     // Test a subset of the projected point cloud, so hits follow rotation and pan.
     const pts=clouds[form];
     for(let i=0;i<pts.length;i+=12*23){
-      const q=project(pts[i],pts[i+1],pts[i+2]);
+      const xyz=joints.point(pts,i);
+      if(form===4&&scan.visible(pts.joints[i/12],xyz[0],xyz[1],xyz[2])<.12)continue;
+      const q=project(xyz[0],xyz[1],xyz[2]);
       if(q.d>40&&abs(q.x-x)<max(18,q.scale*17)&&abs(q.y-y)<max(18,q.scale*17))
         return {id:shapes[form],xyz:[0,pivot,0]};
     }
@@ -1129,6 +1339,7 @@ function resize(){
 function motionPreference(){
   const value=still.matches;
   if(reduced===value)return;
+  if(form===4&&value)scanSkip=true;
   catchCamera();paused=reduced=value;if(reduced)endTour();sceneDirty=true;locale(english);labels();sync();
 }
 function run(now){
@@ -1282,7 +1493,7 @@ field.addEventListener('webglcontextlost',e=>{
 field.addEventListener('webglcontextrestored',()=>{
   // The old handles belong to the lost context. Drop them together before
   // resize rebuilds the clouds and the growth field for the current flight.
-  program=buffer=cityBuffer=burstBuffer=budBuffer=null;
+  program=buffer=lightBuffer=cityBuffer=burstBuffer=budBuffer=null;
   sculptureBuffers=[];
   growing=buds=null;
   letters.restore();optics.restore();streams.restore();
