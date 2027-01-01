@@ -238,10 +238,17 @@ if(!location.hash||location.hash==='#launcher'){
   });
   observer.observe(doc,{childList:true,subtree:true,characterData:true,attributeFilter:labels});
 
+  // The standalone build treats this link as a scene launcher. Keep the
+  // native link action here, including keyboard and modified clicks.
+  function keepPortalLink(event){event.stopImmediatePropagation()}
   function refresh(){
     doc.lang=locale==='en'?'en':'zh-CN';
     const lobby=document.querySelector('a.ph-home');
-    if(lobby)lobby.href='../?lang='+locale;
+    if(lobby){
+      lobby.href='../?lang='+locale;
+      lobby.title=locale==='en'?'Back to PHAROS':'返回 PHAROS';
+      if(window.petOSMode)lobby.addEventListener('click',keepPortalLink,true);
+    }
     const button=document.getElementById('site-language');
     if(button){
       button.textContent=locale==='en'?'ZH':'EN';
