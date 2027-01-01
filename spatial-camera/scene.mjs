@@ -1,6 +1,6 @@
 import {settingsClient} from './preferences.mjs?v=paint1';
 import {vehicleAssets,vehicleGeometry} from './assets.mjs?v=stream2';
-import {createLake,createTerrain} from './lake-view.mjs?v=trail26';
+import {createLake,createTerrain} from './lake-view.mjs?v=seek27';
 import {worldLights} from './locations.mjs?v=comfortC1';
 import {createDriveEffects,applyTrailProbe} from './drive.mjs?v=trail26';
 import {installCharging} from './fast-charge.mjs?v=dc1';

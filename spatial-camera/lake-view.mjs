@@ -294,6 +294,20 @@ function scrub(value,release=false){
 }
 function readAhead(f,i){
   if(decks.has(i)||loadingDecks.has(i)||f.faults.has(i)||loadingDecks.size>=2)return;
+    // The playhead and resident shots stay live. A passing pointer shouldn't
+  // fill both network slots with landscapes the traveller has already left.
+  const target=Math.round(f.cursor);
+  if(f.snapping){
+    if(i!==target)return;
+  }else{
+    const now=performance.now();
+    if(f.seekTarget!==target||f.seekCandidate!==i){
+      f.seekTarget=target;f.seekCandidate=i;
+      f.loadAt=now+(target===i?105:165);
+    }
+    if(now<f.loadAt)return;
+  }
+
   requestDeck(i).catch(error=>f.faults.set(i,error));
 }
 function manualFrame(f,ms){
@@ -5830,7 +5844,17 @@ const sulphur=(()=>{
  function prime(){
    if(!loading){
      const loader=new T.ImageLoader();
-     loading=Promise.all(urls.map(url=>loader.loadAsync(url)));
+     const plates=window.__pharosLakeImages;
+     delete window.__pharosLakeImages;
+     loading=Promise.all(urls.map(async url=>{
+       const image=plates?.get(new URL(url,document.baseURI).href);
+       if(image?.decode){
+         try{await image.decode();return image}
+         catch{/* Retry a failed early load through the normal loader. */}
+       }
+       return loader.loadAsync(url);
+     }));
+
      loading.catch(()=>{}); // enter() handles failure, including early errors.
    }
    if(!view){

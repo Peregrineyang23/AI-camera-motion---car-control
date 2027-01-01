@@ -6,10 +6,10 @@
 <script>
 if(!location.hash||location.hash==='#launcher'){
   document.documentElement.classList.add('on-lake');
+  const plates=window.__pharosLakeImages=new Map();
   for(const name of ['glacier','basalt']){
-    const image=document.createElement('link');
-    image.rel='preload';image.as='image';image.crossOrigin='anonymous';
-    image.fetchPriority='low';image.href='./'+name+'.webp?v=ice1';document.head.append(image);
+    const image=new Image();image.crossOrigin='anonymous';image.decoding='async';
+    image.fetchPriority='low';image.src='./'+name+'.webp?v=ice1';plates.set(image.src,image);
   }
 }
 </script>
@@ -339,8 +339,8 @@ if(!location.hash||location.hash==='#launcher'){
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
 <link rel="stylesheet" href="./style.css?v=comfortC1">
-<link rel="modulepreload" href="./app.mjs?v=trail26" fetchpriority="high">
-<link rel="modulepreload" href="./scene.mjs?v=trail26">
+<link rel="modulepreload" href="./app.mjs?v=seek27" fetchpriority="high">
+<link rel="modulepreload" href="./scene.mjs?v=seek27">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
 <script type="module" src="./assets.mjs?v=stream2"></script>
@@ -1253,7 +1253,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=trail26"
+<script type="module" src="./app.mjs?v=seek27"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>
