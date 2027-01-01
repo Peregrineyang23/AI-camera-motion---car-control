@@ -175,3 +175,32 @@ h1.sculpted{background:none;filter:none}
   #anchor17 .category{gap:4px;letter-spacing:.035em}
   #anchor17 .category i{width:7px}
 }
+
+/* Reserve a line below the projects, including the bottom safe area. */
+#work{bottom:calc(clamp(40px,5.9vh,80px) + env(safe-area-inset-bottom,0px))}
+.site-foot{
+  position:absolute;left:var(--gutter);right:var(--gutter);bottom:env(safe-area-inset-bottom,0px);
+  height:clamp(38px,5.5vh,68px);display:flex;align-items:center;justify-content:space-between;
+  font-size:clamp(11px,.86vw,13px);letter-spacing:.025em;color:#b1c4d1;pointer-events:none
+}
+.site-foot>*{pointer-events:auto;padding:8px 0}
+.site-foot>*:hover,.site-foot .opted-in,#privacy-panel button:hover{color:var(--gold)}
+#privacy-panel{
+  width:min(440px,92vw);max-height:90svh;padding:clamp(18px,4vw,30px);color:var(--ink);
+  border:1px solid #87bed055;border-radius:18px;background:linear-gradient(145deg,#122c40,#061322 85%);
+  box-shadow:0 20px 80px #0008;line-height:1.62;font-size:14px
+}
+#privacy-panel::backdrop{background:#010a15bc}
+#privacy-panel h2{margin:0;font-weight:500;font-size:20px;white-space:normal}
+#privacy-panel p{margin-top:14px;color:#d5e2ed}
+#privacy-panel #privacy-state{color:var(--gold)}
+.privacy-heading,.privacy-choices{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#visit-close{color:#c1d7e6;min-height:32px;padding:0 4px}
+.privacy-choices{margin-top:22px}
+.privacy-choices button{flex:1;padding:10px 5px;border:1px solid #a0cfdf77;border-radius:10px;background:#2f52664a}
+.privacy-choices button:disabled{opacity:.45;cursor:default}
+@media(max-width:700px),(max-height:540px){
+  #work{bottom:calc(36px + env(safe-area-inset-bottom,0px))}
+  .site-foot{height:34px;font-size:clamp(10px,2.7vw,12px);letter-spacing:0}
+}
+@media(max-width:359px){.site-foot{left:3vw;right:3vw;font-size:10px}}

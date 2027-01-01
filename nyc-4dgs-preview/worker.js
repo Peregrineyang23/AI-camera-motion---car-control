@@ -4,6 +4,12 @@ const published = new URL('https://peregrineyang23.github.io/nyc-4dgs-preview/')
 const snapshot = new URL('https://raw.githubusercontent.com/Peregrineyang23/nyc-4dgs-preview/a8d0e3257830236f58aa67f79fd2b30762e7d08f/');
 async function fetchAsset(file) {
   const options = {mode:'cors', credentials:'omit', referrerPolicy:'no-referrer'};
+  // Content-addressed archive on the site's origin. Keep both older mirrors for rollback.
+  if (!/^data\/[a-f0-9]{2}\/[a-f0-9]{62}\.dat$/.test(file)) return new Response(null,{status:404});
+  try {
+    const local=await fetch(new URL(file,base),{...options,mode:'same-origin',cache:'force-cache',redirect:'error'});
+    if(local.ok && !local.headers.get('Content-Type')?.includes('text/html'))return local;
+  }catch{}
   try {
     const response = await fetch(new URL(file, published), options);
     if (response.ok) return response;
