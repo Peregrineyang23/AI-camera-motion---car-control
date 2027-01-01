@@ -1,0 +1,133 @@
+/* All parked UI floats within #pet-overlay. The vehicle dock owns its own sizing. */
+#pet-overlay .club-bar,#pet-overlay .club-topic,#pet-overlay .club-panel,#pet-overlay .club-news,.club-whisper,.club-wheels>div{
+ box-sizing:border-box;position:absolute;pointer-events:auto;color:#fff;box-shadow:inset 0 0 0 1px #efffff32,0 8px 32px #050a1e28;
+ backdrop-filter:blur(23px) saturate(126%);background:linear-gradient(152deg,#152536db,#111827be);border-radius:1.5em
+}
+#pet-overlay .club-bar{left:50%;bottom:calc(var(--bar) + 5.4vh);transform:translateX(-50%);display:flex;gap:.25em;align-items:center;border-radius:3em;padding:.235em;z-index:4}
+#pet-overlay .club-bar button{height:clamp(37px,2.85em,66px);padding:0 .86em;background:none;font-weight:560}
+#pet-overlay .club-bar button.p-bright{background:#cef9bc;color:#172820}
+#pet-overlay .club-bar button:hover,#pet-overlay .club-topic button:hover,#pet-overlay .club-panel button:not(.p-bright):hover{background:#dae6ff30;color:white}
+#pet-overlay .club-bar .pet-icon{width:clamp(38px,2.85em,66px);padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none}
+#pet-overlay .club-bar svg{width:1.36em;height:1.36em}
+#pet-overlay .club-topic{bottom:calc(var(--bar) + 5.4vh + max(54px,4.1em));left:50%;transform:translateX(-50%);padding:.75em;z-index:8;background:#0a172aed;max-width:92vw;width:22em}
+#pet-overlay .club-topic nav{display:grid;grid-template-columns:1fr 1fr;gap:.54em}
+#pet-overlay .club-topic button{height:3em;background:#eefaff12}
+#pet-overlay .club-topic>div{display:flex;justify-content:space-between;gap:.4em;margin-top:.58em}
+#pet-overlay .club-topic>div button{background:none}
+#pet-overlay .club-topic>div button:first-child{color:#c5ffb1}
+#pet-overlay .club-news{top:10.3%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.82em;line-height:1.38;min-height:2.65em;max-width:min(84vw,58em);width:max-content;font-size:.96em;padding:.64em 1.12em;text-decoration:none;z-index:6}
+#pet-overlay.club-listening .club-news{top:calc(10.3% + max(44px,3.72em))}
+#pet-overlay .club-news b{font-weight:570;color:#c8fcc7;white-space:nowrap;letter-spacing:.028em}
+#pet-overlay .club-news span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis}
+#pet-overlay .club-news:hover{background:#0c233ce3}
+#pet-overlay .club-news svg{height:1em;width:1em}
+#pet-overlay .club-line{font-size:clamp(14px,1.21vw,24px);padding:.72em 1.06em;max-width:min(43vw,26em);letter-spacing:.008em;line-height:1.42;box-shadow:inset 0 0 0 1px #eaffff45,0 6px 17px #07111b29,0 2px 0 color-mix(in srgb,var(--tint) 52%,transparent);animation:club-enter .23s both}
+@keyframes club-enter{from{opacity:.25;scale:.976}to{opacity:1;scale:1}}
+#pet-overlay .club-whisper{transform:translate(-50%,-50%);font-size:.92em;display:flex;align-items:center;padding:.6em .96em;gap:.25em;pointer-events:none;z-index:3}
+#pet-overlay .club-whisper span{color:var(--role);font-weight:600;margin-right:.25em}
+.club-whisper i{width:.32em;aspect-ratio:1;background:var(--role);border-radius:1em;animation:club-beat .78s infinite ease}
+.club-whisper i:nth-child(3){animation-delay:.11s}.club-whisper i:nth-child(4){animation-delay:.22s}
+@keyframes club-beat{0%,70%,100%{opacity:.36}35%{transform:translateY(-.24em);opacity:1}}
+#pet-overlay .club-choice{max-width:min(42vw,28em)}
+#pet-overlay .club-choice>div{flex-wrap:wrap;gap:.5em}
+#pet-overlay .club-choice>div button{min-height:2.74em}
+#pet-overlay .club-choice>div button:last-child{background:none;color:#d8e4f5}
+#pet-overlay.club-working .pet-title{visibility:hidden}
+#pet-overlay .club-panel{bottom:calc(var(--bar) + 3.9vh);width:max-content;max-width:min(41em,73%);left:3.6vw;padding:1.14em 1.48em 1.24em;z-index:5;border-radius:1.54em;background:linear-gradient(140deg,#182a40eb,#0d192cda);min-width:min(22.3em,80vw)}
+#pet-overlay .club-panel [data-act=life-dismiss]{position:absolute;right:.63em;top:.6em;width:2.3em;height:2.3em;background:none;box-shadow:none;backdrop-filter:none;opacity:.82}
+#pet-overlay .club-panel [data-act=life-dismiss]:hover{opacity:1;background:#ffffff24}
+#pet-overlay .club-panel .club-sub{display:flex;align-items:center;gap:.62em;color:var(--role);font-size:1em;margin-right:3em;font-weight:600;letter-spacing:.04em;line-height:1.5}
+.club-sub span{opacity:.37}
+.club-sub i{width:.51em;height:.51em;border-radius:.5em;background:var(--role);box-shadow:0 0 13px var(--role)}
+#pet-overlay .club-panel h2{padding:0;margin:.45em 0 .12em;letter-spacing:.02em;font-size:1.62em;line-height:1.29;color:#fff;font-weight:600}
+#pet-overlay .club-panel p{padding:0;margin:.43em 0 .17em;letter-spacing:.01em;font-size:1.01em;line-height:1.44;color:#e5edfa}
+#pet-overlay .club-panel small{font-size:.92em;color:#cad8e6;white-space:nowrap}
+#pet-overlay .club-panel button{min-height:2.67em;font-size:.954em;padding:.52em .94em}
+#pet-overlay .club-panel button:not(.p-bright){background:#ffffff12}
+#pet-overlay .club-panel .p-bright{color:#102333;background:var(--role)}
+.club-switch,.club-ops,.club-stops,.club-foot,.club-lead{display:flex;align-items:center;gap:.55em;flex-wrap:wrap}
+.club-lead{gap:1.24em;margin:0}
+.club-switch,.club-ops{margin-top:.78em}
+.club-switch+.club-ops{margin-top:.59em}
+#pet-overlay .club-stops{list-style:none;margin:1.12em 0 .94em;padding:0;gap:.91em;font-size:.964em}
+.club-stops li{display:flex;gap:.34em}
+.club-stops b{font-variant-numeric:tabular-nums;font-weight:520;color:var(--role)}
+.club-stops li+li:before{content:"";width:1.21em;height:1px;margin-right:.48em;align-self:center;background:#ffffff5c}
+.club-foot{margin-top:.95em;font-size:.85em;color:#cfdaea}
+.club-foot span{margin-left:auto;padding-left:.35em;opacity:.88}
+#pet-overlay .club-panel .club-foot button{font-size:1em;background:none;min-height:1.6em;padding:0 .23em;text-decoration:underline}
+#pet-overlay .club-panel[data-job=tricks]{max-width:78%;padding-top:.72em;padding-bottom:.98em}
+#pet-overlay .club-panel[data-job=tricks] .club-lead{gap:1em}
+#pet-overlay .club-panel[data-job=tricks] .club-sub{margin-right:0}
+#pet-overlay .club-panel [data-act^=life-stage-]{background:none;color:#e5f2ff}
+.club-timer{position:absolute;left:1.62em;right:1.62em;bottom:0;height:2px}
+.club-timer i{display:block;height:100%;transform-origin:0 50%;width:100%;background:var(--role);opacity:.9}
+.club-wheels>div{pointer-events:none;transform:translate(-50%,-50%);position:absolute;display:flex;align-items:baseline;gap:.39em;background:#091625d9;line-height:1.45;padding:.42em .95em;white-space:nowrap;text-align:center}
+.club-wheels b{font-weight:550;color:#ece7ff;font-size:1.21em;font-variant-numeric:tabular-nums}
+.club-wheels span{font-size:.9em;color:#d0c5ff}.club-wheels small{opacity:.72;font-size:.74em}
+#pet-overlay [data-act=track-next]{background:none;box-shadow:none;padding:0;width:2em;height:2.65em}
+#pet-overlay .track-name strong{white-space:nowrap}
+#pet-overlay .pet-route .trip-plan{list-style:none;margin:.08em 0;padding:0;line-height:1.98;font-size:1.08em}
+.trip-plan li{display:flex;align-items:center;gap:.72em}
+.trip-plan b{display:grid;place-items:center;border-radius:50%;color:#342613;background:#ffdc88;text-shadow:none;width:1.45em;height:1.45em;font-size:.85em}
+.trip-plan span{font-variant-numeric:tabular-nums;color:#ffe4a9}
+@media(max-width:1040px){
+ #pet-overlay .club-choice{max-width:49vw}
+ #pet-overlay .club-panel{bottom:calc(var(--bar) + 2.65vh)}
+ #pet-overlay .club-panel button{min-height:35px}
+ #pet-overlay .club-panel .club-foot button{min-height:23px}
+ #pet-overlay .club-panel[data-job=tricks] .club-ops{gap:.35em}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #pet-overlay .club-panel{bottom:calc(var(--bar) + 1.7vh);font-size:11px;padding:.8em 1em .92em}
+ #pet-overlay .club-panel button{min-height:28px;padding:.44em .84em}
+ #pet-overlay .club-panel h2{font-size:1.33em;margin:.18em 0}
+ #pet-overlay .club-panel .club-switch,#pet-overlay .club-panel .club-ops,.club-foot{margin-top:.44em}
+ #pet-overlay .club-bar{bottom:calc(var(--bar) + 2.8vh)}
+ #pet-overlay .club-topic{bottom:calc(var(--bar) + 2.8vh + 48px)}
+ #pet-overlay .club-panel[data-job=tricks]{padding:.46em 1.1em .7em}
+ #pet-overlay .club-line{font-size:12px;max-width:44vw}
+}
+@media(max-width:740px){
+ #pet-overlay .club-choice{max-width:min(84vw,28em)}
+ #pet-overlay .club-choice>div{gap:.29em}
+ #pet-overlay .club-choice>div button{padding:.57em .86em}
+ #pet-overlay .club-panel{font-size:12px;width:max-content;max-width:92.8vw}
+ #pet-overlay .club-panel[data-job=tricks]{max-width:89vw}
+ #pet-overlay .club-line{max-width:min(87vw,26em)}
+ #pet-overlay .club-news{max-width:92vw;font-size:11px}
+ #pet-overlay .club-panel button{font-size:12px;padding:.43em .8em}
+ #pet-overlay .club-panel .club-stops{gap:.6em;flex-wrap:wrap}
+ .club-stops li+li:before{display:none}
+ .club-wheels>div{font-size:10px}
+ #pet-overlay .pet-title p{display:none}
+ #pet-overlay .club-bar .pet-icon{width:33px}
+ #pet-overlay .club-bar button{padding:0 .65em}
+}
+@media(max-width:740px) and (max-aspect-ratio:5/4){
+ #pet-overlay .club-bar{left:3.6vw;bottom:calc(var(--bar) + 3.3vh);transform:none;font-size:12px}
+ #pet-overlay .club-topic{bottom:calc(var(--bar) + 3.3vh + 51px)}
+ #pet-overlay[data-scene=home] .pet-title{bottom:calc(var(--bar) + 5vh + 47px)}
+ #pet-overlay:has(.club-topic:not([hidden])) .pet-title{visibility:hidden}
+ #pet-overlay .pet-route{top:19.4vh}
+ #pet-overlay .pet-route .trip-plan{line-height:1.73}
+ #pet-overlay .pet-route .pet-ops{margin-top:.27em}
+ #pet-overlay[data-scene=home] .pet-talk{bottom:calc(var(--bar) + 3.3vh)}
+ #pet-overlay.club-working .club-panel,#pet-overlay .club-panel[data-job=tricks]{bottom:calc(var(--bar) + 3.4vh + 48px);max-width:92.8vw;padding:1em}
+ #pet-overlay .club-stops{font-size:11.6px}
+ #pet-overlay .club-panel[data-job=food] .club-switch{gap:.22em}
+ #pet-overlay .club-panel[data-job=food] .club-switch button{padding:0 .78em}
+}
+@media(max-width:700px) and (min-aspect-ratio:1.26){
+ #pet-overlay .club-bar{bottom:calc(var(--bar) + 2.8vh)}
+ #pet-overlay .club-panel{max-width:73vw!important;font-size:10px}
+ #pet-overlay .club-panel button{font-size:10px;padding:.42em .68em;min-height:27px}
+ #pet-overlay .club-panel .club-stops{font-size:10px;gap:.44em}
+}
+@media(max-width:390px){
+ #pet-overlay .club-bar{font-size:11.3px}
+ #pet-overlay .club-bar button{padding:0 .49em}
+ #pet-overlay .club-bar .pet-icon{width:31px}
+ #pet-overlay .club-panel button{font-size:11px}
+ #pet-overlay .club-line{font-size:13px}
+}

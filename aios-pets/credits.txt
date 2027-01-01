@@ -1,0 +1,69 @@
+PetOS · Riverside B
+Riverside B3 preserves the original cast, adds 89 retuned takes and 17 new Milo performances generated with OpenAI Sound and mixed locally. The optional recording importer stores user-supplied dialogue in the local browser.
+Riverside B2 adds four original commute tracks and 58 additional local Mandarin dialogue clips made with OpenAI Sound. The project also uses hand-authored captions and rig animation. The local preview can request China News Service public RSS headlines. Date-limited stories link to Beijing Daily, China News Service and Heilongjiang culture and tourism. The offline file makes no background news requests.
+This local interaction study reuses the PHAROS R13 Model 3, Launcher, Dock, control views and original instrumental score. The character meshes, animation data and Mandarin performances are from the PetOS project. The Riverside skies are generated environment textures. Additional Mandarin voice clips were created with OpenAI Sound. Speech recognition is optional and runs on the Windows host using sherpa-onnx with the streaming Mandarin Zipformer model. The optional recognizer and model are installed separately. See the project README for sources and licenses.
+Charging, maps, traffic and driver assistance are simulated. This study does not communicate with a vehicle.
+
+PHAROS R13 · AI Spatial Camera
+The interactive vehicle and the portfolio cover use a web adaptation of a supplied 2024 Model 3 asset. The web mesh, trim, materials, ambient visibility, lighting, animation and camera work are specific to this demo. It is an independent visualization. Vehicle assets are not offered under the software licenses below.
+First Light uses an English voice performance generated with OpenAI Sound (VoiceCaster). The remaining narration uses Kokoro-82M-v1.1-zh via sherpa-onnx. The tour plays a synchronized mix of the project’s instrumental tracks and narration. The salt flat sky and horizon use generated textures.
+
+The Borealis launcher is an artistic interpretation of Jökulsárlón. It combines generated landscape textures, procedural terrain, real-time ice reflections and a moving aurora. Auto uses the visitor's local time of day.
+
+Earlier vehicle viewer and home-page particle sculpture
+{
+  "author": "RBLXSupercars (https://sketchfab.com/RBLXSupercars)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0",
+  "title": "2024 Tesla Model 3"
+}
+Adapted in the browser with separate HDR light probes, offline geometry visibility baking, material changes, simulated suspension and camera movement. The battery pack and charger are illustrative.
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+meshoptimizer MIT Copyright (C) 2016-2024 Arseny Kapoulkine. Same MIT permission and warranty terms as Three.js above.
+fflate · Copyright (c) 2020 Arjun Barrett. MIT license, same permission and warranty terms as Three.js above.
+
+Launcher app icons
+App Store artwork and names belong to their respective owners. The icons identify shortcuts to the corresponding web apps and do not imply endorsement.
+Google Maps — Google LLC · https://apps.apple.com/us/app/google-maps/id585027354
+YouTube — Google LLC · https://apps.apple.com/us/app/youtube/id544007664
+TikTok - Videos, Shop & LIVE — TIKTOK PTE. LTD. · https://apps.apple.com/us/app/tiktok-videos-shop-live/id835599320
+Discord - Talk, Play, Hang Out — Discord Inc. · https://apps.apple.com/us/app/discord-talk-play-hang-out/id985746746
+Spotify: Music and Podcasts — Spotify · https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580
+Gmail - Email by Google — Google LLC · https://apps.apple.com/us/app/gmail-email-by-google/id422689480

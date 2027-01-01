@@ -19,6 +19,9 @@ for (const element of document.querySelectorAll('[aria-label],[title],[placehold
 }
 function apply() {
   document.documentElement.lang = english ? 'en' : 'zh-CN';
+  for(const link of document.querySelectorAll('a.brand, a.ph-home')){
+    link.href = '../../../?lang=' + (english ? 'en' : 'zh');
+  }
   document.title = tr('第五大道 · Pharos 场景实验室');
   for (const {node,key,original} of entries) if (node.isConnected) node.data = original.replace(key,tr(key));
   for (const {element,attr,key} of attributes) element.setAttribute(attr,tr(key));

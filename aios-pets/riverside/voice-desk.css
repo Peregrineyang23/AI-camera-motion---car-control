@@ -1,0 +1,106 @@
+/* The launcher owns its header and dock. Voice controls only open while parked. */
+#pet-overlay .pet-bubble button.p-tune{color:var(--tint);background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1f;margin-left:.7em;padding:.35em .73em;min-height:2.15em;font-size:.89em}
+#pet-overlay .pet-bubble button.p-tune:hover{background:#ffffff22}
+#pet-overlay .club-topic button.p-voices{background:#bcddff1a;color:#d7edff;width:100%;margin-top:.28em}
+#pet-overlay .club-topic{max-height:calc(88dvh - var(--bar) - 76px);overflow-y:auto;scrollbar-width:thin}
+#pet-overlay.voice-editing :is(.pet-talk,.pet-title,.club-bar,.pet-invite){visibility:hidden}
+#pet-overlay .voice-desk{
+ --panel:#101c2c;--fg:#f8fbff;--quiet:#c0cad9;--hair:#f2fbff20;
+ box-sizing:border-box;position:fixed;inset:0 4vw 0 auto;margin:auto 0;
+ width:min(30em,94vw);height:fit-content;max-height:calc(100dvh - max(30px,6.4vh));max-width:none;
+ padding:1.45em 1.55em 1.4em;pointer-events:auto;color:var(--fg);border:1px solid #f7ffff36;
+ background:linear-gradient(150deg,color-mix(in srgb,var(--actor) 9%,#192839e8) 0%,#101b30ed 47%,#0e1829f8);
+ box-shadow:0 20px 90px #040d2047,inset 0 1px 0 #ffffff12;border-radius:1.8em;backdrop-filter:blur(31px) saturate(129%);
+ font:inherit;font-size:clamp(14px,min(1.165vw,2.035vh),22px);line-height:1.46;letter-spacing:0;overflow-y:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#8093a763 transparent;color-scheme:dark;outline:none;touch-action:pan-y
+}
+#pet-overlay .voice-desk::backdrop{background:linear-gradient(90deg,#02091a1a,#02091a40 57%,#05091680);pointer-events:auto}
+#pet-overlay .voice-desk :is(p,h2){margin:0;color:inherit;padding:0}
+#pet-overlay .voice-desk h2{font-size:1.41em;letter-spacing:.018em;font-weight:620;line-height:1.35}
+#pet-overlay .voice-desk button{font:inherit;font-weight:510;padding:.59em .94em;box-shadow:none;border:0;letter-spacing:0;min-height:2.7em;outline-offset:2px}
+#pet-overlay .voice-desk :is(button,a,input):focus-visible{outline:2px solid var(--actor)}
+#pet-overlay .voice-desk :is(.vd-heading,.vd-head,.vd-tabs,.vd-modes,.vd-pick,.vd-sub,.vd-bottom,.vd-source>div){display:flex;align-items:center;justify-content:space-between;gap:.5em}
+#pet-overlay .voice-desk [data-v=close]{padding:0;background:#ffffff0d;width:2.45em;min-height:2.45em;aspect-ratio:1}
+#pet-overlay .voice-desk .vd-tabs{margin:.78em 0 .55em;border-bottom:1px solid var(--hair);gap:0}
+#pet-overlay .voice-desk .vd-tabs button{position:relative;flex:1;padding:.46em .2em .83em;background:none;border-radius:.5em;font-size:1em;color:var(--quiet)}
+#pet-overlay .voice-desk .vd-tabs i{width:.48em;height:.48em;background:var(--role);border-radius:50%;opacity:.72}
+#pet-overlay .voice-desk .vd-tabs [aria-pressed=true]{color:var(--actor);font-weight:650}
+#pet-overlay .voice-desk .vd-tabs [aria-pressed=true]::after{content:'';position:absolute;inset:auto 16% -1px;height:2px;background:var(--actor);border-radius:2px}
+#pet-overlay .voice-desk .vd-tabs [aria-pressed=true] i{box-shadow:0 0 .55em var(--actor);opacity:1}
+#pet-overlay .voice-desk .vd-persona{color:var(--quiet);font-size:.88em}
+#pet-overlay .voice-desk .vd-playlist{margin:.95em 0 1.08em;padding:.99em 1em .93em;border-radius:1.12em;background:linear-gradient(110deg,color-mix(in srgb,var(--actor) 11%,#0b1423a8),#070d183d);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--actor) 16%,transparent)}
+#pet-overlay .voice-desk .vd-head{gap:.89em}
+#pet-overlay .voice-desk .vd-reading{position:relative;display:flex;align-items:center;justify-content:space-between;gap:.75em;margin-top:.7em;border-radius:.35em}
+#pet-overlay .voice-desk .vd-phrase{font-size:1.06em;font-weight:530;line-height:1.6;text-wrap:pretty}
+#pet-overlay .voice-desk .vd-reading:has(select:enabled)::after{content:'';width:.43em;height:.43em;margin-right:.37em;flex:none;transform:rotate(45deg);border:solid var(--quiet);border-width:0 1.6px 1.6px 0}
+#pet-overlay .voice-desk .vd-reading:has(select:focus-visible){outline:2px solid var(--actor);outline-offset:3px}
+#pet-overlay .voice-desk .vd-reading select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit;background:#121e32;color:white}
+#pet-overlay .voice-desk [data-v=play]{padding:0;aspect-ratio:1;min-height:2.8em;width:2.8em;background:var(--actor);color:#152736;flex:none}
+#pet-overlay .voice-desk [data-v=play] svg{width:1.4em;height:1.4em}
+#pet-overlay .voice-desk [data-v=next]{background:transparent;color:var(--quiet);padding:0 .17em;font-size:.88em}
+#pet-overlay .voice-desk .vd-bars{flex:1;height:2.25em;display:flex;align-items:center;justify-content:space-between;--play:0%;mask-image:linear-gradient(90deg,#000 var(--play),#0007 var(--play))}
+#pet-overlay .voice-desk .vd-bars i{width:1.04%;min-height:2px;border-radius:5px;background:var(--actor)}
+#pet-overlay .voice-desk .vd-kind{font-size:.85em;color:var(--quiet)}
+#pet-overlay .voice-desk strong{font-weight:540}
+#pet-overlay .voice-desk .vd-modes{margin:.52em 0 .73em;padding:.27em;background:#06101c80;border-radius:.93em;gap:.18em}
+#pet-overlay .voice-desk .vd-modes button{flex:1;border-radius:.74em;padding:.44em .3em;background:none;color:#dae3ed;font-size:.95em}
+#pet-overlay .voice-desk .vd-modes [aria-pressed=true]{background:color-mix(in srgb,var(--actor) 18%,#192539);color:var(--actor);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--actor) 32%,transparent)}
+#pet-overlay .voice-desk .vd-dial{display:grid;grid-template-columns:3.35em 1fr 4.8em;align-items:center;gap:.8em;min-height:3em;line-height:1.3;cursor:pointer}
+#pet-overlay .voice-desk output{font-variant-numeric:tabular-nums;text-align:right;color:var(--actor);font-weight:590;font-size:.94em;white-space:nowrap}
+#pet-overlay .voice-desk input[type=range]{accent-color:var(--actor);cursor:pointer;width:100%;min-width:0;margin:0;border:0;padding:0;appearance:none;height:2em;background:transparent;touch-action:none;outline-offset:2px}
+#pet-overlay .voice-desk input[type=range]::-webkit-slider-runnable-track{height:.32em;border-radius:2em;background:linear-gradient(90deg,var(--actor) var(--played),#f3fafc36 var(--played))}
+#pet-overlay .voice-desk input[type=range]::-webkit-slider-thumb{appearance:none;border:1px solid #f6ffff99;width:1.24em;height:1.24em;border-radius:50%;margin-top:-.46em;background:#fff;box-shadow:0 1px 5px #07121fa9}
+#pet-overlay .voice-desk .vd-sub{margin:.25em 0 .46em}
+#pet-overlay .voice-desk :is(.vd-sub button,[data-v=original]){background:none;color:var(--quiet);padding:.53em .11em;font-size:.88em}
+#pet-overlay .voice-desk .vd-bottom{border-top:1px solid var(--hair);padding-top:1em}
+#pet-overlay .voice-desk .vd-bottom [data-v=apply]{background:var(--actor);font-size:1em;font-weight:620;min-width:8.1em;color:#122334}
+#pet-overlay .voice-desk .vd-source{border-radius:1em;background:#ffffff09;padding:.9em .98em;font-size:.86em;color:var(--quiet);margin-bottom:.81em;overflow-wrap:anywhere;line-height:1.63}
+#pet-overlay .voice-desk .vd-source>div{margin-top:.78em;justify-content:flex-start;flex-wrap:wrap}
+#pet-overlay .voice-desk .vd-source button{padding:.5em .95em;background:#ffffff12}
+#pet-overlay .voice-desk .vd-source [data-v=load]{color:var(--actor)}
+#pet-overlay .voice-desk .vd-source [data-v=forget]{color:#ffb7b8}
+#pet-overlay .voice-desk .vd-status:not(:empty){color:var(--actor);font-size:.87em;margin-bottom:.6em}
+#pet-overlay .voice-desk button:enabled:hover{filter:brightness(1.13);box-shadow:inset 0 0 0 1px #e3fcff4d}
+@media(max-width:1000px){
+ #pet-overlay .voice-desk{inset:0;margin:auto;max-height:94dvh}
+ #pet-overlay .voice-desk::backdrop{background:#07102070;backdrop-filter:blur(5px)}
+}
+@media(min-width:760px) and (min-height:535px){
+ #pet-overlay dialog.voice-desk{inset:0 3.4vw 2.45vh auto;margin:auto 0;max-width:49vw;max-height:82dvh}
+ #pet-overlay dialog.voice-desk::backdrop{backdrop-filter:none;background:linear-gradient(90deg,transparent 37%,#0711225c)}
+}
+@media(max-width:759px) and (min-height:780px){
+ #pet-overlay dialog.voice-desk{inset:auto 0 1.6vh;margin:0 auto;max-height:68.4dvh;font-size:14px}
+ #pet-overlay dialog.voice-desk::backdrop{backdrop-filter:none;background:linear-gradient(0deg,#09162b8c 49%,transparent 77%)}
+}
+@media(max-width:485px),(max-height:700px){
+ #pet-overlay .voice-desk{padding:1.17em 1.12em;max-height:96dvh;font-size:14px}
+ #pet-overlay .voice-desk .vd-tabs{margin:.65em 0 .52em}
+ #pet-overlay .voice-desk .vd-playlist{margin:.6em 0 .67em;padding:.78em .8em}
+ #pet-overlay .voice-desk .vd-dial{min-height:2.85em;gap:.42em}
+ #pet-overlay .voice-desk .vd-bottom{padding-top:.72em}
+ #pet-overlay .voice-desk .vd-modes{margin-bottom:.45em}
+}
+@media(min-width:760px) and (min-height:535px) and (max-height:644px){
+ #pet-overlay dialog.voice-desk{padding:.8em 1.1em}
+ #pet-overlay .voice-desk .vd-tabs{margin:.22em 0 .32em}
+ #pet-overlay .voice-desk .vd-playlist{margin:.28em 0 .41em;padding:.44em .7em}
+ #pet-overlay .voice-desk .vd-reading{margin-top:.23em}
+ #pet-overlay .voice-desk .vd-dial{min-height:2.47em}
+ #pet-overlay .voice-desk .vd-sub{margin:.08em 0}
+ #pet-overlay .voice-desk .vd-bottom{padding-top:.4em}
+ #pet-overlay .voice-desk .vd-modes{margin:.27em 0}
+}
+@media(max-height:530px) and (min-width:630px){
+ #pet-overlay dialog.voice-desk[open]{display:grid;width:min(94vw,58em);padding-block:.52em;grid-template-columns:1fr 1fr;column-gap:1.5em;align-content:safe center;align-items:center;grid-template-rows:auto auto auto auto auto auto auto auto auto}
+ #pet-overlay .voice-desk .vd-heading{grid-column:1 / -1;grid-row:1}
+ #pet-overlay .voice-desk .vd-tabs{grid-row:2 / span 2;grid-column:1}
+ #pet-overlay .voice-desk .vd-persona{grid-row:4;grid-column:1}
+ #pet-overlay .voice-desk .vd-playlist{grid-row:5 / span 3;grid-column:1}
+ #pet-overlay .voice-desk .vd-pick{grid-row:2;grid-column:2}
+ #pet-overlay .voice-desk .vd-modes{grid-row:3;grid-column:2}
+ #pet-overlay .voice-desk .vd-dial{grid-column:2}
+ #pet-overlay .voice-desk .vd-sub{grid-column:2}
+ #pet-overlay .voice-desk :is(.vd-source,.vd-status,.vd-bottom){grid-column:1 / -1}
+ #pet-overlay dialog.voice-desk[open]:has(.vd-source:not([hidden])){align-content:start}
+}

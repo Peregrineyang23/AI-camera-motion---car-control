@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#030b14">
-<meta name="description" content="Pharos · SARART interactive portfolio. Explore AI Spatial Camera, Fifth Avenue 4DGS, RealityView Live, AIOS Pets and Anchor17, a parking lot defense game.">
+<meta name="description" content="Pharos · SARART interactive portfolio. Explore AI Spatial Camera, Fifth Avenue 4DGS, RealityView Live, PetOS Riverside and Anchor17, a parking lot defense game.">
 <title>PHAROS — SARART</title>
 <script>
   const params=new URLSearchParams(location.search);
@@ -15,8 +15,12 @@
 </script>
 <link rel="preload" href="./guardian.bin?v=motion-1" as="fetch" crossorigin>
 <link rel="preload" href="./sedan.bin?v=motion-1" as="fetch" crossorigin>
+<link rel="preload" href="./sculptures.js?v=scan-1" as="script">
+<link rel="preload" href="./tide.js?v=scan-1" as="script">
+<link rel="preload" href="./beacon.js?v=harbor-1" as="script">
 <link rel="icon" href="./pharos.svg">
-<link rel="stylesheet" href="./pharos.css?v=voyage-2">
+<link rel="stylesheet" href="./pharos.css?v=harbor-1">
+<script src="./visitor.js?v=433539cb" defer></script>
 </head>
 <body>
 <div class="frame">
@@ -55,7 +59,7 @@
         </div>
       </div>
       <div class="entries" id="works-list">
-        <a class="project has-preview" id="anchor17" href="https://peregrineyang23.github.io/anchor17-play/" target="_blank" rel="noopener noreferrer">
+        <a class="project has-preview" id="anchor17" href="./anchor17/" target="_blank" rel="noopener noreferrer">
           <div class="thumb">
             <img src="./anchor17-en.webp?v=orbit-a25f715" data-src-zh="./anchor17-zh.webp?v=orbit-a25f715" alt="" width="640" height="400">
             <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./anchor17-en.mp4?v=orbit-a25f715" data-src-zh="./anchor17-zh.mp4?v=orbit-a25f715"></video>
@@ -89,16 +93,34 @@
         </a>
         <a class="project has-preview" id="pets-project" href="./aios-pets/">
           <div class="thumb">
-            <img src="./aios.jpg?v=0fce18a" alt="" width="800" height="500">
-            <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./aios.mp4?v=0fce18a"></video>
+            <img src="./aios.jpg?v=riverside-d5c5b534" loading="lazy" fetchpriority="low" alt="" width="800" height="500">
+            <video aria-hidden="true" tabindex="-1" muted loop playsinline preload="none" disablepictureinpicture data-src="./aios.mp4?v=riverside-25b0bafa"></video>
           </div>
-          <div><span class="category">04 <i></i> AGENTS</span><h2 data-zh="AIOS 座舱伙伴">AIOS Pets</h2></div>
+          <div><span class="category">04 <i></i> RIVERSIDE</span><h2 data-zh="PetOS · 江岸夜滑">PetOS · Riverside</h2></div>
           <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15"/></svg></span>
         </a>
       </div>
     </nav>
   </main>
+  <footer class="site-foot">
+    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备2026094901号-1</a>
+    <button id="privacy" type="button" aria-haspopup="dialog" aria-controls="privacy-panel" hidden>Privacy &amp; analytics</button>
+  </footer>
 </div>
+<dialog id="privacy-panel" aria-labelledby="privacy-title">
+  <div class="privacy-heading">
+    <h2 id="privacy-title" data-zh="隐私与访问统计">Privacy &amp; analytics</h2>
+    <button type="button" id="visit-close" data-zh="关闭" autofocus>Close</button>
+  </div>
+  <p id="privacy-state" role="status"></p>
+  <p data-zh="访问统计默认关闭。你同意后，本站自建的 Matomo 会统计访问次数、回访频率、访问时间、浏览的作品和首页卡片点击。">Analytics are off by default. With your permission, our self-hosted Matomo counts visits, return visits, visit times, pages viewed and project card clicks.</p>
+  <p data-zh="本浏览器会保存一个随机编号，有效期为 90 天。IP 地址经脱敏后才写入统计。我们不发送查询参数、指令内容或游戏记录。">A random ID stays in this browser for 90 days. IP addresses are masked before storage. The site excludes URL parameters, commands and game data from analytics.</p>
+  <p data-zh="拒绝不影响使用。你可随时在首页底部撤回同意，删除本机统计编号并停止后续统计。">All features work with analytics off. Withdraw consent here at any time to remove the ID and stop future tracking.</p>
+  <div class="privacy-choices">
+    <button type="button" id="visit-off">Keep off</button>
+    <button type="button" id="visit-on" data-zh="同意统计">Allow analytics</button>
+  </div>
+</dialog>
 <script src="./sculptures.js?v=scan-1"></script>
 <script src="./wind.js?v=tilt1"></script>
 <script src="./wordmark.js?v=wind1"></script>
@@ -107,6 +129,6 @@
 <script src="./kinetic.js?v=coast1"></script>
 <script src="./optics.js?v=scan-1"></script>
 <script src="./lantern.js?v=mist-1"></script>
-<script src="./beacon.js?v=scan-1"></script>
+<script src="./beacon.js?v=harbor-1"></script>
 <script src="./camera-card.js?v=voyage-2"></script>
 </body></html>

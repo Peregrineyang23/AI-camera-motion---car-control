@@ -234,6 +234,8 @@ if(!location.hash||location.hash==='#launcher'){
 
   function refresh(){
     doc.lang=locale==='en'?'en':'zh-CN';
+    const lobby=document.querySelector('a.ph-home');
+    if(lobby)lobby.href='../?lang='+locale;
     const button=document.getElementById('site-language');
     if(button){
       button.textContent=locale==='en'?'ZH':'EN';
@@ -629,6 +631,7 @@ html.on-lake:not(.lake-motion):not(.lake-travel):not(:has(#lake-trip)) body:not(
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important
 }
 </style>
+<script src="../visitor.js?v=433539cb" defer></script>
 </head>
 <body>
 <div id="app" data-first-light="C" class="booting" data-mode="sport">
@@ -701,7 +704,7 @@ html.on-lake:not(.lake-motion):not(.lake-travel):not(:has(#lake-trip)) body:not(
         const page=location.protocol==='file:'?window.__spatial?.state().page:location.hash.slice(1);
         url.searchParams.set('from',page||'drive');
       }
-      if(new URL(location.href).searchParams.has('lang'))url.searchParams.set('lang',window.pharosLanguage.code);
+      url.searchParams.set('lang',window.pharosLanguage.code);
       location.assign(url.href);
     },holdMs);
   }

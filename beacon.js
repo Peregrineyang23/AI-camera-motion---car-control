@@ -16,7 +16,7 @@ function locale(en){
   lang.setAttribute('aria-label',en?'切换到中文':'Switch to English');
   $('#work').setAttribute('aria-label',en?'Selected works':'精选作品');
   $('#nyc').href='./nyc-4dgs-preview/?lang='+(en?'en':'zh');
-  if(requested)for(const card of document.querySelectorAll('.project:not(#nyc)')){
+  for(const card of document.querySelectorAll('.project:not(#nyc)')){
     const href=card.getAttribute('href');
     if(!href.startsWith('./'))continue;
     const url=new URL(href,location.href);
@@ -43,7 +43,7 @@ lang.onclick=()=>{
     localStorage.setItem('pharos-site-language',choice);
     localStorage.setItem('pharos-preview-language',choice);
   }catch{}
-  if(requested){
+  {
     const page=new URL(location.href);page.searchParams.set('lang',choice);
     history.replaceState(history.state,'',page);
   }
@@ -1455,7 +1455,7 @@ art.addEventListener('wheel',e=>{
   zoomTo(target.zoom*exp(-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?H:1)*.00135,-.42,.42)),x,y,flight?null:pick(x,y));
 },{passive:false});
 window.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||document.getElementById('privacy-panel')?.open)return;
   if((e.key==='Enter'||e.key===' ')&&e.target===art)transform();
   else if(e.key==='Escape'||e.key==='Home'){
     endTour();
