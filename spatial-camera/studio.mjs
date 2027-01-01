@@ -1,6 +1,6 @@
 import * as T from './vendor.mjs?v=r13a';
 import {settingsClient} from './preferences.mjs?v=paint1';
-import {vehicleAssets} from './assets.mjs?v=cloud1';
+import {vehicleAssets} from './assets.mjs?v=stream2';
 
 function remap(dest,source,spans){
   const src=new DataView(source.buffer,source.byteOffset,source.byteLength);
@@ -212,6 +212,8 @@ export function lightVehicle(renderer,scene,model,bytes,opened=null){
    blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
  let cursor=0;
  const mats=new Set();
+ let hoodFinish;
+ model.traverse(o=>{if(o.material?.name==='Crest')hoodFinish=o.material});
  model.traverse(o=>{
    if(!o.isMesh)return;
    const g=o.geometry,end=cursor+2*g.attributes.position.count;
@@ -220,6 +222,11 @@ export function lightVehicle(renderer,scene,model,bytes,opened=null){
    cursor=end;
    for(const m of [o.material].flat())if(!mats.has(m)&&m.isMeshStandardMaterial){
      mats.add(m);
+     if(m.name==='Lettering'&&hoodFinish){
+       m.color.copy(hoodFinish.color);
+       m.metalness=hoodFinish.metalness;m.roughness=hoodFinish.roughness;
+       m.envMapIntensity=hoodFinish.envMapIntensity;
+     }
      finishSurface(m,uniforms);
    }
  });
@@ -436,11 +443,11 @@ function finishSurface(m,uniforms){
  if(!(n==='MirrorGlass'||glass||paint||lamp||wheel||badge||moulding))return;
  if(n==='Cover')m.userData.guide={value:new T.Vector2()};
  const compile=m.onBeforeCompile,key=m.customProgramCacheKey;
- m.customProgramCacheKey=()=>key.call(m)+'-r12-'+(paint?'base':n);
+ m.customProgramCacheKey=()=>key.call(m)+'-r12-'+(badge?'silver21':paint?'base':n);
  m.onBeforeCompile=s=>{
   compile(s);
   if(!s.fragmentShader.includes('radianceAt('))throw Error('Missing reflection path '+n);
-  if(glass||lamp||wheel||n==='Crest'){
+  if(glass||lamp||wheel||badge){
     s.vertexShader='varying vec3 opticP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nopticP=position;');
     s.fragmentShader='varying vec3 opticP;\n'+s.fragmentShader;
   }
@@ -725,25 +732,7 @@ function finishSurface(m,uniforms){
      `}
    `;
   }else if(badge){
-   code+=`
-    // Subtle crown of the polished metal catches a continuous ribbon reflection.
-    ${n==='Crest'?`vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);
-    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);
-    parallaxR=normalize(parallaxR+curve);`:''}
-    vec3 env=radianceAt(parallaxR,${badge?'.208':n==='Rim'?'.225':n==='Rotor'?'.39':'.245'}).rgb;
-    vec3 metal=env*env/(.78+env);
-    float polish=${badge?'1.':n==='HubMark'?'.85':n==='Rim'?'1.32':n==='Rotor'?'.108':'.019'};
-    float visibility=${badge?'1.':'mix(.13,1.,diffuseAO)*mix(.61,1.,overhead)'};
-    float edge=pow(1.-nv,3.);
-    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*metal*(.415+.42*edge)*polish;
-    alloy+=vec3(.012,.015,.02)*polish*(.5+.5*N.z);
-    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*polish*.27;
-    alloy+=${badge?'vec3(.02,.023,.028)':'vec3(.001,.002,.003)'};
-    ${n==='Crest'?`float crown=dot(parallaxR,normalize(vec3(.25,.82,.516)));
-    float glint=exp(-pow(abs((crown-.427)*10.4),2.));
-    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;`:''}
-    outgoingLight=alloy*visibility*studioEV;
-   `;
+   code+="// R13. Shared brushed silver, measured in the face of each stamped mark.\n    // The hood T is 80 mm wide, the two trunk rows 397 and 161 mm. Orient\n    // the reflection card into each local frame before the common polish.\n    vec3 cardRay=parallaxR;\n    vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);\n    float plateHeight=.89;\n    bool rear=opticP.x<0.;\n    if(rear){\n       // The compact body uses the original GLB frame. The parts-ready\n       // geometry in the inspector is relative to the R13 trunk hinge\n       // (-1.668, 0, 1.121). Restore its stamped Z before fitting the face.\n       // Neither mount changes Y, so spacing identifies the row even open.\n       float stampZ=opticP.z+(opticP.z<0.?1.121:0.);\n       bool lower=opticP.y<-.266;\n       float u=lower?(opticP.y+.41228)/.0807:(opticP.y+.00104)/.19832;\n       float v=lower?(stampZ-.6942+.0012*u)/.0046:(stampZ-.90551)/.00903;\n       // The decklid is bowed laterally. The lower letters also wrap\n       // around the corner. Separate the fitted carrier from the little\n       // bevels, which should keep their own glints and dark edges.\n       vec2 yz=lower?vec2(.586*opticP.y,.169):vec2(.628*opticP.y,.259+.038*u*u);\n       plateHeight=yz.y;\n       vec3 plate=vec3(-sqrt(max(.01,1.-dot(yz,yz))),yz);\n       vec3 onAxis=reflect(vec3(1.,0.,0.),plate);\n       vec3 delta=R-onAxis;\n       float bevel=1.-smoothstep(.51,.956,dot(N,plate));\n       cardRay=vec3(-.16+.46*delta.z,.108-.139*delta.y,.998+.070*delta.z);\n       cardRay=mix(cardRay,vec3(-parallaxR.x,-parallaxR.y,parallaxR.z),bevel);\n       face=vec2(-.355*u+.265*v,27.475+.73*v);\n    }\n    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);\n    vec3 polished=normalize(cardRay+curve);\n    vec3 probeRay=rear?normalize(parallaxR+vec3(0.,-curve.y,-.032*(face.y-27.475))):polished;\n    vec3 faceEnv=radianceAt(probeRay,.208).rgb;\n    vec3 ingot=faceEnv*faceEnv/(.78+faceEnv);\n    float edge=pow(1.-nv,3.);\n    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*ingot*(.415+.42*edge);\n    alloy+=vec3(.012,.015,.02)*(.5+.5*N.z);\n    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*.27;\n    alloy+=vec3(.02,.023,.028);\n    float crown=dot(polished,normalize(vec3(.25,.82,.516)));\n    float glint=exp(-pow(abs((crown-.427)*10.4),2.));\n    // A vertical mounting sees a narrower slice of the sky. Let the\n    // reflected radiance colour the key, without painting a white decal.\n    float grazing=1.-smoothstep(.13,.86,plateHeight);\n    float daylight=dot(faceEnv,vec3(.21,.72,.07));\n    glint*=mix(1.,(.44+.46*smoothstep(.018,.74,daylight))*(1.-.65*0.),grazing);\n    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;\n    outgoingLight=alloy*studioEV;\n";
   }else if(lamp){
    if(n==='Cover'||n==='Optic')code+=`
     // Fresnel, PMREM and directional HDR follow the same camera ray as glazing.

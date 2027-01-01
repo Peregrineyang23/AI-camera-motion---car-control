@@ -2,7 +2,128 @@ PHAROS R13 · AI Spatial Camera
 The interactive vehicle and the portfolio cover use a web adaptation of a supplied 2024 Model 3 asset. The web mesh, trim, materials, ambient visibility, lighting, animation and camera work are specific to this demo. It is an independent visualization. Vehicle assets are not offered under the software licenses below.
 First Light uses an English voice performance generated with OpenAI Sound (VoiceCaster). The remaining narration uses Kokoro-82M-v1.1-zh via sherpa-onnx. The tour plays a synchronized mix of the project’s instrumental tracks and narration. The salt flat sky and horizon use generated textures.
 
-The Borealis launcher is an artistic interpretation of Jökulsárlón. It combines generated landscape textures, procedural terrain, real-time ice reflections and a moving aurora. Auto uses the visitor's local time of day.
+Borealis · Iceland · 冰岛
+
+The journey begins at Jökulsárlón. Journey light selects a lighting study for each stop. Auto uses the visitor's local time of day.
+The cinematic environments combine OpenAI-generated landscape art with location references and real-time geometry. The four walking and cycling characters use an OpenAI-generated skin and clothing texture on animated geometry. Their reflections are approximate, using the camera, surface normals and selected nearby meshes.
+The encounters and the airborne car are staged fiction. These views are not photographic 360° surveys.
+The map shows a sequence of places. It gives no directions or information about vehicle access.
+
+Each Google Earth link opens the listed WGS 84 coordinates. For photographs, the coordinates mark the photographer's viewpoint, which can be on a tower or on the water. For generated artwork, the coordinates mark the landmark that inspired the scene. The vehicle placement and virtual camera are artistic choices.
+
+The photographs come from Wikimedia Commons. We resized and re-encoded them as WebP images and thumbnails. The renderer projects them into each scene and adjusts framing, colour and lighting. The adaptations of the Vík í Mýrdal and Mælifell photographs, including thumbnails, carry the same ShareAlike licences as their respective originals.
+
+01  Jökulsárlón · 杰古沙龙冰湖
+Jökulsárlón glacier lagoon viewpoint · 64.05291° N  16.17802° W
+Landmark pin · https://mapcarta.com/N2078167018
+Google Earth · https://earth.google.com/web/search/64.05291%2C%20-16.17802
+Landscape · Original generated artwork inspired by this location
+
+02  Vík í Mýrdal · 维克小镇
+Vík í Mýrdal panorama facing Reynisfjall · 63.417046° N  18.999335° W
+Camera position · https://commons.wikimedia.org/wiki/File:V%C3%ADk_%C3%AD_M%C3%BDrdal_panorama.JPG
+Google Earth · https://earth.google.com/web/search/63.417046%2C%20-18.999335
+Photograph · Vík í Mýrdal panorama
+Credit · Óðinn
+Original and adapted photograph · CC BY-SA 2.5 Canada · https://creativecommons.org/licenses/by-sa/2.5/ca/
+
+03  Reynisfjara · 雷尼斯黑沙滩
+Reynisfjara black sand beach · 63.40292° N  19.04345056° W
+Landmark pin · https://www.south.is/en/place/reynisfjara-reynisfjall-og-reynisdrangar
+Google Earth · https://earth.google.com/web/search/63.40292%2C%20-19.04345056
+Landscape · Original generated artwork inspired by this location
+
+04  Skógafoss · 斯科加瀑布
+Skógafoss waterfall on the Skógá River · 63.5321° N  19.51129° W
+Landmark pin · https://mapcarta.com/17599444
+Google Earth · https://earth.google.com/web/search/63.5321%2C%20-19.51129
+Landscape · Original generated artwork inspired by this location
+
+05  Mælifell · 梅利费尔山黑沙原
+Mælifell black sand plain, camera position · 63.799177° N  18.954815° W
+Camera position · https://commons.wikimedia.org/wiki/File:20150901_ens.ch_5DM3_maelifell_147.jpg
+Google Earth · https://earth.google.com/web/search/63.799177%2C%20-18.954815
+Photograph · 20150901 ens.ch 5DM3 maelifell 147
+Credit · Peter Ens (PeterRYV) · Mælifell
+© ens.ch
+Original and adapted photograph · CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+
+06  Landmannalaugar · 兰德曼纳劳卡
+Landmannalaugar mountain hut · 63.99057° N  19.06134° W
+Landmark pin · https://mapcarta.com/W380414047
+Google Earth · https://earth.google.com/web/search/63.99057%2C%20-19.06134
+Landscape · Original generated artwork inspired by this location
+
+07  Þingvellir · 辛格韦德利裂谷
+Almannagjá rift cliff at Þingvellir · 64.25854° N  21.12471° W
+Landmark pin · https://mapcarta.com/N1817696543
+Google Earth · https://earth.google.com/web/search/64.25854%2C%20-21.12471
+Landscape · Original generated artwork inspired by this location
+
+08  Reykjavík · 雷克雅未克
+Reykjavík from Hallgrímskirkja tower · 64.141853° N  21.927099° W
+Camera position · https://commons.wikimedia.org/wiki/File:Iceland_-_Reykjavik_042_-_panorama_from_Hallgrimskirkja_cathedral_%286571025007%29.jpg
+Google Earth · https://earth.google.com/web/search/64.141853%2C%20-21.927099
+Photograph · Iceland - Reykjavik 042 - panorama from Hallgrimskirkja cathedral (6571025007)
+Credit · McKay Savage
+© McKay Savage
+Original and adapted photograph · CC BY 2.0 · https://creativecommons.org/licenses/by/2.0/
+
+09  Arnarstapi · 阿尔纳斯塔皮海拱
+Gatklettur sea arch at Arnarstapi · 64.765491° N  23.621123° W
+Landmark pin · https://showcaves.com/english/is/karst/Gatklettur.html
+Google Earth · https://earth.google.com/web/search/64.765491%2C%20-23.621123
+Landscape · Original generated artwork inspired by this location
+
+10  Kirkjufell · 教会山
+Kirkjufell summit near Grundarfjörður · 64.93995° N  23.30748° W
+Landmark pin · https://mapcarta.com/19176512
+Google Earth · https://earth.google.com/web/search/64.93995%2C%20-23.30748
+Landscape · Original generated artwork inspired by this location
+
+11  Húsavíkurhöfn · 胡萨维克港
+Húsavík harbour looking towards the quay · 66.044138° N  17.354777° W
+Camera position · https://commons.wikimedia.org/wiki/File:H%C3%BAsav%C3%ADk_Harbour_-_2013.08_-_panoramio.jpg
+Google Earth · https://earth.google.com/web/search/66.044138%2C%20-17.354777
+Photograph · Húsavík Harbour - 2013.08 - panoramio
+Credit · rheins
+Original and adapted photograph · CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+
+12  Hverir · 赫维尔地热荒原
+Hverir geothermal field, camera position · 65.639327° N  16.804078° W
+Camera position · https://commons.wikimedia.org/wiki/File:Hverar%C3%B6nd_-_Land_of_Brimstone_and_Fire_(40173479443).jpg
+Google Earth · https://earth.google.com/web/search/65.639327%2C%20-16.804078
+Photograph · Hverarönd - Land of Brimstone and Fire (40173479443)
+Credit · Bernd Thaller · Hverarönd – Land of Brimstone and Fire
+© Bernd Thaller · https://www.flickr.com/photos/bernd_thaller/
+Original and adapted photograph · CC BY 2.0 · https://creativecommons.org/licenses/by/2.0/
+
+Sound design · Sources for the Iceland journey
+
+The Iceland launcher adds three original instrumental scores generated with OpenAI Sound for PHAROS. A · Ice Light (soft piano), B · Fjord Echo (piano and cello), C · Moss Path (fingerpicked strings). Edited for looping, equalized and mixed separately from the directional outdoor sounds. The music and narration of the controls tour are independent.
+OpenAI Sound generated the stereo open-air and sheltered harbour beds, upland breeze, grass, breakers, fine rain, bicycle, mooring lines and individual rain, trail and pier footsteps. The rain also uses a filtered layer from Rain (1). The air layer uses filtered wind. The field recordings below come from different countries and illustrate the environments. Sources were excerpted, mixed, filtered, level-matched and encoded as stereo or mono MP3 with loop crossfades where applicable. Adapted recordings retain their respective licences.
+Wind in Swedish pine forest at 25 mps · W.carter · https://commons.wikimedia.org/wiki/File:Wind_in_Swedish_pine_forest_at_25_mps.ogg · CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Water fall · Benzband · https://commons.wikimedia.org/wiki/File:Water_fall.ogg · CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Public domain sources
+Gull 1 · avphillips / PDSounds 241 · https://commons.wikimedia.org/wiki/File:Gull_1.ogg
+Rain (1) · ezwa / PDSounds 682 · https://commons.wikimedia.org/wiki/File:Rain_(1).ogg
+Sheep bleating · earthcalling / PDSounds 341, Fæ & Dcoetzee · https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg
+Wiehern · Hü · https://commons.wikimedia.org/wiki/File:Wiehern.ogg
+Ear Spring · National Park Service / Jennifer Jerrett · https://www.nps.gov/yell/learn/photosmultimedia/sounds-earspring.htm
+
+Map and elevation data
+
+Made with Natural Earth · Public domain
+Iceland mainland outline simplified from Admin 0 Countries, 1:10m, version 5.1.1.
+https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/
+https://naturalearth.s3.amazonaws.com/5.1.1/10m_cultural/ne_10m_admin_0_countries.zip
+
+Mapcarta landmark data · © OpenStreetMap contributors · Open Database License
+https://www.openstreetmap.org/copyright
+
+Terrain and horizon profiles · Copernicus DEM GLO-30
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://registry.opendata.aws/copernicus-dem/
 
 Earlier vehicle viewer and home-page particle sculpture
 {

@@ -10,7 +10,7 @@ function weights(view){
  const sound=+(view==='sound'),ambient=+(view==='ambient');
  return [sound+ambient,sound,ambient,+(view==='assist')];
 }
-function cabinMaterials(model,u){
+export function cabinMaterials(model,u){
  const seen=new Set();
  model.traverse(o=>{
    if(!o.isMesh||!o.geometry.attributes.bakedAccess)return;
@@ -18,7 +18,7 @@ function cabinMaterials(model,u){
    if(seen.has(m))return;
    seen.add(m);
    const compile=m.onBeforeCompile,key=m.customProgramCacheKey();
-   m.customProgramCacheKey=()=>key+'-section13-'+n;
+   m.customProgramCacheKey=()=>key+'-section13-'+(n==='Lettering'?'Crest':n);
    m.onBeforeCompile=function(s,r){
      compile.call(this,s,r);
      Object.assign(s.uniforms,u);
@@ -202,5 +202,7 @@ export function experience(scene,model){
    const s=amount<.5?manual:cue;
    apply(w,s,t);
  }
- return {set,settle,tick,movie,scan:v=>{u.xray13.value=v},lightGain:()=>1-Math.max(report.cut||0,report.guide||0),info:()=>({...report,view})};
+ return {set,settle,tick,movie,outdoorPass(){
+    if(report.cut||report.guide)apply([0,0,0,0],defaults,report.clock)
+  },scan:v=>{u.xray13.value=v},lightGain:()=>1-Math.max(report.cut||0,report.guide||0),info:()=>({...report,view})};
 }

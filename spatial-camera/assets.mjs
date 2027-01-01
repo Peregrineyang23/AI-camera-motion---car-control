@@ -66,27 +66,40 @@ async function unpack(parts){
   const {gunzipSync}=await import('./vendor.mjs?v=r13a');
   return gunzipSync(new Uint8Array(await blob.arrayBuffer())).buffer;
 }
+// The four body segments form one gzip stream. Start unpacking it and
+// parsing the GLB while the independent studio irradiance file is in flight.
+let resolveBody,rejectBody;
+export const vehicleGeometry=new Promise((resolve,reject)=>{
+  resolveBody=resolve;rejectBody=reject;
+});
+vehicleGeometry.catch(()=>{}); // The caller may still be importing Three.
 async function load(){
-  // A bounded queue prevents the last files from timing out behind the others
-  // on a slow multiplexed connection.
-  const results=[];
-  let next=0,failed=false;
+  const bodyParts=files.length-1,body=[];
+  let next=0,count=0,failed=false,maps;
+  // Two slots, including range retries. Each successful part releases
+  // its slot immediately, irrespective of the order the requests finish.
   async function worker(){
     while(!failed&&next<files.length){
       const index=next++;
-      try{results[index]=await part(index)}
-      catch(error){failed=true;throw error}
+      try{
+        const bytes=await part(index);
+        if(index===bodyParts)maps=bytes;
+        else{
+          body[index]=bytes;
+          if(++count===bodyParts){
+            resolveBody(unpack(body));
+            body.length=0; // unpack has taken an immutable Blob snapshot.
+          }
+        }
+      }catch(error){failed=true;throw error}
     }
   }
   display('正在载入车辆');
-  const settled=await Promise.allSettled([worker(),worker()]);
-  if(failed)throw settled.find(r=>r.status==='rejected').reason;
-  const [model,maps]=await Promise.all([unpack(results.slice(0,4)),unpack([results[4]])]);
-  // Byte layout: baked vertex and body visibility, rotating wheels, Radiance RGBE.
-  return {model,occlusion:new Uint8Array(maps,0,906510),wheels:new Uint8Array(maps,906510,516096),
-          hdr:new Uint8Array(maps,1422606)};
+  await Promise.all([worker(),worker()]);
+  const [model,light]=await Promise.all([vehicleGeometry,unpack([maps])]);
+  return {model,occlusion:new Uint8Array(light,0,906510),wheels:new Uint8Array(light,906510,516096),
+          hdr:new Uint8Array(light,1422606)};
 }
-// Begin as the HTML is parsed, independently of the Three.js module graph.
 const pending=load();
-pending.catch(()=>{}); // initScene handles errors, even when the download finishes first.
+pending.catch(rejectBody);
 export function vehicleAssets(){return pending}

@@ -339,11 +339,296 @@ if(!location.hash||location.hash==='#launcher'){
 <meta name="theme-color" content="#111e31">
 <link rel="icon" href="../pharos.svg">
 <link rel="stylesheet" href="./style.css?v=comfortC1">
-<link rel="modulepreload" href="./app.mjs?v=alloy2" fetchpriority="high">
+<link rel="modulepreload" href="./app.mjs?v=trail26" fetchpriority="high">
+<link rel="modulepreload" href="./scene.mjs?v=trail26">
 <link rel="modulepreload" href="./panel.mjs?v=tour88">
 <link rel="modulepreload" href="./vendor.mjs?v=r13a">
-<script type="module" src="./assets.mjs?v=cloud1"></script>
+<script type="module" src="./assets.mjs?v=stream2"></script>
 
+<style id="iceland-timeline">#lake-overlay .lake-place{bottom:calc(var(--bar) + env(safe-area-inset-bottom) + clamp(10px,4.5vh,70px))}
+#lake-overlay .lake-place div{text-transform:uppercase;letter-spacing:.23em}
+#lake-overlay .lake-place div span{opacity:.54;margin-inline:.32em}
+#lake-overlay #lake-place{pointer-events:auto;font:inherit;letter-spacing:inherit;text-transform:inherit;text-shadow:inherit;background:none;min-height:0;gap:.38em}
+#lake-overlay #lake-place svg{width:.39em;height:.39em;flex:none;margin-inline-end:.20em;opacity:.94;transition:transform .2s ease-out}
+#lake-overlay #lake-place:hover svg{transform:translateX(.05em)}
+@media(prefers-reduced-motion:reduce){#lake-overlay #lake-place:hover svg{transform:none}}
+#lake-overlay #lake-place:disabled,.booting #lake-overlay #lake-place{pointer-events:none}
+#lake-overlay #lake-trip{
+ --pad:clamp(11px,1.28vw,26px);--glow:#9cf4e7;--space:clamp(4px,.46vw,11px);
+ --track:clamp(55px,8vh,119px);
+ position:absolute;left:2.7vw;right:2.7vw;bottom:calc(env(safe-area-inset-bottom) + 1.4vh);
+ display:flex;flex-flow:row nowrap;gap:var(--pad);align-items:stretch;pointer-events:auto;isolation:isolate;
+ padding:var(--pad);border-radius:clamp(19px,1.8vw,35px);box-shadow:0 15px 60px #010b1e42,inset 0 0 0 1px #c5e2f32b,inset 0 1px #fcffff3d;
+ background:linear-gradient(124deg,#344658b8,#121f31dc 55%,#121b29da);backdrop-filter:blur(30px) saturate(1.35);-webkit-backdrop-filter:blur(30px) saturate(1.35);
+ animation:trip-in .28s cubic-bezier(.2,.76,.3,1);color:white;font-variant-numeric:tabular-nums
+}
+#lake-overlay #lake-trip ~ .lake-dock{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes trip-in{from{opacity:0;transform:translateY(min(1vh,8px))}}
+#lake-trip .trip-body{display:grid;gap:clamp(6px,1.25vh,18px);flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
+#lake-trip .trip-top,#lake-trip .trip-caption,#lake-trip .trip-modes{display:flex;align-items:center;gap:clamp(7px,.92vw,20px);min-width:0}
+#lake-trip .trip-top{padding:0 2px}
+#lake-trip .trip-hint{display:flex;gap:.55em;align-items:center;font-size:clamp(11px,.84vw,16px);white-space:nowrap;color:#b8cbd8;transition:opacity .16s}
+#lake-trip .trip-hint svg{color:var(--glow)}
+@media(max-width:1280px){#lake-trip .trip-hint{display:none}}
+.iceland-scrubbing #lake-trip .trip-hint{opacity:0}
+#lake-trip .trip-caption{flex:1}
+#lake-trip .scene-number{color:var(--glow);font-size:clamp(13px,1.1vw,19px);font-weight:650;letter-spacing:.05em;white-space:nowrap}
+#lake-trip em{font-style:normal;font-size:.84em;color:#bed1de;opacity:.7;font-weight:400}
+#lake-trip strong{font-size:clamp(17px,1.6vw,31px);font-weight:550;letter-spacing:-.018em;white-space:nowrap;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+#lake-trip a{color:#d0deea;text-decoration:none;font-size:clamp(11px,.82vw,16px);min-height:32px;display:flex;gap:.42em;align-items:center;white-space:nowrap}
+#lake-trip a:hover{color:var(--glow);text-decoration:underline;text-underline-offset:3px}
+#lake-trip .pin-source{opacity:.81;border-left:1px solid #ffffff40;min-height:0;padding-left:1.04vw}
+#lake-trip a svg{width:1.25em;height:1.25em;flex-shrink:0}
+#lake-trip .trip-modes{flex-shrink:0;background:#080f184f;border-radius:24px;padding:3px;gap:2px}
+#lake-trip .trip-top button{min-height:30px;height:clamp(30px,2.15vw,40px);min-width:clamp(36px,2.9vw,57px);border-radius:99px}
+#lake-trip .trip-top svg{width:18px;height:18px}
+#lake-trip button[data-dismiss]{background:#f5faff12;min-width:0;width:clamp(32px,2.45vw,46px);height:auto;aspect-ratio:1}
+#lake-trip button[aria-pressed=true]{background:#ffffff30;color:white;box-shadow:0 1px 6px #010d1630}
+#lake-trip button[aria-pressed=false]{color:#b9cad7}
+#lake-trip .trip-atlas{flex-shrink:0;align-self:stretch;width:clamp(156px,19%,365px);border-right:1px solid #d8ecff24;position:relative}
+#lake-overlay #lake-trip .isle{width:96%;height:100%;position:absolute;inset:0;margin:auto;right:4%}
+#lake-trip .landmass{fill:#9eb4c52e;stroke:#c8eaffaa;stroke-width:1.25;stroke-linejoin:round}
+#lake-trip .trip-atlas span{position:absolute;top:45%;right:34%;font-size:clamp(8px,.65vw,13px);color:#deeef2;letter-spacing:.15em;pointer-events:none}
+#lake-trip .isle polyline{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#lake-trip .isle .gold{stroke:#8cf6e1}
+#lake-trip .thread{stroke-dasharray:3 4;stroke:#e6f2ffa8}
+#lake-trip .trip-track{position:relative;touch-action:none;-webkit-user-select:none;user-select:none;--tick:11px}
+#lake-trip .trip-rail{display:flex;gap:var(--space);position:relative;cursor:ew-resize}
+#lake-overlay #lake-trip [data-stop]{display:flex;padding:0;flex-direction:column;align-items:stretch;flex:1 1 0;min-width:0;outline-offset:-3px;gap:0;border-radius:7px;background:none;cursor:inherit}
+#lake-trip .trip-seek{cursor:ew-resize;position:absolute;inset:var(--track) 0 auto;height:calc(2 * var(--tick));outline-offset:1px;border-radius:6px;touch-action:none}
+#lake-trip .trip-seek:focus-visible{outline:2px solid var(--glow)}
+#lake-trip .trip-span{position:absolute;inset:50% calc((100% + var(--space)) / (2 * var(--n)) - var(--space) / 2) auto;height:2px;
+ background:linear-gradient(90deg,var(--glow) var(--progress),#bdd3e040 var(--progress));border-radius:1px;pointer-events:none}
+#lake-trip .trip-span i{position:absolute;top:50%;left:var(--progress);width:11px;height:11px;transform:translate(-50%,-50%);border-radius:100%;background:white;
+ box-shadow:0 0 0 2px #568f89,0 0 0 5px #7bf9e336,0 0 14px #67e7d1ad}
+#lake-trip .trip-span i:before{content:"";position:absolute;left:50%;bottom:50%;width:2px;transform:translateX(-50%);height:calc(var(--tick) + var(--track));background:white;
+ border-radius:2px;box-shadow:0 0 3px #0c2736bb;opacity:0;transition:opacity .14s}
+.iceland-scrubbing #lake-trip .trip-span i:before,#lake-trip .trip-seek:focus-visible i:before,#lake-trip .trip-seek:hover i:before{opacity:1}
+#lake-trip[data-layout=A] .trip-rail{cursor:pointer}
+#lake-trip[data-layout=A] .trip-seek{position:relative;inset:auto;margin:4px 0 -3px;height:24px}
+#lake-trip[data-layout=A] .trip-span{inset-inline:8px}
+#lake-trip[data-layout=A] .trip-span i:before{display:none}
+.iceland-scrubbing #lake-overlay #lake-trip .trip-frame img{transition:none;transform:none}
+.iceland-scrubbing #lake-overlay #lake-trip,.iceland-scrubbing #lake-overlay .lake-dock,.iceland-scrubbing #app header{animation:none;cursor:ew-resize}
+.iceland-scrubbing #lake-overlay .lake-dock,.iceland-scrubbing #app header{opacity:.30;pointer-events:none}
+.iceland-scrubbing #lake-overlay #lake-trip[data-layout=A]{background:linear-gradient(transparent 58%,#081121a0);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.iceland-scrubbing #lake-trip[data-layout=A] :is(.trip-rail,.trip-top){opacity:0}
+#lake-trip .trip-frame{height:var(--track);position:relative;overflow:hidden;border-radius:9px}
+#lake-trip .trip-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:.73;transition:opacity .23s,transform .4s}
+#lake-trip [data-id="skogar"] img,#lake-trip [data-id="kirk"] img{object-position:25% 50%}
+#lake-trip [data-id="arnar"] img,#lake-trip [data-id="reynis"] img{object-position:80% 50%}
+#lake-trip [data-id="city"] img{object-position:50% 28%}
+#lake-trip .trip-frame:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff18}
+#lake-trip button[aria-current] .trip-frame:after{box-shadow:inset 0 0 0 2px var(--glow)}
+#lake-trip .pointed .trip-frame:after{box-shadow:inset 0 0 0 1.5px #fff}
+#lake-trip :is(.pointed,[aria-current]) img{opacity:1}
+#lake-trip .pointed img{transform:scale(1.075)}
+#lake-trip .place-title{display:none}
+#lake-trip .trip-day{display:block;position:relative;color:#b8c8d6;font-size:clamp(10px,.77vw,15px);text-align:center;padding-top:calc(2 * var(--tick));letter-spacing:.09em}
+#lake-trip .trip-day b{font-weight:500}
+#lake-trip .trip-day:after{content:"";position:absolute;width:5px;height:5px;left:50%;top:calc(var(--tick) + 1px);border-radius:100%;transform:translate(-50%,-50%);background:#b8c5d2;box-shadow:0 0 0 2px #263949}
+#lake-trip .passed .trip-day:after{background:var(--glow)}
+#lake-trip .pointed .trip-day{color:white}
+#lake-trip [aria-current] .trip-day{color:var(--glow)}
+#lake-trip[data-layout=A] .trip-rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space)}
+#lake-overlay #lake-trip[data-layout=A] button[data-stop]{position:relative}
+#lake-trip[data-layout=A] .trip-frame{height:clamp(45px,9.3vh,140px)}
+#lake-trip[data-layout=A] .trip-day{position:absolute;top:6px;left:8px;display:block;background:#09111fb3;padding:4px 6px;border-radius:6px;color:white}
+#lake-trip[data-layout=A] .trip-day:after,#lake-trip[data-layout=A] .trip-day:before{display:none}
+#lake-trip[data-layout=A] .place-title{display:block;position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#03101bea);padding:15px 9px 9px;text-align:left;font-weight:500;overflow:hidden;text-overflow:ellipsis;font-size:clamp(11px,1vw,19px);white-space:nowrap}
+#lake-trip[data-layout=C] .trip-frame img{opacity:.28;mask-image:linear-gradient(#000,transparent)}
+#lake-trip[data-layout=C] [aria-current] .trip-frame img{opacity:.83}
+#lake-trip[data-layout=C] .trip-frame svg{position:absolute;bottom:0;width:100%;height:80%;left:0;fill:#88cfca44;stroke:#a4ede3;stroke-width:1}
+#lake-trip .trip-error,body>.trip-status{position:absolute;left:0;bottom:calc(100% + 6px);background:#0f1f30dc;color:white;font-size:14px;padding:8px 15px;border-radius:22px}
+body>.trip-status{position:fixed;z-index:1000;pointer-events:none;left:3.6vw;bottom:calc(10vh + 22px + env(safe-area-inset-bottom))}
+.on-lake.iceland-moving #app header,#lake-overlay .lake-dock,#lake-overlay #lake-trip{transition:opacity .16s ease-out}
+.on-lake.iceland-moving #app header,.iceland-moving #lake-overlay>*{opacity:0;pointer-events:none}
+@media(max-width:1130px){#lake-trip .pin-source{display:none}#lake-trip .trip-atlas{width:16%}}
+@media(max-width:880px),(max-height:465px){
+ #lake-overlay #lake-trip{--pad:10px;--track:51px;border-radius:16px}
+ #lake-trip .pin-earth span{display:none}
+ #lake-trip .trip-track{--tick:9px}
+ #lake-trip[data-layout=A] .trip-day{top:2px;left:3px;padding:2px 4px}
+ #lake-trip[data-layout=A] .place-title{padding:12px 4px 4px}
+ #lake-trip .trip-frame{border-radius:6px}
+ #lake-trip .trip-atlas{width:17%}
+ #lake-trip .trip-body{gap:6px}
+ #lake-trip .trip-modes{gap:0;padding:1px}
+ #lake-trip .trip-top button{min-width:31px}
+}
+@media(max-width:680px){#lake-trip .scene-number{display:none}}
+@media(max-width:560px){#lake-trip .trip-atlas{display:none}}
+@media(max-height:360px){
+ #lake-overlay #lake-trip{--pad:7px;--track:38px}
+ #lake-trip[data-layout=A] .trip-frame{height:35px}
+ #lake-trip[data-layout=A] .place-title{font-size:10px;padding:8px 3px 2px}
+}
+@media(prefers-reduced-motion:reduce){#lake-overlay #lake-trip,#lake-overlay #lake-trip *,#lake-overlay .lake-dock{animation:none;transition:none}}
+#return-kit{display:none}
+/* Only created by reflection-review.html. Avoid both the status bar
+   and stay clear of the Dock even on narrow screens. */
+html.on-lake:not(.lake-motion):not(.lake-travel):not(:has(#lake-trip)) body:not(:has(#app.booting)) #return-kit:has(#local-return:not([hidden])){
+ display:flex;align-items:center;position:fixed;z-index:8;top:clamp(48px,8.25vh,118px);left:2.65vw;height:clamp(35px,2.65vw,54px);
+ background:rgba(13,21,30,.78);border:1px solid #ffffff50;border-radius:30px;backdrop-filter:blur(8px);color:#f2f4f5
+}
+#return-kit button[hidden]{display:none}
+#return-kit button{
+ height:100%;padding:0 1em;cursor:pointer;background:none;color:inherit;border:0;position:relative;min-height:0;
+ font:550 clamp(11px,1.43vh,17px)/1.3 system-ui;white-space:pre;letter-spacing:.05em;touch-action:manipulation;border-radius:30px
+}
+#return-kit button+button:before{content:"";position:absolute;left:0;top:27%;bottom:27%;width:1px;background:#fff3}
+#return-kit button:hover,#return-kit button:focus-visible{outline:1px solid #fffc}
+#return-kit #return-pause[aria-pressed=true]{color:#ffdc94}
+@media(max-width:640px){#return-kit button{font-size:10px;padding:0 .65em}}
+/* A single status-bar affordance. The panel occupies no hit area when closed. */
+#lake-preferences,#lake-options[hidden]{display:none}
+.on-lake:not(.lake-motion):not(.lake-travel) #app:not(.booting) #lake-preferences{display:flex;align-items:center}
+#lake-preferences{--accent:#a1efdf;--hit:clamp(36px,2.54vw,46px);color:white}
+#lake-preferences button{
+  min-height:0;min-width:0;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;background:transparent;border:0;color:inherit;font:inherit;letter-spacing:inherit;
+  -webkit-tap-highlight-color:transparent
+}
+#lake-preferences :is(button,input):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#lake-preferences button:is(:hover,:focus-visible),#lake-preferences #lake-settings[aria-expanded=true]{background:#e2f4ff24}
+#lake-preferences button svg{width:1.3em;height:1.3em;stroke-width:1.65}
+#lake-preferences #lake-settings{
+  margin-inline:-.22rem;width:var(--hit);height:var(--hit);color:white;
+  font-size:clamp(15px,1.12vw,23px);filter:drop-shadow(0 1px 2px #10213480)
+}
+#lake-preferences #lake-settings:is(:hover,[aria-expanded=true]){background:#12273570;box-shadow:inset 0 0 0 1px #ffffff40}
+#lake-options{
+  --pad:clamp(17px,1.36vw,26px);
+  position:absolute;right:clamp(10px,2.68vw,80px);top:calc(100% + 3px);z-index:10;
+  width:min(clamp(310px,22.2vw,421px),94vw);max-height:calc(100dvh - 7.6vh - clamp(72px,9.8vh,110px) - 28px - env(safe-area-inset-bottom));
+  padding:calc(var(--pad)*.66) var(--pad) calc(var(--pad)*.42);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff45 transparent;
+  font:500 clamp(14px,1vw,19px)/1.36 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  color:#f7fbff;letter-spacing:0;text-shadow:none;font-variant-numeric:tabular-nums;
+  background:linear-gradient(138deg,#263848d9,#111e2bdd 60%,#0b1522df);
+  border-radius:calc(var(--pad)*1.28);box-shadow:inset 0 0 0 1px #eefbff28,inset 0 1px #fff3,0 12px 45px #03102145;
+  backdrop-filter:blur(28px) saturate(1.24);-webkit-backdrop-filter:blur(28px) saturate(1.24);
+  transform-origin:top right;animation:journey-panel .18s ease-out
+}
+@keyframes journey-panel{from{opacity:0;transform:translateY(-5px) scale(.986)}}
+#lake-options .journey-head{display:flex;gap:.52em;align-items:center;margin:0 -.46em .62em 0}
+#lake-options #journey-title{margin:0 auto 0 0;font:600 1.15em/1.38 "Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.01em;color:inherit}
+#lake-options #lake-options-close{width:var(--hit);height:var(--hit);color:#d6e1ee}
+#lake-options #lake-sound{
+ background:#d8edff13;border:1px solid #e2f5ff1c;border-radius:22px;min-height:2.48em;
+ padding:0 .93em;gap:.5em;font-size:.88em;line-height:1.1;color:#eff8fc
+}
+#lake-options #lake-sound:hover{background:#f0ffff25}
+#lake-options #lake-sound[aria-pressed=false]{background:var(--accent);color:#112532}
+#lake-options button[aria-pressed=true] .muted,#lake-options button[aria-pressed=false] .audible{display:none}
+#lake-options .journey-volume{
+  display:grid;grid-template-columns:var(--hit) 1fr 3.4em;align-items:center;
+  margin:0 0 .36em -.46em;column-gap:.55em;row-gap:0
+}
+#lake-options .journey-volume button{width:var(--hit);height:var(--hit);grid-row:1/3;align-self:start;margin-top:calc(.85em - var(--hit)*.5)}
+#lake-options .journey-volume button svg{width:1.42em;height:1.42em}
+#lake-options .journey-volume label{font-size:1em;line-height:1.5;padding-top:.17em;margin:0}
+#lake-options .journey-volume span{font-size:.93em;color:#c8dedf;justify-self:end;padding-top:.17em}
+#lake-options .journey-volume input{
+ --handle:clamp(15px,1.1vw,21px);--size:4px;--fill:var(--accent);
+ grid-column:2/-1;width:100%;min-width:0;margin:0;padding:0;height:var(--hit);
+ cursor:pointer;touch-action:none;appearance:none;-webkit-appearance:none;border:none;border-radius:8px;
+ background:transparent
+}
+#lake-options .journey-volume input::-webkit-slider-runnable-track{
+ height:var(--size);border-radius:6px;
+ background:linear-gradient(90deg,var(--fill) var(--amount),#e3f4ff2f var(--amount))
+}
+#lake-options .journey-volume input::-moz-range-track{
+ height:var(--size);border-radius:6px;
+ background:linear-gradient(90deg,var(--fill) var(--amount),#e3f4ff2f var(--amount))
+}
+#lake-options .journey-volume input::-webkit-slider-thumb{
+ appearance:none;-webkit-appearance:none;width:var(--handle);height:var(--handle);border:0;margin-top:calc((var(--size) - var(--handle))/2);
+ background:#f8ffff;border-radius:50%;box-shadow:0 1px 7px #08142070;transition:box-shadow .13s ease-out
+}
+#lake-options .journey-volume input:active::-webkit-slider-thumb{box-shadow:0 0 0 6px #b4ffea32,0 1px 7px #08142070}
+#lake-options .journey-volume input::-moz-range-thumb{
+ width:var(--handle);height:var(--handle);border-radius:50%;border:0;background:#f8ffff;box-shadow:0 1px 7px #08142070
+}
+#lake-options .channel-off input,#lake-options.is-muted .journey-volume input{--fill:#9fafb9}
+#lake-options .channel-off button{color:#bdc5cb}
+#lake-options .journey-motion{
+ display:flex;align-items:center;justify-content:space-between;gap:.55em;
+ border-top:1px solid #f4fbff25;min-height:3.92em
+}
+#lake-options #lake-orbit{
+ justify-content:flex-start;gap:1.03em;min-height:var(--hit);border-radius:.75em;color:inherit
+}
+#lake-options #lake-reset{
+ background:#e1f4ff10;min-height:var(--hit);gap:.5em;border-radius:2em;
+ padding:0 .93em;color:#e4eef6;font-size:.91em
+}
+#lake-options #lake-reset:hover{background:#e1f4ff25;color:white}
+#lake-options .journey-cut:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;gap:.75em;
+ margin:.06em 0 .64em;color:#e2eaf2
+}
+#lake-options .journey-cut div{display:flex;flex:1;border-radius:.88em;background:#050d1759;padding:3px}
+#lake-options .journey-cut button{
+ font-size:.93em;border-radius:.75em;flex:1;min-height:calc(var(--hit) - 4px);
+ color:#bccbd6;transition:background .16s
+}
+#lake-options .journey-cut button[aria-pressed=true]{background:#baf6ed27;color:var(--accent);font-weight:600}
+#lake-options #lake-orbit:hover{background:none;color:var(--accent)}
+#lake-options #lake-orbit svg{width:1.52em;height:1.52em;stroke-width:1.55}
+#lake-orbit i{display:block;width:2.64em;height:1.53em;border-radius:2em;background:#e3f0ff38;padding:.184em;transition:background .16s}
+#lake-orbit i:after{content:"";display:block;width:1.162em;height:1.162em;background:#fff;box-shadow:0 1px 4px #0003;border-radius:50%;transition:transform .18s}
+#lake-orbit[aria-pressed=true] i{background:var(--accent)}
+#lake-orbit[aria-pressed=true] i:after{transform:translateX(1.11em);background:#153337}
+@media(max-width:530px){
+ #lake-preferences #lake-settings{margin-inline:-3px}
+ #lake-options{right:3vw}
+ .on-lake #app header .cluster:last-child{gap:5px}
+}
+@media(max-width:390px){
+ .on-lake #app header #percent{display:none}
+}
+@media(max-height:540px){
+ #lake-options{--pad:14px;--hit:33px;font-size:13px;max-height:calc(100dvh - 106px - env(safe-area-inset-bottom))}
+ #lake-options .journey-head{margin-bottom:.27em}
+ #lake-options .journey-volume{margin-bottom:.07em}
+ #lake-options #lake-orbit{min-height:3em}
+ #lake-options .journey-motion{min-height:3.33em}
+ #lake-options .journey-cut:not([hidden]){margin-bottom:.3em}
+}
+@media(max-height:355px){
+ #lake-options{--hit:30px;--pad:12px}
+ #lake-options .journey-head{margin-bottom:.15em}
+}
+@media(min-width:630px) and (orientation:landscape),(max-height:355px){
+ #lake-options{width:min(clamp(348px,25vw,454px),94vw)}
+ #lake-options .journey-volume{grid-template-columns:var(--hit) 5em 1fr 2.8em;column-gap:.36em;margin-bottom:.18em}
+ #lake-options .journey-volume button{grid-row:1;margin:0}
+ #lake-options .journey-volume label{font-size:.95em;padding:0}
+ #lake-options .journey-volume span{grid-column:4;grid-row:1;padding:0}
+ #lake-options .journey-volume input{grid-row:1;grid-column:3}
+}
+@media(min-width:630px) and (orientation:landscape) and (min-height:540px){
+ #lake-options .journey-head{margin-bottom:.2em}
+ #lake-options .journey-volume{min-height:2.62em}
+ #lake-options .journey-motion{margin-top:.34em;min-height:3.56em}
+ #lake-options .journey-cut:not([hidden]){margin-bottom:.47em}
+}
+@media(max-width:360px){
+ #lake-options #lake-orbit{gap:.58em}
+ #lake-options #lake-reset{padding:0 .7em}
+}
+@media(prefers-reduced-motion:reduce){#lake-options,#lake-options *:after,#lake-options *{animation:none;transition:none}}
+/* The underlying studio would build a fresh frosted-glass layer for an
+   invisible menu just as the camera starts. Keep the Dock's fade on exit. */
+.arc-preview.lake-travel #app :is(#menus,.toolbar,#caption,#fx){
+  visibility:hidden!important;transition:none!important
+}
+.arc-preview.lake-travel #app *{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+</style>
 </head>
 <body>
 <div id="app" data-first-light="C" class="booting" data-mode="sport">
@@ -385,7 +670,7 @@ if(!location.hash||location.hash==='#launcher'){
   <dialog id="about"><h2>关于原型</h2>
     <p>这是独立的车机交互研究。驾驶、悬架、胎压、辅助驾驶、座舱及充电均为模拟状态，不连接实车，也不代表所示车型的实际配置。</p>
     <p>拖动环视，滚轮缩放。「视角回正」重新构图。讲解时拖动可暂停，十秒后自动继续。</p>
-    <p>2024 Tesla Model 3 · PHAROS R13<br>本页设置仅保存在你的浏览器中。</p><p><a href="./credits.txt?v=r13a" target="_blank" rel="noopener">来源与许可 ↗</a></p>
+    <p>2024 Tesla Model 3 · PHAROS R13<br>本页设置仅保存在你的浏览器中。</p><p><a href="./credits.txt?v=trail26" target="_blank" rel="noopener">来源与许可 ↗</a></p>
     <button class="primary">知道了</button>
   </dialog>
 </div>
@@ -968,7 +1253,7 @@ function renderCloud(canvas, seed, setup, report) {
   };
 })();
 </script>
-<script type="module" src="./app.mjs?v=alloy2"
+<script type="module" src="./app.mjs?v=trail26"
  onerror="window.pharosPreview?.fail();document.getElementById('loading').innerHTML='车控界面载入失败。 &lt;a href=&quot;&quot;&gt;重试&lt;/a&gt;'"></script>
 </body>
 </html>

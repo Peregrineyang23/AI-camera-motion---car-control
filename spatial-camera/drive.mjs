@@ -276,65 +276,7 @@ function createTrailProbe(model,ribbons,low){
     mesh.frustumCulled=false;scene.add(mesh);
     return mesh;
   }));
-  const lightField=`
-    uniform sampler2D trailLight;
-    uniform float trailPower;
-    vec3 trailAt(vec3 p,vec3 ray,float rough){
-      // Sideways parallax of a finite strip, measured from the shoulder.
-      float lateral=max(.20,abs(ray.y));
-      float dist=clamp((1.97-sign(ray.y)*p.y)/lateral,.1,4.9);
-      float x=p.x+ray.x*dist;
-      float slope=atan(p.z-.76+ray.z*dist,1.43);
-      float attenuation=smoothstep(.05,.31,lateral)*(1.-smoothstep(4.35,5.92,abs(x)));
-      float band=ray.y<0.?.25:.75;
-      // The bright floor bounces off the studio cyclorama, leaving a
-      // weaker, more diffuse return in glazing angled towards the ceiling.
-      float bounce=1.18-slope*1.97;
-      float s=clamp(slope,-1.29,.79);
-      float t=clamp(bounce,-1.29,.79);
-      vec2 a=vec2(.5+x/12.,(band+(s+.25)*.193)*.57);
-      vec2 b=vec2(.5+x/12.,(band+(t+.25)*.193)*.57);
-      float blur=clamp(.16+rough*5.3,0.,3.7);
-      vec3 direct=textureLod(trailLight,a,blur).rgb;
-      vec3 reflected=textureLod(trailLight,b,blur+.68).rgb;
-      vec3 scatter=textureLod(trailLight,a,3.9).rgb;
-      vec3 spill=textureLod(trailLight,b,4.25).rgb;
-      vec2 ceiling=p.xy+ray.xy*(3.42-p.z)/max(.18,ray.z);
-      vec2 c=vec2(.5+ceiling.x/12.,.795+clamp(ceiling.y/18.,-.18,.18));
-      float cover=(1.-smoothstep(2.85,3.22,abs(ceiling.y)))*(1.-smoothstep(4.6,5.94,abs(ceiling.x)));
-      vec3 above=textureLod(trailLight,c,blur+.28).rgb+.4*textureLod(trailLight,c,blur+1.94).rgb;
-      return attenuation*(direct+.28*scatter+smoothstep(.21,.68,slope)*(.48*reflected+.18*spill))
-            +above*cover*smoothstep(.19,.75,ray.z)*.91;
-    }
-  `;
-  const seen=new Set();
-  model.traverse(o=>{
-    if(!o.isMesh)return;
-    for(const m of [o.material].flat()){
-      const paint=m.isMeshPhysicalMaterial&&m.clearcoat>.1;
-      const pane=['SideGlass','Windshield','RoofGlass','RearGlass','MirrorGlass','Cover','RedCover','Optic'].includes(m.name);
-      if(seen.has(m)||!(paint||pane))continue;
-      seen.add(m);
-      const compile=m.onBeforeCompile,cache=m.customProgramCacheKey;
-      m.customProgramCacheKey=()=>cache.call(m)+'-drive-probe';
-      m.onBeforeCompile=function(shader,renderer){
-        compile.call(this,shader,renderer);
-        const hook='vec3 excess=max(outgoingLight-.56';
-        if(!shader.fragmentShader.includes(hook))throw Error('Missing reflection response '+m.name);
-        Object.assign(shader.uniforms,uniforms);
-        const response=paint
-          ?'(.147+.229*fresnel)*finish10.z*env10*mix(.18,1.,diffuseAO)'
-          :'(.216+.27*fresnel)*pane10.x/max(.45,diffuseColor.a)';
-        shader.fragmentShader=lightField+shader.fragmentShader.replace(hook,`
-          if(trailPower>0.){
-            vec3 trail=trailAt(vVehicle,R,${paint?'finish10.w':'pane10.y'}+aa9);
-            outgoingLight+=trail*(${response})*studioEV*trailPower;
-          }
-          `+hook);
-      };
-      m.needsUpdate=true;
-    }
-  });
+  applyTrailProbe(model,uniforms);
   let last='';
   function update(renderer,cam,stamp){
     if(!ribbons.some(o=>o.visible)){uniforms.trailPower.value=0;return}
@@ -346,7 +288,11 @@ function createTrailProbe(model,ribbons,low){
     try{renderer.setRenderTarget(tex);renderer.render(scene,cam)}
     finally{renderer.setRenderTarget(target)}
   }
-  return {update,disable(){uniforms.trailPower.value=0;last=''},uniforms};
+  return {update,prime(renderer,cam){
+    const parked=renderer.getRenderTarget();
+    try{renderer.setRenderTarget(tex);renderer.compile(scene,cam)}
+    finally{renderer.setRenderTarget(parked)}
+  },disable(){uniforms.trailPower.value=0;last=''},uniforms};
 }
 
 // The unmodified scene is valid at both ends. Sample the two live views only
@@ -540,5 +486,67 @@ export function createDriveEffects(scene,model,wheels,arch){
   }
   function resume(){paused=false;previous=0;request=true;travel=velocity=0}
   reduce.addEventListener('change',()=>{request=true;previous=0});
-  return {rollers,set,route,tick,suspend,resume,render,get active(){return mode>=0},get reduced(){return reduce.matches},info:()=>({mode,reflections:probe.uniforms.trailPower.value,growth:ribbons[2].material.uniforms.growth.value,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
+  return {primeTrails:probe.prime,rollers,set,route,tick,suspend,resume,render,get active(){return mode>=0},get reduced(){return reduce.matches},info:()=>({mode,reflections:probe.uniforms.trailPower.value,growth:ribbons[2].material.uniforms.growth.value,weights:weights.slice(),paused,velocity,travel,seconds,pulse,regen,visible:ribbons.map(o=>o.visible),angles:rollers.map(o=>o.rotation.y)})};
+}
+
+export function applyTrailProbe(model,uniforms){
+  const lightField=`
+    uniform sampler2D trailLight;
+    uniform float trailPower;
+    vec3 trailAt(vec3 p,vec3 ray,float rough){
+      // Sideways parallax of a finite strip, measured from the shoulder.
+      float lateral=max(.20,abs(ray.y));
+      float dist=clamp((1.97-sign(ray.y)*p.y)/lateral,.1,4.9);
+      float x=p.x+ray.x*dist;
+      float slope=atan(p.z-.76+ray.z*dist,1.43);
+      float attenuation=smoothstep(.05,.31,lateral)*(1.-smoothstep(4.35,5.92,abs(x)));
+      float band=ray.y<0.?.25:.75;
+      // The bright floor bounces off the studio cyclorama, leaving a
+      // weaker, more diffuse return in glazing angled towards the ceiling.
+      float bounce=1.18-slope*1.97;
+      float s=clamp(slope,-1.29,.79);
+      float t=clamp(bounce,-1.29,.79);
+      vec2 a=vec2(.5+x/12.,(band+(s+.25)*.193)*.57);
+      vec2 b=vec2(.5+x/12.,(band+(t+.25)*.193)*.57);
+      float blur=clamp(.16+rough*5.3,0.,3.7);
+      vec3 direct=textureLod(trailLight,a,blur).rgb;
+      vec3 reflected=textureLod(trailLight,b,blur+.68).rgb;
+      vec3 scatter=textureLod(trailLight,a,3.9).rgb;
+      vec3 spill=textureLod(trailLight,b,4.25).rgb;
+      vec2 ceiling=p.xy+ray.xy*(3.42-p.z)/max(.18,ray.z);
+      vec2 c=vec2(.5+ceiling.x/12.,.795+clamp(ceiling.y/18.,-.18,.18));
+      float cover=(1.-smoothstep(2.85,3.22,abs(ceiling.y)))*(1.-smoothstep(4.6,5.94,abs(ceiling.x)));
+      vec3 above=textureLod(trailLight,c,blur+.28).rgb+.4*textureLod(trailLight,c,blur+1.94).rgb;
+      return attenuation*(direct+.28*scatter+smoothstep(.21,.68,slope)*(.48*reflected+.18*spill))
+            +above*cover*smoothstep(.19,.75,ray.z)*.91;
+    }
+  `;
+  const seen=new Set();
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const m of [o.material].flat()){
+      const paint=m.isMeshPhysicalMaterial&&m.clearcoat>.1;
+      const pane=['SideGlass','Windshield','RoofGlass','RearGlass','MirrorGlass','Cover','RedCover','Optic'].includes(m.name);
+      if(seen.has(m)||!(paint||pane))continue;
+      seen.add(m);
+      const compile=m.onBeforeCompile,cache=m.customProgramCacheKey;
+      m.customProgramCacheKey=()=>cache.call(m)+'-drive-probe';
+      m.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer);
+        const hook='vec3 excess=max(outgoingLight-.56';
+        if(!shader.fragmentShader.includes(hook))throw Error('Missing reflection response '+m.name);
+        Object.assign(shader.uniforms,uniforms);
+        const response=paint
+          ?'(.147+.229*fresnel)*finish10.z*env10*mix(.18,1.,diffuseAO)'
+          :'(.216+.27*fresnel)*pane10.x/max(.45,diffuseColor.a)';
+        shader.fragmentShader=lightField+shader.fragmentShader.replace(hook,`
+          if(trailPower>0.){
+            vec3 trail=trailAt(vVehicle,R,${paint?'finish10.w':'pane10.y'}+aa9);
+            outgoingLight+=trail*(${response})*studioEV*trailPower;
+          }
+          `+hook);
+      };
+      m.needsUpdate=true;
+    }
+  });
 }

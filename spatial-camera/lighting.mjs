@@ -68,7 +68,7 @@ const occlusion=`
 const imageLight=`
  uniform sampler2D roadHDR;
  uniform float blendHDR,sceneKind,travel;
-   uniform vec4 lakeWeather;
+   uniform vec4 lakeWeather; uniform float landExposure; uniform vec4 ventGrade;
    uniform vec3 lakeSun,keyTint;
    uniform sampler2D skyEmission;
    vec3 curtainLight(vec3 r,float level){
@@ -80,7 +80,7 @@ const imageLight=`
      float crest=smoothstep(-.29,.54,dot(n,lakeSun)+max(n.z,0.)*.53);
      float grazing=pow(1.-cosine,3.3);
      float line=(grazing*.71+.38*pow(1.-cosine,12.))*smoothstep(.24,.93,elevation);
-     return keyTint*line*crest*away*lakeWeather.z*lakeWeather.x*(1.-lakeWeather.y);
+     return keyTint*line*crest*away*lakeWeather.z*lakeWeather.x*(1.-lakeWeather.y)*(1.-.781*ventGrade.x-.24*ventGrade.z);
    }
  uniform sampler2D studioSharp;uniform vec3 roomTint;uniform float studioAngle;
  // Three's CubeUV atlas. The adjacent roughness levels share the same
@@ -217,10 +217,14 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
  room.children[0].geometry.dispose();room.children[0].material.dispose();
  scene.environment=studio.texture;scene.environmentIntensity=.88;
  const uniforms={discHDR:{value:alloyProbe()},wheelHousing:{value:wheelAtlas12(assets.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new T.Color()},finish10:{value:new T.Vector4()},pane10:{value:new T.Vector4()},depth10:{value:new T.Vector3()},lens10:{value:new T.Vector4()},env10:{value:1},studioSharp:{value:room.userData.radiance},roomTint:{value:new T.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new T.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new T.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new T.Vector3()},partB:{value:new T.Vector3()},bodyHeight:{value:height},roadHDR:{value:studio.texture},
-   lakeWeather:{value:new T.Vector4()},lakeSun:{value:new T.Vector3()},keyTint:{value:new T.Color()},
+   sightColor:{value:null},sightDepth:{value:null},
+    sightOrigin:{value:Array.from({length:3},()=>new T.Vector4())},sightFrame:{value:Array.from({length:3},()=>new T.Vector4())},
+    sightWeight:{value:new T.Vector4(0,0,0,0)},rainFilm:{value:new T.Vector2()},landExposure:{value:0},ventGrade:{value:new T.Vector4(0,0,0,0)},lakeWeather:{value:new T.Vector4()},lakeSun:{value:new T.Vector3()},keyTint:{value:new T.Color()},
    skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
  let cursor=0;
  const mats=new Set();
+ let hoodFinish;
+ model.traverse(o=>{if(o.material?.name==='Crest')hoodFinish=o.material});
  model.traverse(o=>{
    if(!o.isMesh)return;
    const g=o.geometry,end=cursor+2*g.attributes.position.count;
@@ -229,6 +233,11 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
    cursor=end;
    for(const m of [o.material].flat())if(!mats.has(m)&&m.isMeshStandardMaterial){
      mats.add(m);
+     if(m.name==='Lettering'&&hoodFinish){
+       m.color.copy(hoodFinish.color);
+       m.metalness=hoodFinish.metalness;m.roughness=hoodFinish.roughness;
+       m.envMapIntensity=hoodFinish.envMapIntensity;
+     }
      finishSurface(m,uniforms);
    }
  });
@@ -236,6 +245,11 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
  const probes=new Map(),names=['Dawn HDR','City HDR','Tunnel HDR','Coast HDR','Night HDR','Charging HDR'];
  const origin=new T.Vector3(0,0,.95);
  return {
+   incident(color,depth,origin,frame,weight){
+     uniforms.sightColor.value=color;uniforms.sightDepth.value=depth;
+     uniforms.sightOrigin.value=origin;uniforms.sightFrame.value=frame;uniforms.sightWeight.value=weight;
+   },
+   rainFrame:(amount,t)=>uniforms.rainFilm.value.set(amount,t),rainShelter:uniforms.bodyHeight,
    prepare(exterior,world){for(let i=0;i<6;i++)this.set(exterior,world,i,0,0);this.reset()},
    tune(v){
     uniforms.tint10.value.setHex(v.tint);uniforms.finish10.value.set(v.metal,v.rough,v.coat,v.gloss);uniforms.env10.value=v.env;
@@ -251,7 +265,7 @@ export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
    stripes:(enabled,freq,dir,phase,contrast=1)=>{uniforms.zebra.value.set(+enabled,freq,dir,phase);uniforms.stripeContrast.value=contrast},
    sweep:a=>uniforms.studioAngle.value=a,openings:q=>{uniforms.partA.value.fromArray(q);uniforms.partB.value.fromArray(q,3)},
    ride:z=>uniforms.rideDelta.value=z,
-   conditions(tex,direction,tint,blend,weather){
+   conditions(tex,direction,tint,blend,weather,exposure=0,vent=null){uniforms.landExposure.value=exposure;if(vent)uniforms.ventGrade.value.copy(vent);else uniforms.ventGrade.value.set(0,0,0,0);
     uniforms.skyEmission.value=tex;uniforms.lakeSun.value.copy(direction)
     uniforms.keyTint.value.copy(tint);uniforms.blendHDR.value=blend
     uniforms.lakeWeather.value.copy(weather)
@@ -391,7 +405,7 @@ function wheelAtlas12(raw){
  return tex;
 }
 
-function finishSurface(m,uniforms){
+export function finishSurface(m,uniforms){
  materialResponse(m,uniforms);
  const n=m.name,paint=m.isMeshPhysicalMaterial;
  if(n==='Seats'||n==='Cabin'||n==='Dash'){
@@ -455,11 +469,11 @@ function finishSurface(m,uniforms){
  if(!(n==='MirrorGlass'||glass||paint||lamp||wheel||badge||moulding))return;
  if(n==='Cover')m.userData.guide={value:new T.Vector2()};
  const compile=m.onBeforeCompile,key=m.customProgramCacheKey;
- m.customProgramCacheKey=()=>key.call(m)+'-r12-'+(paint?'base':n);
+ m.customProgramCacheKey=()=>key.call(m)+'-r12-'+(badge?'silver21':paint?'base':n);
  m.onBeforeCompile=s=>{
   compile(s);
   if(!s.fragmentShader.includes('radianceAt('))throw Error('Missing reflection path '+n);
-  if(glass||lamp||wheel||n==='Crest'){
+  if(glass||lamp||wheel||badge){
     s.vertexShader='varying vec3 opticP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nopticP=position;');
     s.fragmentShader='varying vec3 opticP;\n'+s.fragmentShader;
   }
@@ -502,6 +516,8 @@ function finishSurface(m,uniforms){
    code+=`
      // A pigmented metallic layer and neutral clearcoat lit exclusively by the IBL.
      vec3 env=radianceAt(parallaxR,max(.025,finish10.w*.56)+aa9).rgb*env10;
+     vec3 cleanEnv=env;float nearCover=0.;
+     if(sceneKind==6.)env=roadsideReturn(env,vVehicle,R,aa9,0.,nearCover);
      vec3 soft=radianceAt(parallaxR,min(.97,finish10.y*1.235+aa9)).rgb*env10;
      vec3 skyLight9=radianceAt(N,.92).rgb;
      vec3 body=diffuseColor.rgb;
@@ -554,6 +570,76 @@ function finishSurface(m,uniforms){
        vec3 enamel=broad+(flake+clearLake)/(1.+.21*eye);
        enamel+=strip*fill*.009*env10*finish10.z*(.4+.6*waist);
        outgoingLight=enamel*occlusion9+.73*reflectedLight.directDiffuse;
+       if(landExposure>0.){
+         float glancing=pow(1.-nv,3.6);
+         float core=.18+.82*smoothstep(-.16,.69,parallaxR.z);
+         float wrapSky=smoothstep(-.26,.96,N.z+.30*dot(lakeSun,N));
+         vec3 litPaint=pigment*(.32*skyLight9+.093*soft+(.082+.201*waist)*fill*(.5+.5*wrapSky));
+         litPaint+=body*(.009+.037*wrapSky+.11*baseEdge/(1.+.31*baseEdge));
+         vec3 resin=env*(.039+.52*glancing+.019*core)*(finish10.z/.76);
+         resin+=soft*(.004+.021*glancing);
+         float hem=exp2(-pow(abs(parallaxR.z-.036)*8.7,2.));
+         vec3 glint=keyTint*(.025*crest+.022*hem+.012*bounce)*fill;
+         vec3 deltaSun=parallaxR-lakeSun;
+         float glintEnergy=smoothstep(.51,1.,lakeWeather.x)*(1.-night)*(1.-ventGrade.x);
+         float lobeSun=exp2(-dot(deltaSun,deltaSun)/(.0039+.24*aa9*aa9));
+         glint+=keyTint*(.072+.084*glancing)*glintEnergy*lobeSun;
+         vec3 varnish=resin/(1.+.21*eye)+glint;
+         outgoingLight=occlusion9*((litPaint+flake*.46)*landExposure+varnish*mix(.68,1.,landExposure));
+         outgoingLight+=reflectedLight.directDiffuse*(.12+.15*landExposure);
+         // Light the pigment from the same ice-side bounce as Jökulsárlón.
+         // Local sky reflections remain visible. Protect white paint and
+         // upward-facing panels from a second wash of sky or sunset colour.
+         vec3 iceSide=occlusion9*enamel+.73*reflectedLight.directDiffuse;
+         float incident=dot(iceSide,vec3(.2126,.7152,.0722));
+         float room=1.-smoothstep(.097,.485,incident);
+         float shoulder=.35+.65*smoothstep(.07,.59,height01);
+         float preserve=1.-.33*brightPaint-.17*skylight;
+         float energy=(.23+.43*room)*preserve;
+         float mixFill=clamp(energy+.052*night,.08,.76);
+         vec3 lifted=mix(outgoingLight,iceSide,mixFill);
+         // Very small sky return on the deep shadow under the boot lid.
+         lifted+=body*occlusion9*(.052+.054*shade)*wrap*(1.-.55*night)*
+                 (1.-.74*brightPaint)*room*(1.-.62*shoulder)*smoothstep(-.53,-.06,N.z);
+         outgoingLight=mix(lifted,outgoingLight,.56*ventGrade.y);
+         // A dark object occludes a little sky. Keep the colour return
+         // on top of the base pigment, attenuated by shade and roughness.
+         if(nearCover>.001){
+           float blockage=(1.-smoothstep(.018,.32,dot(env,vec3(.2126,.7152,.0722))))*.18;
+           outgoingLight*=1.-blockage*nearCover;
+           outgoingLight+=max(vec3(0.),env-cleanEnv)*(.049+.084*glancing)*occlusion9*(1.-.48*brightPaint);
+         }
+         // Preserve the user's pigment. One long reflection of the warm
+         // horizon on the side, and a narrow cool grazing edge in the clear.
+         // Its position is a reflected angle, independent of the screen.
+         float heat=dot(ventGrade,vec4(.96,.18,1.,.56));
+         if(heat>.001){
+           float facing=dot(parallaxR.xy,lakeSun.xy);
+           float angular=clamp(abs(N.y)*1.5,.0,1.);
+           float fall=1.-smoothstep(.75,1.16,abs(vVehicle.x)*.45);
+           float rimHeight=parallaxR.z-.047-.051*facing;
+           float rollWidth=.00043+.224*aa9*aa9+.0013*finish10.w;
+           float thread=exp2(-rimHeight*rimHeight/rollWidth);
+           float shoulderLine=exp2(-pow(abs(parallaxR.z-.337+.094*facing),2.)/(.0043+aa9*aa9));
+           vec3 amber=mix(vec3(1.,.493,.263),vec3(1.,.358,.131),ventGrade.z);
+           vec3 glassLine=mix(amber,vec3(.233,.582,1.),ventGrade.w);
+           float upper=smoothstep(.027,.221,height01)*(1.-smoothstep(.64,.81,height01));
+           float indirect=(.033+.268*angular+.052*facing)*(.173+.827*upper)*(.22+.78*fall);
+           float dusting=clamp(.57+.31*facing+.27*across,.17,1.);
+           vec3 pulse=glassLine*thread*indirect*(.51+.49*fall);
+           pulse+=glassLine*shoulderLine*(.017+.026*angular)*dusting;
+           pulse+=glassLine*pow(1.-nv,3.1)*(.076+.096*max(0.,N.z))*smoothstep(-.4,.61,facing);
+           vec3 quiet=outgoingLight*(.59+.216*wrapSky)+pigment*(.089+.077*waist)*wrapSky;
+           quiet*=mix(vec3(1.09,.773,.967),vec3(.827,.524,.753),ventGrade.x);
+           // Keep the lower door in shade and return the sky along the shoulder.
+           float bevel=smoothstep(.238,.55,height01);
+           quiet+=ventGrade.x*(vec3(.0008,.001,.0024)+bevel*vec3(.011,.009,.018))*(.28+.72*angular)*(.27+.73*fall);
+           pulse*=mix(vec3(.982,.82,.717),vec3(.97,.807,.954),ventGrade.x);
+           float skyHem=exp(-abs(parallaxR.z-.122-.033*facing)*13.2)*smoothstep(-.38,.48,N.y);
+           quiet+=ventGrade.x*vec3(.112,.053,.048)*skyHem*upper*fall*angular;
+           outgoingLight=mix(outgoingLight,quiet+occlusion9*pulse,heat);
+         }
+       }
        outgoingLight+=occlusion9*trimLight(N,V,nv,vVehicle.z);
        if(lakeWeather.y>.001){
          vec3 bounced=curtainLight(N,5.)*.35+textureLod(skyEmission,vec2(.48+.13*N.x,.265),5.8).rgb*.65;
@@ -580,6 +666,7 @@ function finishSurface(m,uniforms){
    code+=`
     // All the panes see the same direction, diffusion and ceiling as the paint.
     vec3 energy=radianceAt(parallaxR,pane10.y+aa9).rgb;
+    float nearCover=0.;if(sceneKind==6.)energy=roadsideReturn(energy,vVehicle,R,aa9,1.,nearCover);
     float intensity=dot(energy,vec3(.255,.67,.075));
     vec3 film=energy/(1.+.133*intensity);
     float grazing=pow(1.-nv,2.);
@@ -589,6 +676,12 @@ function finishSurface(m,uniforms){
       // independently of the privacy setting and retain colour in the sky.
       film=energy/(1.+.36*intensity);
       strength=(.205+.46*grazing)*pane10.x;
+      if(landExposure>0.)strength=(.155+.48*grazing)*pane10.x;
+      if(ventGrade.x+ventGrade.z+ventGrade.w>.0){
+        vec3 slate=vec3(.47,.78,1.16);
+        float skyWeight=smoothstep(.08,.84,parallaxR.z);
+        film=mix(film,film*slate+vec3(.041,.082,.136)*max(.22,skyWeight),.76*ventGrade.x+.28*ventGrade.z+.49*ventGrade.w);
+      }
     }
     vec3 ink=tint10;
     float alpha=${n==='Windshield'?'pane10.z':n==='SideGlass'?'mix(.54,.913,privacyPane)*depth10.x':n==='RoofGlass'?'mix(.79,.973,privacyPane)*depth10.y':'mix(.63,.855,privacyPane)*depth10.z'};
@@ -598,6 +691,9 @@ function finishSurface(m,uniforms){
     outgoingLight=(ink+reflected)*studioEV;
     if(sceneKind==6.){
        outgoingLight+=.73*trimLight(N,V,nv,vVehicle.z);
+       vec3 gap=R-lakeSun;
+       float sunSpot=exp2(-dot(gap,gap)*286.);
+       outgoingLight+=keyTint*sunSpot*smoothstep(.52,.99,lakeWeather.x)*(.147+.062*grazing)*(1.-lakeWeather.y)*(1.-ventGrade.x);
        if(lakeWeather.y>.001){
          vec3 diffuseSky=textureLod(skyEmission,vec2(.49+.15*R.x,.27),5.4).rgb;
          outgoingLight+=lakeWeather.y*(.15*curtainLight(R,2.35)+diffuseSky*.066*(.33+.67*grazing));
@@ -789,6 +885,11 @@ function finishSurface(m,uniforms){
        outgoingLight=(pp+bank*(.008+.059*fresnel))*air*studioEV;
        float underside=(1.-smoothstep(.235,.32,vVehicle.z-rideDelta))*smoothstep(.18,.77,-N.z);
        outgoingLight*=mix(1.,.037,underside);
+       if(sceneKind==6.&&landExposure>0.){
+         float lip=smoothstep(.17,.61,abs(N.z))*(1.-underside);
+         float edgeSheen=.35*lip+.33*fresnel;
+         outgoingLight*=mix(.418,.293,lakeWeather.y)+.266*edgeSheen;
+       }
      `}
    `;
   }else if(n==='RedCover'||n==='Tail_Lamp'){
@@ -811,25 +912,7 @@ function finishSurface(m,uniforms){
      `}
    `;
   }else if(badge){
-   code+=`
-    // Subtle crown of the polished metal catches a continuous ribbon reflection.
-    ${n==='Crest'?`vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);
-    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);
-    parallaxR=normalize(parallaxR+curve);`:''}
-    vec3 env=radianceAt(parallaxR,${badge?'.208':n==='Rim'?'.225':n==='Rotor'?'.39':'.245'}).rgb;
-    vec3 metal=env*env/(.78+env);
-    float polish=${badge?'1.':n==='HubMark'?'.85':n==='Rim'?'1.32':n==='Rotor'?'.108':'.019'};
-    float visibility=${badge?'1.':'mix(.13,1.,diffuseAO)*mix(.61,1.,overhead)'};
-    float edge=pow(1.-nv,3.);
-    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*metal*(.415+.42*edge)*polish;
-    alloy+=vec3(.012,.015,.02)*polish*(.5+.5*N.z);
-    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*polish*.27;
-    alloy+=${badge?'vec3(.02,.023,.028)':'vec3(.001,.002,.003)'};
-    ${n==='Crest'?`float crown=dot(parallaxR,normalize(vec3(.25,.82,.516)));
-    float glint=exp(-pow(abs((crown-.427)*10.4),2.));
-    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;`:''}
-    outgoingLight=alloy*visibility*studioEV;
-   `;
+   code+="// R13. Shared brushed silver, measured in the face of each stamped mark.\n    // The hood T is 80 mm wide, the two trunk rows 397 and 161 mm. Orient\n    // the reflection card into each local frame before the common polish.\n    vec3 cardRay=parallaxR;\n    vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);\n    float plateHeight=.89;\n    bool rear=opticP.x<0.;\n    if(rear){\n       // The compact body uses the original GLB frame. The parts-ready\n       // geometry in the inspector is relative to the R13 trunk hinge\n       // (-1.668, 0, 1.121). Restore its stamped Z before fitting the face.\n       // Neither mount changes Y, so spacing identifies the row even open.\n       float stampZ=opticP.z+(opticP.z<0.?1.121:0.);\n       bool lower=opticP.y<-.266;\n       float u=lower?(opticP.y+.41228)/.0807:(opticP.y+.00104)/.19832;\n       float v=lower?(stampZ-.6942+.0012*u)/.0046:(stampZ-.90551)/.00903;\n       // The decklid is bowed laterally. The lower letters also wrap\n       // around the corner. Separate the fitted carrier from the little\n       // bevels, which should keep their own glints and dark edges.\n       vec2 yz=lower?vec2(.586*opticP.y,.169):vec2(.628*opticP.y,.259+.038*u*u);\n       plateHeight=yz.y;\n       vec3 plate=vec3(-sqrt(max(.01,1.-dot(yz,yz))),yz);\n       vec3 onAxis=reflect(vec3(1.,0.,0.),plate);\n       vec3 delta=R-onAxis;\n       float bevel=1.-smoothstep(.51,.956,dot(N,plate));\n       cardRay=vec3(-.16+.46*delta.z,.108-.139*delta.y,.998+.070*delta.z);\n       cardRay=mix(cardRay,vec3(-parallaxR.x,-parallaxR.y,parallaxR.z),bevel);\n       face=vec2(-.355*u+.265*v,27.475+.73*v);\n    }\n    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);\n    vec3 polished=normalize(cardRay+curve);\n    vec3 probeRay=rear?normalize(parallaxR+vec3(0.,-curve.y,-.032*(face.y-27.475))):polished;\n    vec3 faceEnv=radianceAt(probeRay,.208).rgb;\n    vec3 ingot=faceEnv*faceEnv/(.78+faceEnv);\n    float edge=pow(1.-nv,3.);\n    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*ingot*(.415+.42*edge);\n    alloy+=vec3(.012,.015,.02)*(.5+.5*N.z);\n    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*.27;\n    alloy+=vec3(.02,.023,.028);\n    float crown=dot(polished,normalize(vec3(.25,.82,.516)));\n    float glint=exp(-pow(abs((crown-.427)*10.4),2.));\n    // A vertical mounting sees a narrower slice of the sky. Let the\n    // reflected radiance colour the key, without painting a white decal.\n    float grazing=1.-smoothstep(.13,.86,plateHeight);\n    float daylight=dot(faceEnv,vec3(.21,.72,.07));\n    glint*=mix(1.,(.44+.46*smoothstep(.018,.74,daylight))*(1.-.65*(sceneKind==6.?lakeWeather.y:0.)),grazing);\n    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;\n    outgoingLight=alloy*studioEV;\n";
   }else if(lamp){
    if(n==='Cover'||n==='Optic')code+=`
     // Fresnel, PMREM and directional HDR follow the same camera ray as glazing.
@@ -884,7 +967,13 @@ function finishSurface(m,uniforms){
     outgoingLight=(vec3(.003,.004,.008)+h*${n==='LampShell'?'.0025':n==='GuideEdge'?'.013':'.011'}+fresnel*h*.008)*studioEV;
    `;
   }
-  const rolloff=`
+  if(paint||glass){
+     s.fragmentShader="// Water lives in the vehicle frame. An offset seed on every cell keeps the\n// fine beads still as the eye passes. The larger beads move down the panes.\nuniform vec2 rainFilm;\nvec3 beadKey(vec2 q){\n  vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));\n  a+=dot(a,a.yzx+33.33);\n  return fract((a.xxy+a.yzz)*a.zyx);\n}\nvec4 beadAt(vec2 p,float size,float px,float seed,float t,float splash){\n  vec2 local=p/size;\n  vec2 cell=floor(local);\n  vec3 key=beadKey(cell+seed);\n  // Thin out individual drops inside drier patches. Coarser bands run\n  // downhill with the local pane, independent of the view direction.\n  vec2 group=cell*size*vec2(7.7,4.3);\n  vec3 wet=beadKey(floor(group)+seed*.57);\n  float keep=smoothstep(.035,.40,fract(key.x*6.7+key.y*14.)+.52*(wet.z-.5));\n  vec2 v=fract(local)-.5-(key.xy-.5)*.593;\n  float life=fract(t*(.54+.83*key.y)+key.x*1.7+key.z*.35);\n  float on=1.-splash*(1.-smoothstep(.012,.066,life)+smoothstep(.61,1.,life));\n  float r=(.041+.144*key.z*key.z)*(.61+.39*on)*(.71+.33*wet.z);\n  float aa=clamp(px/size*.58,.005,.295);\n  v.y*=1.-.127*key.y;\n  float d=length(v);\n  float m=(1.-smoothstep(max(.0,r-aa),r+aa,d))*min(1.,r/(aa+.001))*on;\n  return vec4(v/max(d,r),m*keep,key.y);\n}\nvec4 glassRun(vec2 p,float px,float t){\n  float col=floor(p.x*10.3);\n  vec3 q=beadKey(vec2(col,2.476));\n  float drift=.087*sin(p.y*18.+q.y*117.)+.067*sin(p.y*62.+q.z*52.);\n  float x=fract(p.x*10.3)-.5-(q.x-.5)*.7-.19*drift;\n  float clock=t*(.32+.69*q.z)+q.y*17.;\n  float head=p.y+.226*clock+.028*sin(5.72*clock)+.023*sin(3.11*clock);\n  float y=(fract(head*2.37)-.305)*4.35;\n  float r=.028+.033*q.y;\n  float soft=clamp(px*7.5,.003,.11);\n  float d=length(vec2(x,y*.68));\n  float ball=(1.-smoothstep(max(.0,r-soft),r+soft,d))*min(1.,r/(soft+.003));\n  float tail=(1.-smoothstep(.001,.017+.53*soft,abs(x)))*smoothstep(.0,.097,y)*(1.-smoothstep(.072,1.46+.56*q.z,y));\n  return vec4(vec2(x,y*.67)/max(d,r),(.72*tail+ball)*smoothstep(.19,.62,q.z),q.x);\n}\nvec3 wetFinish(vec3 color,vec3 view,vec3 north,vec3 point,vec2 st,float pane,float vertical,float light,float t){\n   vec2 stepSize=fwidth(st);\n   float px=max(.00021,.5*(stepSize.x+stepSize.y));\n   float face=abs(dot(north,view));\n   float top=smoothstep(.25,.92,north.z);\n   float openSky=smoothstep(-.23,.36,north.z+.24);\n   float see=rainFilm.x*openSky*smoothstep(.09,.53,face)*(1.-smoothstep(.0022,.0107,px));\n   float settled=smoothstep(.08,.7,point.z);\n   see*=mix((.66-.29*smoothstep(.002,.007,px))*(.73+.27*settled+.16*top),1.,pane);\n   if(see<.006)return color;\n   vec2 wind=.0039*sin(st.yx*vec2(36.1,43.7)+st.xy*vec2(13.4,8.3));\n   vec4 bead=beadAt(st+wind,.034+pane*.009,px,21.53,t,.21+top*.76);\n   vec4 fine=beadAt(mat2(.79,.613,-.613,.79)*st,.0153,px,3.89,t,.17);\n   fine.z*=.88*(1.-smoothstep(.0021,.0056,px));\n   if(fine.z>bead.z)bead=fine;\n   if(pane>.5&&vertical>.5){\n      vec4 track=glassRun(st,px,t);\n      if(track.z>bead.z)bead=track;\n   }\n   // Shaded upper rim, bright lower caustic and small sky return. The\n   // highlights change with the eye but do not move across the paint.\n   vec2 dir=vec2(sin(dot(view.xy,vec2(1.62,1.29))+.72)*.56,.86);\n   vec2 spark=bead.xy-.57*dir;\n   float sparkle=exp2(-23.*dot(spark,spark));\n   float rim=dot(bead.xy,bead.xy);\n   float meniscus=smoothstep(.37,1.01,rim);\n   float kick=smoothstep(.31,.91,-dot(dir,bead.xy));\n   float spec=(.012+sparkle*.68+kick*(.036+.063*meniscus)+.016*meniscus)*\n              (.65+.65*bead.w)*(.37+.63*light)*(.77+.35*pane);\n   vec3 tint=mix(vec3(.79,.875,1.),vec3(1.,.723,.44),smoothstep(-.31,.87,dot(view.xy,vec2(-.76,.55)))*.41);\n   vec3 drop=color*(.57+.21*rim+.56*kick)+spec*tint;\n   return mix(color,drop,clamp(see*bead.z*.92,0.,1.));\n}\n// The long facade, the return wall and the live person have individual\n// projection planes. Reproject the actual reflected ray through their\n// orthographic depth, in vehicle space. Beyond the atlas, retain the IBL.\nuniform sampler2D sightColor,sightDepth;\nuniform vec4 sightOrigin[3],sightFrame[3],sightWeight;\n\nvec4 nearReturn(vec3 p,vec3 ray,float aa,vec4 o,vec4 f,vec4 tile,float actor,float pane,float mixIn,out float hitAt){\n    hitAt=1e4;\n    float forward=dot(ray.xy,f.xy);\n    if(forward<.065||mixIn<.0001)return vec4(0.);\n    vec3 q=p-o.xyz;\n    float along=-dot(q.xy,f.xy);\n    if(along<-.03)return vec4(0.);\n    float dist=along/forward;\n    vec2 crossAxis=vec2(f.y,-f.x);\n    vec2 speed=vec2(dot(ray.xy,crossAxis),ray.z)*f.zw;\n    vec2 foot=vec2(dot(q.xy,crossAxis),q.z)*f.zw;\n    vec2 uv=.5+foot+dist*speed;\n    if(any(greaterThan(abs(uv-.5),vec2(.496))))return vec4(0.);\n    // Nearest-depth correction only where the estimate actually strikes\n    // the object. Cap the lateral shift at grazing incidence.\n    float d=textureLod(sightDepth,tile.xy+tile.zw*uv,0.).r;\n    float bias=(d*2.-1.)*o.w;\n    float amp=step(.0001,1.-d)*smoothstep(.067,.35,forward);\n    vec2 warp=speed*clamp(bias/forward,-.71,1.14);\n    // The moving tile is already aimed along the reflected sightline.\n    // Limit the residual correction to a few texels so a hand or an\n    // umbrella edge cannot open a hole over the face behind it.\n    float width=mix(.066,.018,actor);\n    warp*=mix(1.,.24,actor);\n    warp*=width*inversesqrt(width*width+dot(warp,warp));\n    float pixels=float(textureSize(sightColor,0).y)*.5;\n    float spread=mix(.016,.0072,pane)+min(.076,aa)*.86;\n    float blur=clamp(log2(max(1.,dist*spread*pixels*f.w)),.93*actor,mix(3.7,4.1,actor));\n    // Keep the entire trilinear footprint on its own tile. The inactive\n    // actor tile can still hold pixels from another stop. In particular\n    // on the 256px atlas a fixed base-level inset lets those pixels leak.\n    vec2 margin=.51*exp2(ceil(blur))/(2.*pixels*tile.zw);\n    vec2 resolved=clamp(uv+warp*amp,margin,1.-margin);\n    vec4 hit=textureLod(sightColor,tile.xy+tile.zw*resolved,blur);\n    // At disocclusions the frontal layer is more reliable than an\n    // unrelated texel. Alpha is coverage, not additive light.\n    if(amp>.0&&hit.a<.86){\n       vec4 edge=textureLod(sightColor,tile.xy+tile.zw*clamp(uv,margin,1.-margin),blur);\n       hit=mix(hit,edge,(.73+.21*actor)*(1.-hit.a));\n    }\n    vec3 surface=hit.rgb/max(.015,hit.a);\n    float limit=smoothstep(.071,.268,forward)*(1.-smoothstep(.437,.498,max(abs(uv.x-.5),abs(uv.y-.5))));\n    float opacity=hit.a*mixIn*limit*smoothstep(.01,.19,dist);\n    hitAt=dist+amp*clamp(bias/forward,-.9*dist,12.);\n    vec3 incident=pow(max(vec3(0.),surface),vec3(2.12))*mix(1.81,2.18,actor);\n    return vec4(incident,opacity);\n}\nvec3 roadsideReturn(vec3 base,vec3 p,vec3 r,float aa,float pane,out float cover){\n   cover=0.;\n   if(sightWeight.w<.5)return base;\n   float nearD,sideD,endD;\n   vec4 a=nearReturn(p,r,aa,sightOrigin[0],sightFrame[0],vec4(0.,0.,.5,.5),1.,pane,sightWeight.x,nearD);\n   vec4 b=nearReturn(p,r,aa,sightOrigin[1],sightFrame[1],vec4(0.,.5,1.,.5),0.,pane,sightWeight.y,sideD);\n   vec4 c=nearReturn(p,r,aa,sightOrigin[2],sightFrame[2],vec4(.5,0.,.5,.5),0.,pane,sightWeight.z,endD);\n   // The end and the long wall meet in projected depth. The farther\n   // tile remains visible through holes and out-of-focus coverage.\n   float sideFirst=smoothstep(-.22,.22,endD-sideD);\n   float side=b.a*(1.-c.a*(1.-sideFirst));\n   float end=c.a*(1.-b.a*sideFirst);\n   float loss=(side+end)*(.84+.115*pane);\n   vec3 wall=b.rgb*side+c.rgb*end;\n   vec3 film=base*(1.-loss)+wall*(.84+.115*pane);\n   a.a*=1.-b.a*smoothstep(.02,.09,nearD-sideD);\n   a.a*=1.-c.a*smoothstep(.02,.09,nearD-endD);\n   cover=max(loss*.64,a.a);\n   film=mix(film,a.rgb,a.a*(.925+.065*pane));\n   if(sightWeight.w>1.5)return 5.*vec3(a.a,b.a,c.a);\n   return film;\n}\n"+s.fragmentShader;
+     const glaze=glass&&n!=='RoofGlass';
+     const st=n==='SideGlass'?'vec2(vVehicle.x,vVehicle.z)':n==='Windshield'?'vec2(vVehicle.y,.47*vVehicle.z-.887*vVehicle.x)':n==='RearGlass'?'vec2(vVehicle.y,.486*vVehicle.z+.874*vVehicle.x)':n==='RoofGlass'?'vVehicle.xy':'(abs(N.z)>.53?vVehicle.xy:abs(N.y)>.63?vVehicle.xz:vVehicle.yz)';
+     code+='\nif(sceneKind==6.&&rainFilm.x>.001)outgoingLight=wetFinish(outgoingLight,V,N,vVehicle,'+st+','+(glass?'1.':'0.')+','+(glaze?'1.':'0.')+',1.-lakeWeather.y,rainFilm.y);\n';
+   }
+   const rolloff=`
     vec3 excess=max(outgoingLight-.56,vec3(0.));
     outgoingLight=min(outgoingLight,vec3(.56))+.44*(1.-exp(-excess/.51));
   `;

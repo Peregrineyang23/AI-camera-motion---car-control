@@ -1,10 +1,11 @@
 import {settingsClient} from './preferences.mjs?v=paint1';
-import {vehicleAssets} from './assets.mjs?v=cloud1';
-import {createLake} from './lake-view.mjs?v=iceFast1';
-import {createDriveEffects} from './drive.mjs?v=glow3';
+import {vehicleAssets,vehicleGeometry} from './assets.mjs?v=stream2';
+import {createLake,createTerrain} from './lake-view.mjs?v=trail26';
+import {worldLights} from './locations.mjs?v=comfortC1';
+import {createDriveEffects,applyTrailProbe} from './drive.mjs?v=trail26';
 import {installCharging} from './fast-charge.mjs?v=dc1';
-import {experience as createExperience} from './cabin.mjs?v=comfortC1';
-import {lightVehicle} from './lighting.mjs?v=alloy2';
+import {experience as createExperience,cabinMaterials} from './cabin.mjs?v=trail26';
+import {lightVehicle,finishSurface} from './lighting.mjs?v=trail26';
 import * as T from './vendor.mjs?v=r13a';
 import {createFilm} from './film.mjs?v=comfortC1';
 import { GLTFLoader } from './vendor.mjs?v=r13a';
@@ -28,18 +29,61 @@ export async function initScene(el,onProgress){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setClearColor(0,0);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(28,1,.05,80);
-  const assets=await vehicleAssets();
+// Submit the two expensive clearcoat programs while the car is still in
+// flight. Use the production material hooks, lights and 256-face PMREM layout.
+// Nothing from this pass is ever drawn or allowed to own the live uniforms.
+function queueClearcoat(renderer,scene,cam,paint){
+  if(!renderer.extensions.has('KHR_parallel_shader_compile'))return;
+  const material=paint.clone(),geometry=new T.BufferGeometry();
+  geometry.setAttribute('bakedAccess',new T.BufferAttribute(new Uint8Array(2),2,true));
+  const probe=new T.Mesh(geometry,material),screen=renderer.getRenderTarget();
+  const pass=new T.WebGLRenderTarget(1,1),old=scene.environment;
+  const atlas=new T.Texture({height:1024,width:768},T.CubeUVReflectionMapping);
+  // createFilm installs this rig with intensity zero. Three still counts
+  // the four light sources and its extra beacon in the program cache key.
+  const lamps=new T.Group();
+  lamps.add(...worldLights(),new T.PointLight(0x37fff8,0,2));
+  const release=()=>{geometry.dispose();material.dispose()};
+  try{
+    finishSurface(material,{});
+    cabinMaterials(probe,{});
+    applyTrailProbe(probe,{});
+    scene.add(lamps);
+    scene.environment=atlas;
+    renderer.setRenderTarget(pass);
+    renderer.compile(probe,cam,scene);
+    renderer.setRenderTarget(null);
+    renderer.compile(probe,cam,scene);
+    return release;
+  }catch{
+    // A driver without a usable parallel path still compiles the real car.
+    release();
+  }finally{
+    scene.environment=old;
+    scene.remove(lamps);
+    renderer.setRenderTarget(screen);
+    pass.dispose();atlas.dispose();
+  }
+}
+
   const light=(x,y,z,p,c)=>{
     const l=new T.DirectionalLight(c,p);l.position.set(x,y,z);scene.add(l)
   };
   light(3,4,8,1.12,0xfffaff);light(-3,-6,4,1.3,0xcddfff);light(6,-3,2,.41,0xeafaff);
   scene.add(new T.HemisphereLight(0xf3f8ff,0x7e8a9f,.42));
+  const paint=new T.MeshPhysicalMaterial({color:0xbe0b22,metalness:.54,roughness:.255,clearcoat:.76,clearcoatRoughness:.145,polygonOffset:true,polygonOffsetFactor:-.28,polygonOffsetUnits:-.32});
+  const dropPrimer=queueClearcoat(renderer,scene,cam,paint);
+  const terrain=document.documentElement.classList.contains("on-lake")?createTerrain(renderer,scene,cam):null;
+  if(terrain&&dropPrimer)terrain.prepareTerrain().catch(()=>{});
+
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const parsing=vehicleGeometry.then(data=>loader.parseAsync(data,''));
+  const [assets,gltf]=await Promise.all([vehicleAssets(),parsing]);
   window.pharosPreview?.advance(65,'正在构建车辆…');
-  const model=(await loader.parseAsync(assets.model,'')).scene;
+  const model=gltf.scene;
   scene.add(model);const bounds=box(model),mid=bounds.getCenter(new V());
   model.position.set(-mid.x,-mid.y,-bounds.min.z);model.updateMatrixWorld(true);
-  const paint=new T.MeshPhysicalMaterial({color:0xbe0b22,metalness:.54,roughness:.255,clearcoat:.76,clearcoatRoughness:.145,polygonOffset:true,polygonOffsetFactor:-.28,polygonOffsetUnits:-.32});
+
   const glass=new T.MeshStandardMaterial({color:0x1d2d3c,metalness:.68,roughness:.095,envMapIntensity:.47});
   const lamps={},wheels={},carBox=box(model),body=model.getObjectByName('body'),rest=body.position.z,arch=[];
   // The original glass primitive includes both headlights and passenger windows.
@@ -216,7 +260,7 @@ export async function initScene(el,onProgress){
     }
   });
   let pendingFrame=0;function wakeScene(){if(!pendingFrame)pendingFrame=requestAnimationFrame(draw)}
-  const lake=createLake({wakeScene,renderer,scene,model,materials:lamps,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle:()=>savedStyle,resize,controlCamera,controlPose:()=>current,bodyZ:()=>body.position.z});
+  const lake=createLake({terrain,wakeScene,renderer,scene,model,materials:lamps,el,paint,floor,driving,mechanics,experience,optics,lighting,style,getStyle:()=>savedStyle,resize,controlCamera,controlPose:()=>current,bodyZ:()=>body.position.z});
   resize();const observe=new ResizeObserver(()=>{if(film.active||lake.active)return;const size=renderer.getSize(new T.Vector2());if(el.clientWidth!==size.x||el.clientHeight!==size.y||(!shifting&&edge()!==offset))resize()});
   observe.observe(el);observe.observe(menus);
   const pointers=new Map();let pinch=0;
@@ -330,7 +374,7 @@ export async function initScene(el,onProgress){
     renderer.compile(warm,cam,scene);
     // Poll the actual linked programs. compileAsync checks only the most
     // recent variant of a material and can miss the mirror pass.
-    const programs=renderer.info.programs.slice();
+    const programs=renderer.info.programs.filter(p=>!terrain?.reserved.has(p));
     const total=programs.length;
     const pending=new Set(programs);
     async function waitForPrograms(until){
@@ -377,7 +421,7 @@ export async function initScene(el,onProgress){
       }
     }
   }
-  await warmPrograms();
+  try{await warmPrograms()}finally{dropPrimer?.()}
   preview?.advance(95,atLake?'正在准备冰湖…':'正在绘制车辆…');
   // Paint the status before the first complete frame.
   if(preview)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
@@ -506,6 +550,7 @@ function opticalRig(T,scene,model,lamps){
    mesh.position.set(x,y,z);dir.copy(cam.position).sub(mesh.position);
    const d=dir.length();dir.normalize();
    const facing=dir.x*fwd,planar=Math.max(0,dir.y*side);
+   if(mesh.material.depthTest&&mesh.material.uniforms.star.value)mesh.position.addScaledVector(dir,Math.min(.194,d*.165));
    const f=T.MathUtils.smoothstep(facing,.28,.92)*T.MathUtils.smoothstep(dir.y*side,-.55,-.12);
    const alignment=Math.pow(Math.max(0,facing*.996+planar*.073),14.);
    const amp=pow*f*(.46+.63*alignment)*T.MathUtils.smoothstep(d,.22,.69);
@@ -521,10 +566,12 @@ function opticalRig(T,scene,model,lamps){
   const lit=mode>1,high=mode===3,wide=mode===4;
   const on=turn!==0&&pulse(now),z=body.position.z;prevPulse=on;
   const strength=(film?.factor??1);
-  const beams=lit&&fx&&strength>.002;
+  const road=film?.roadLamp!=null;
+  const beamStrength=strength*(film?.roadLamp??1);
+  const beams=lit&&fx&&beamStrength>.002;
   peak=0;
-  use('Head_Lamp',0xe6f5ff,lit?(wide?1.25:2.76)*strength:0);
-  all.get('Head_Lamp').color.setScalar(lit?.19:.014);
+  use('Head_Lamp',0xe6f5ff,lit?(wide?1.25:2.76)*beamStrength:0);
+  all.get('Head_Lamp').color.setScalar(lit?(road?.014+.176*beamStrength:.19):.014);
   use('High_Beam',0xf6fbff,high?3.8*strength:0);
   all.get('High_Beam').color.setScalar(high?.19:.014);
   use('Tail_Lamp',0xff1406,tail?.98*strength:.008);use('Rear_Fog',0xff1504,fog?3.8*strength:0);
@@ -539,14 +586,15 @@ function opticalRig(T,scene,model,lamps){
    const L=wide?3.9:high?9.5:6.0,width=wide?.41:high?.119:.205;
    u.bulb.value.set(x,y,.642+z);u.lengthM.value=L;u.widthY.value=width;u.spread.value=wide?.082:high?.081:.103;
    u.fall.value=wide?.205:high?.029:.123;u.bias.value=sign*(wide?.135:.033);
-   u.level.value=(high?1.16:wide?.71:.89)*strength*gain;
+   u.level.value=(high?1.16:wide?.71:.89)*beamStrength*gain*(road?.18:1);
    u.nearVisibility.value=T.MathUtils.smoothstep(sign*cam.position.y/Math.max(.1,Math.hypot(cam.position.x-2.,cam.position.y)),-.66,-.19);
-   cloud.visible=ground.visible=beams;
+   cloud.visible=beams;ground.visible=beams&&!road;
    cloud.material.depthTest=cam.position.x<2.22;
    cloud.position.set(x+L*.5,y,.772+z);cloud.scale.set(L,2*(width*L+.28),2.1);
    ground.position.set(x+L*.5,y,.012);ground.scale.set(L,2*(width*L*1.54+.24),1);
-   const power=(beams?strength:0)*Math.min(1.2,gain);
-   show(front,cam,1.93,.77*sign,.664+z,1,power*(high?1.2:wide?.58:.96),high?1.06:.83,sign);
+   front.material.depthTest=road;
+   const power=(beams?beamStrength:0)*Math.min(1.2,gain)*(road?.87:1);
+   show(front,cam,road?1.954:1.93,(road?.762:.77)*sign,(road?.663:.664)+z,1,power*(high?1.2:wide?.58:.96),high?1.06:road?.612:.83,sign);
    show(main,cam,2.053,.621*sign,.65+z,1,high?power*.98:0,.9,sign);
    show(red,cam,-2.273,.511*sign,.358+z,-1,fog&&fx?.53*strength:0,.285,sign);
    show(indicator,cam,2.121,.592*sign,.608+z,1,blink&&fx?.64:0,.37,sign);
@@ -556,7 +604,7 @@ function opticalRig(T,scene,model,lamps){
   }
   last={mode,turn,fog,tail,fx,blink:on,peak,beams,length:beams?sides[0].uniforms.lengthM.value:0};
  }
- return {set,update,config,blinkDue:t=>config.turn!==0&&prevPulse!==pulse(t),info:()=>({...last})};
+ return {set,update,config,mirrorPass(on){root.visible=!on},blinkDue:t=>config.turn!==0&&prevPulse!==pulse(t),info:()=>({...last})};
 }
 
 function fitInnerBeads(T,model){
