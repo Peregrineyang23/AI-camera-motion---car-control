@@ -1,4 +1,4 @@
-import{limits as Oe}from"./graphics.mjs?v=gl261c7e467346";import*as i from"./vendor.mjs?v=trailsB50cc88";import{R as ht,D as gt,xyz as fe,landscape as xt,terrainSource as ke}from"./lagoon.mjs?v=gl261c7e467346";const Te=`
+import{limits as Oe}from"./graphics.mjs?v=gl26bb120ffb08";import*as i from"./vendor.mjs?v=trailsB50cc88";import{R as ht,D as gt,xyz as fe,landscape as xt,terrainSource as ke}from"./lagoon.mjs?v=gl26bb120ffb08";const Te=`
  varying vec3 w;
  uniform sampler2D landmark,glacier,pano;
  uniform vec3 axisF,axisR,axisU,nodal;
