@@ -1,7 +1,7 @@
-import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDecoder().decode(a.subarray(0,256));let e=c.indexOf("-Y "),s=c.indexOf(`
-`,e);const[,l,,r]=c.slice(e,s).split(" ").map(Number);if(r!==512||l!==256)throw Error("Unexpected studio dimensions");e=s+1;const d=()=>a[e++],h=new Uint16Array(r*l*4),p=new Uint8Array(r*4);for(let n=0;n<l;n++){if(d()!==2||d()!==2||d()*256+d()!==r)throw Error("Bad RGBE scanline");for(let x=0;x<4;x++){let g=x*r;for(;g<(x+1)*r;){const y=d();if(!y)throw Error("Truncated studio");if(y>128)p.fill(d(),g,g+y-128),g+=y-128;else for(let w=0;w<y;w++)p[g++]=d()}}for(let x=0;x<r;x++){const g=2**(p[r*3+x]-136),y=(n*r+x)*4;for(let w=0;w<3;w++)h[y+w]=i.DataUtils.toHalfFloat(p[w*r+x]*g);h[y+3]=15360}}const v=new i.DataTexture(h,r,l,i.RGBAFormat,i.HalfFloatType);v.wrapS=i.RepeatWrapping,v.minFilter=v.magFilter=i.LinearFilter,v.needsUpdate=!0;const b=new i.Scene,t=new i.ShaderMaterial({side:i.BackSide,toneMapped:!1,uniforms:{lat:{value:v}},vertexShader:"varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`uniform sampler2D lat;varying vec3 direction;
+import{limits as L}from"./graphics.mjs?v=gl261c7e467346";import*as i from"./vendor.mjs?v=trailsB50cc88";function D(a){const c=new TextDecoder().decode(a.subarray(0,256));let e=c.indexOf("-Y "),l=c.indexOf(`
+`,e);const[,d,,s]=c.slice(e,l).split(" ").map(Number);if(s!==512||d!==256)throw Error("Unexpected studio dimensions");e=l+1;const p=()=>a[e++],v=new Uint16Array(s*d*4),r=new Uint8Array(s*4);for(let n=0;n<d;n++){if(p()!==2||p()!==2||p()*256+p()!==s)throw Error("Bad RGBE scanline");for(let u=0;u<4;u++){let m=u*s;for(;m<(u+1)*s;){const b=p();if(!b)throw Error("Truncated studio");if(b>128)r.fill(p(),m,m+b-128),m+=b-128;else for(let w=0;w<b;w++)r[m++]=p()}}for(let u=0;u<s;u++){const m=2**(r[s*3+u]-136),b=(n*s+u)*4;for(let w=0;w<3;w++)v[b+w]=i.DataUtils.toHalfFloat(r[w*s+u]*m);v[b+3]=15360}}const h=new i.DataTexture(v,s,d,i.RGBAFormat,i.HalfFloatType);h.wrapS=i.RepeatWrapping,h.minFilter=h.magFilter=i.LinearFilter,h.needsUpdate=!0;const g=new i.Scene,t=new i.ShaderMaterial({side:i.BackSide,toneMapped:!1,uniforms:{lat:{value:h}},vertexShader:"varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`uniform sampler2D lat;varying vec3 direction;
     void main(){vec3 d=normalize(direction);vec2 uv=vec2(.5+atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886);
-    gl_FragColor=texture2D(lat,uv);}`});return b.userData.radiance=v,b.add(new i.Mesh(new i.SphereGeometry(32,48,24),t)),b}const S=`
+    gl_FragColor=texture2D(lat,uv);}`});return g.userData.radiance=h,g.add(new i.Mesh(new i.SphereGeometry(32,48,24),t)),g}const S=`
  varying vec2 vAccess;varying vec3 vVehicle;
  uniform sampler2D bodyHeight;
  uniform float rideDelta;
@@ -22,7 +22,7 @@ import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDec
    overhead=mix(.065,1.,sqrt(max(.0,vAccess.y)))*(1.-.965*roof);
    ambientAccess*=1.-.36*roof;
  }
-`,D=`
+`,C=`
  uniform sampler2D roadHDR;
  uniform float blendHDR,sceneKind,travel;
    uniform vec4 lakeWeather; uniform float landExposure; uniform vec4 ventGrade;
@@ -121,15 +121,15 @@ import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDec
  }
  vec4 radianceAt(vec3 r,float roughness){return radianceBlend(r,roughness,blendHDR);
  }
-`;function A(a,c){const e=["Windshield","RearGlass","SideGlass","RoofGlass","MirrorGlass","Cover","RedCover","Optic"].includes(a.name);a.onBeforeCompile=s=>{Object.assign(s.uniforms,c),s.vertexShader=`attribute vec2 bakedAccess; varying vec2 vAccess; varying vec3 vVehicle;
-`+s.vertexShader.replace("#include <project_vertex>",`
+`;function A(a,c){const e=["Windshield","RearGlass","SideGlass","RoofGlass","MirrorGlass","Cover","RedCover","Optic"].includes(a.name);a.onBeforeCompile=l=>{Object.assign(l.uniforms,c),l.vertexShader=`attribute vec2 bakedAccess; varying vec2 vAccess; varying vec3 vVehicle;
+`+l.vertexShader.replace("#include <project_vertex>",`
      vAccess=bakedAccess;vVehicle=(modelMatrix*vec4(transformed,1.)).xyz;
      #include <project_vertex>
-   `);const l=i.ShaderChunk.envmap_physical_pars_fragment.replace("textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 )","radianceAt(worldNormal,1.)").replace("textureCubeUV( envMap, envMapRotation * reflectVec, roughness )","radianceAt(reflectVec,roughness)"),r=i.ShaderChunk.lights_fragment_begin.replaceAll("RE_Direct( directLight,",`
+   `);const d=i.ShaderChunk.envmap_physical_pars_fragment.replace("textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 )","radianceAt(worldNormal,1.)").replace("textureCubeUV( envMap, envMapRotation * reflectVec, roughness )","radianceAt(reflectVec,roughness)"),s=i.ShaderChunk.lights_fragment_begin.replaceAll("RE_Direct( directLight,",`
      directLight.color*=mix(.44+.56*overhead,overhead,smoothstep(.04,.55,inverseTransformDirection(directLight.direction,viewMatrix).z));
-     RE_Direct( directLight,`),d=e&&!a.userData.showOld?S.replace(/void readAccess\(\)[\s\S]*$/,`void readAccess(){ambientAccess=.97;overhead=.985;}
-`):S;s.fragmentShader=d+s.fragmentShader.replace("#include <envmap_physical_pars_fragment>",D+l).replace("#include <lights_fragment_begin>",`readAccess();
-`+r).replace("#include <aomap_fragment>",`
+     RE_Direct( directLight,`),p=e&&!a.userData.showOld?S.replace(/void readAccess\(\)[\s\S]*$/,`void readAccess(){ambientAccess=.97;overhead=.985;}
+`):S;l.fragmentShader=p+l.fragmentShader.replace("#include <envmap_physical_pars_fragment>",C+d).replace("#include <lights_fragment_begin>",`readAccess();
+`+s).replace("#include <aomap_fragment>",`
        #include <aomap_fragment>
        float openSky=ambientAccess*(.6+.4*overhead);
        float cavity=.065+.935*openSky;
@@ -146,7 +146,7 @@ import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDec
        vec3 excess=max(outgoingLight-.62,vec3(0.));
        outgoingLight=min(outgoingLight,vec3(.62))+.38*(1.-exp(-excess/.38));
        #include <opaque_fragment>
-     `)},a.customProgramCacheKey=()=>e&&!a.userData.showOld?"pharos-glazing-2":"pharos-hdr-visibility-1",a.needsUpdate=!0}export function lightVehicle(a,c,e,s,l,r=null){if(s.length!==191111*2+1024*512)throw Error("Unexpected occlusion data");const h=new i.DataTexture(s.subarray(191111*2),1024,512,i.RedFormat);h.minFilter=h.magFilter=i.LinearFilter,h.needsUpdate=!0;const p=new i.PMREMGenerator(a),v=L(l.hdr),b=p.fromScene(v,0,.1,60,{size:256});b.texture.name="Pharos Arc Studio · RGBE",v.children[0].geometry.dispose(),v.children[0].material.dispose(),c.environment=b.texture,c.environmentIntensity=.88;const t={discHDR:{value:E()},wheelHousing:{value:T(l.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new i.Color},finish10:{value:new i.Vector4},pane10:{value:new i.Vector4},depth10:{value:new i.Vector3},lens10:{value:new i.Vector4},env10:{value:1},studioSharp:{value:v.userData.radiance},roomTint:{value:new i.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new i.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new i.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new i.Vector3},partB:{value:new i.Vector3},bodyHeight:{value:h},roadHDR:{value:b.texture},sightColor:{value:null},sightDepth:{value:null},sightOrigin:{value:Array.from({length:3},()=>new i.Vector4)},sightFrame:{value:Array.from({length:3},()=>new i.Vector4)},sightWeight:{value:new i.Vector4(0,0,0,0)},rainFilm:{value:new i.Vector2},landExposure:{value:0},ventGrade:{value:new i.Vector4(0,0,0,0)},lakeWeather:{value:new i.Vector4},lakeSun:{value:new i.Vector3},keyTint:{value:new i.Color},skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};let n=0;const x=new Set;let g;if(e.traverse(o=>{o.material?.name==="Crest"&&(g=o.material)}),e.traverse(o=>{if(!o.isMesh)return;const f=o.geometry,u=n+2*f.attributes.position.count;f.setAttribute("bakedAccess",new i.BufferAttribute(s.subarray(n,u),2,!0)),["Seats","Cabin","Dash","Compartments"].includes(o.material.name)&&P(f,r,null,n,f.attributes.position.count,s),n=u;for(const m of[o.material].flat())!x.has(m)&&m.isMeshStandardMaterial&&(x.add(m),m.name==="Lettering"&&g&&(m.color.copy(g.color),m.metalness=g.metalness,m.roughness=g.roughness,m.envMapIntensity=g.envMapIntensity),finishSurface(m,t))}),n!==191111*2)throw Error("Visibility bake needs the original mesh order");const y=new Map,w=["Dawn HDR","City HDR","Tunnel HDR","Coast HDR","Night HDR","Charging HDR"],R=new i.Vector3(0,0,.95);return{incident(o,f,u,m,k){t.sightColor.value=o,t.sightDepth.value=f,t.sightOrigin.value=u,t.sightFrame.value=m,t.sightWeight.value=k},rainFrame:(o,f)=>t.rainFilm.value.set(o,f),rainShelter:t.bodyHeight,prepare(o,f){for(let u=0;u<6;u++)this.set(o,f,u,0,0);this.reset()},tune(o){t.tint10.value.setHex(o.tint),t.finish10.value.set(o.metal,o.rough,o.coat,o.gloss),t.env10.value=o.env,t.pane10.value.set(o.pane,o.blur,o.wind,0),t.depth10.value.set(o.sides,o.roof,o.back),t.lens10.value.set(o.lamp,o.tail,o.haze,o.smoke)},inlet:(o,f,u)=>F(o,t,f,u),trim:(o,f)=>{t.cabTone.value=o,t.privacyPane.value=f},backdrop:o=>{t.roomTint.value.set(16777215).lerp(new i.Color(o),.14)},archMask:o=>t.wheelAtlasEnabled.value=+o,alloy:(o,f)=>t.wheelResponse.value.set(o,f),studio:(o,f)=>{t.studioEV.value=o,t.paneDensity.value=f},stripes:(o,f,u,m,k=1)=>{t.zebra.value.set(+o,f,u,m),t.stripeContrast.value=k},sweep:o=>t.studioAngle.value=o,openings:o=>{t.partA.value.fromArray(o),t.partB.value.fromArray(o,3)},ride:o=>t.rideDelta.value=o,conditions(o,f,u,m,k,z=0,W=null){t.landExposure.value=z,W?t.ventGrade.value.copy(W):t.ventGrade.value.set(0,0,0,0),t.skyEmission.value=o,t.lakeSun.value.copy(f),t.keyTint.value.copy(u),t.blendHDR.value=m,t.lakeWeather.value.copy(k)},lagoon(o){return p.fromScene(o,0,.055,820,{size:256,position:new i.Vector3(0,0,1)})},lake(o,f){t.roadHDR.value=o.texture,t.sceneKind.value=6,t.travel.value=f},reset:()=>{t.blendHDR.value=0,t.roadHDR.value=b.texture,t.sceneKind.value=-1,t.travel.value=0},set(o,f,u,m,k){const z=Math.min(u,5);if(!y.has(z)){f(0,u,0,{position:R}),f.capture(!0);let W;try{W=p.fromScene(o,0,.055,440,{size:256,position:R})}finally{f.capture(!1)}W.texture.name=w[z],y.set(z,W)}t.roadHDR.value=y.get(z).texture,t.blendHDR.value=m,t.sceneKind.value=z,t.travel.value=k},info:()=>({room:b.texture.name,hdr:t.roadHDR.value.name,blend:t.blendHDR.value,cabin:t.cabTone.value,privacy:t.privacyPane.value,style:t.wheelResponse.value.x,weight:t.wheelResponse.value.y,travel:t.travel.value,kind:t.sceneKind.value,vertices:n/2,ride:t.rideDelta.value,probes:y.size,halfFloat:b.texture.type===i.HalfFloatType})}}function C(a,c){a.envMapIntensity=a.name==="Dash"?.21:.12,a.onBeforeCompile=e=>{e.uniforms.partA=c.partA,e.uniforms.partB=c.partB,e.vertexShader=`attribute vec4 accessA,accessB;uniform vec3 partA,partB;varying float localAccess;
+     `)},a.customProgramCacheKey=()=>e&&!a.userData.showOld?"pharos-glazing-2":"pharos-hdr-visibility-1",a.needsUpdate=!0}function V(a){if(!L.safe&&(a.extensions.has("EXT_color_buffer_float")||a.extensions.has("EXT_color_buffer_half_float")))return new i.PMREMGenerator(a);class c extends i.PMREMGenerator{_allocateTargets(){const l=super._allocateTargets();return l.texture.type=this._pingPongRenderTarget.texture.type=i.UnsignedByteType,l}}return document.documentElement.dataset.probe="rgba8",new c(a)}export function lightVehicle(a,c,e,l,d,s=null){if(l.length!==191111*2+1024*512)throw Error("Unexpected occlusion data");const v=new i.DataTexture(l.subarray(191111*2),1024,512,i.RedFormat);v.minFilter=v.magFilter=i.LinearFilter,v.needsUpdate=!0;const r=V(a),h=D(d.hdr),g=r.fromScene(h,0,.1,60,{size:256});g.texture.name="Pharos Arc Studio · RGBE",h.children[0].geometry.dispose(),h.children[0].material.dispose(),c.environment=g.texture,c.environmentIntensity=.88;const t={discHDR:{value:_()},wheelHousing:{value:F(d.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new i.Color},finish10:{value:new i.Vector4},pane10:{value:new i.Vector4},depth10:{value:new i.Vector3},lens10:{value:new i.Vector4},env10:{value:1},studioSharp:{value:h.userData.radiance},roomTint:{value:new i.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new i.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new i.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new i.Vector3},partB:{value:new i.Vector3},bodyHeight:{value:v},roadHDR:{value:g.texture},sightColor:{value:null},sightDepth:{value:null},sightOrigin:{value:Array.from({length:3},()=>new i.Vector4)},sightFrame:{value:Array.from({length:3},()=>new i.Vector4)},sightWeight:{value:new i.Vector4(0,0,0,0)},rainFilm:{value:new i.Vector2},landExposure:{value:0},ventGrade:{value:new i.Vector4(0,0,0,0)},lakeWeather:{value:new i.Vector4},lakeSun:{value:new i.Vector3},keyTint:{value:new i.Color},skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};let n=0;const u=new Set;let m;if(e.traverse(o=>{o.material?.name==="Crest"&&(m=o.material)}),e.traverse(o=>{if(!o.isMesh)return;const f=o.geometry,x=n+2*f.attributes.position.count;f.setAttribute("bakedAccess",new i.BufferAttribute(l.subarray(n,x),2,!0)),["Seats","Cabin","Dash","Compartments"].includes(o.material.name)&&T(f,s,null,n,f.attributes.position.count,l),n=x;for(const y of[o.material].flat())!u.has(y)&&y.isMeshStandardMaterial&&(u.add(y),y.name==="Lettering"&&m&&(y.color.copy(m.color),y.metalness=m.metalness,y.roughness=m.roughness,y.envMapIntensity=m.envMapIntensity),finishSurface(y,t))}),n!==191111*2)throw Error("Visibility bake needs the original mesh order");const b=new Map,w=["Dawn HDR","City HDR","Tunnel HDR","Coast HDR","Night HDR","Charging HDR"],R=new i.Vector3(0,0,.95);return{incident(o,f,x,y,k){t.sightColor.value=o,t.sightDepth.value=f,t.sightOrigin.value=x,t.sightFrame.value=y,t.sightWeight.value=k},rainFrame:(o,f)=>t.rainFilm.value.set(o,f),rainShelter:t.bodyHeight,prepare(o,f){for(let x=0;x<6;x++)this.set(o,f,x,0,0);this.reset()},tune(o){t.tint10.value.setHex(o.tint),t.finish10.value.set(o.metal,o.rough,o.coat,o.gloss),t.env10.value=o.env,t.pane10.value.set(o.pane,o.blur,o.wind,0),t.depth10.value.set(o.sides,o.roof,o.back),t.lens10.value.set(o.lamp,o.tail,o.haze,o.smoke)},inlet:(o,f,x)=>M(o,t,f,x),trim:(o,f)=>{t.cabTone.value=o,t.privacyPane.value=f},backdrop:o=>{t.roomTint.value.set(16777215).lerp(new i.Color(o),.14)},archMask:o=>t.wheelAtlasEnabled.value=+o,alloy:(o,f)=>t.wheelResponse.value.set(o,f),studio:(o,f)=>{t.studioEV.value=o,t.paneDensity.value=f},stripes:(o,f,x,y,k=1)=>{t.zebra.value.set(+o,f,x,y),t.stripeContrast.value=k},sweep:o=>t.studioAngle.value=o,openings:o=>{t.partA.value.fromArray(o),t.partB.value.fromArray(o,3)},ride:o=>t.rideDelta.value=o,conditions(o,f,x,y,k,z=0,W=null){t.landExposure.value=z,W?t.ventGrade.value.copy(W):t.ventGrade.value.set(0,0,0,0),t.skyEmission.value=o,t.lakeSun.value.copy(f),t.keyTint.value.copy(x),t.blendHDR.value=y,t.lakeWeather.value.copy(k)},lagoon(o){return r.fromScene(o,0,.055,820,{size:256,position:new i.Vector3(0,0,1)})},lake(o,f){t.roadHDR.value=o.texture,t.sceneKind.value=6,t.travel.value=f},reset:()=>{t.blendHDR.value=0,t.roadHDR.value=g.texture,t.sceneKind.value=-1,t.travel.value=0},set(o,f,x,y,k){const z=Math.min(x,5);if(!b.has(z)){f(0,x,0,{position:R}),f.capture(!0);let W;try{W=r.fromScene(o,0,.055,440,{size:256,position:R})}finally{f.capture(!1)}W.texture.name=w[z],b.set(z,W)}t.roadHDR.value=b.get(z).texture,t.blendHDR.value=y,t.sceneKind.value=z,t.travel.value=k},info:()=>({room:g.texture.name,hdr:t.roadHDR.value.name,blend:t.blendHDR.value,cabin:t.cabTone.value,privacy:t.privacyPane.value,style:t.wheelResponse.value.x,weight:t.wheelResponse.value.y,travel:t.travel.value,kind:t.sceneKind.value,vertices:n/2,ride:t.rideDelta.value,probes:b.size,halfFloat:g.texture.type===i.HalfFloatType})}}function P(a,c){a.envMapIntensity=a.name==="Dash"?.21:.12,a.onBeforeCompile=e=>{e.uniforms.partA=c.partA,e.uniforms.partB=c.partB,e.vertexShader=`attribute vec4 accessA,accessB;uniform vec3 partA,partB;varying float localAccess;
 `+e.vertexShader.replace("#include <begin_vertex>",`
    #include <begin_vertex>
    float rest=accessA.x;
@@ -170,15 +170,15 @@ import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDec
     reflectedLight.indirectDiffuse*=mix(.32,1.,sky);
     reflectedLight.directSpecular*=mix(.035,.31,sky)*localAO;
     reflectedLight.indirectSpecular*=mix(.1,.63,sky);
-  `)},a.customProgramCacheKey=()=>"pharos-open-3",a.needsUpdate=!0}function V(a,c){if(["Seats","Cabin","Dash","Compartments"].includes(a.name)){C(a,c);return}A(a,c);const s=a.name==="Window_Satin",l=a.name==="Rim",r=a.name==="Insert",d=a.isMeshPhysicalMaterial&&a.clearcoat>.1;if(!s&&!l&&!r&&!d)return;const h=a.onBeforeCompile;s&&(a.envMapIntensity=.29),(l||r)&&(a.envMapIntensity=l?1.09:.89),a.onBeforeCompile=p=>{if(h(p),d)p.fragmentShader=p.fragmentShader.replace("ambientAccess=smoothstep",`
+  `)},a.customProgramCacheKey=()=>"pharos-open-3",a.needsUpdate=!0}function E(a,c){if(["Seats","Cabin","Dash","Compartments"].includes(a.name)){P(a,c);return}A(a,c);const l=a.name==="Window_Satin",d=a.name==="Rim",s=a.name==="Insert",p=a.isMeshPhysicalMaterial&&a.clearcoat>.1;if(!l&&!d&&!s&&!p)return;const v=a.onBeforeCompile;l&&(a.envMapIntensity=.29),(d||s)&&(a.envMapIntensity=d?1.09:.89),a.onBeforeCompile=r=>{if(v(r),p)r.fragmentShader=r.fragmentShader.replace("ambientAccess=smoothstep",`
      roof*=1.-smoothstep(2.13,2.28,abs(vVehicle.x))*smoothstep(.19,.29,z);
-     ambientAccess=smoothstep`);else if(s&&a.userData.originalAO)return;s?p.fragmentShader=p.fragmentShader.replace(/void readAccess\(\)\s*\{[^}]*\}/,"void readAccess(){ambientAccess=.935;overhead=.965;}"):p.fragmentShader=p.fragmentShader.replace("readAccess();",`
+     ambientAccess=smoothstep`);else if(l&&a.userData.originalAO)return;l?r.fragmentShader=r.fragmentShader.replace(/void readAccess\(\)\s*\{[^}]*\}/,"void readAccess(){ambientAccess=.935;overhead=.965;}"):r.fragmentShader=r.fragmentShader.replace("readAccess();",`
      readAccess();
      float outsideFace=smoothstep(.806,.89,abs(vVehicle.y));
      // Outboard faces see the bright side of the studio, even under a fender.
      ambientAccess=mix(ambientAccess,max(ambientAccess,.85),outsideFace*.9);
      overhead=mix(overhead,max(overhead,.94),outsideFace*.87);
-   `)},a.customProgramCacheKey=()=>s&&a.userData.originalAO?"satin-compare-3":s?"satin-black-3":d?"clearcoat-3":"diecast-3",a.needsUpdate=!0}function P(a,c,e,s,l,r){const d=r.subarray(s,s+l*2);if(c){const h=new i.InterleavedBuffer(c.subarray(4*s,4*s+l*8),8);a.setAttribute("accessA",new i.InterleavedBufferAttribute(h,4,0,!0)),a.setAttribute("accessB",new i.InterleavedBufferAttribute(h,4,4,!0))}else{const h=new Uint8Array(l*4);for(let v=0;v<l;v++)h.fill(Math.round(.74*d[v*2]+.26*d[v*2+1]),4*v,4*v+4);const p=new i.BufferAttribute(h,4,!0);a.setAttribute("accessA",p),a.setAttribute("accessB",p)}}function E(){const c=new Uint16Array(16384),e=(r,d)=>Math.exp(-((r/d)**2)),s=(r,d,h)=>.028+(1.75*h(d+.27*r-.34,.29)+7.6*h(d+.31*r-.19,.073)+2.35*h(d-.21*r+.45,.098))*h(r,.64)+5.4*h(r-.86,.32)*h(d-.08*r-.195,.067);for(let r=0;r<128;r++)for(let d=0;d<128;d++)c[r*128+d]=i.DataUtils.toHalfFloat(s((d+.5)/128*2-1,(r+.5)/128*2-1,e));const l=new i.DataTexture(c,128,128,i.RedFormat,i.HalfFloatType);return l.name="Black alloy · linear HDR",l.magFilter=i.LinearFilter,l.minFilter=i.LinearMipmapLinearFilter,l.generateMipmaps=!0,l.needsUpdate=!0,l}function T(a){if(a.length!==3584*36*4)throw Error("Wrong wheel visibility atlas");const c=new i.DataTexture(a,128,1008,i.RGBAFormat);return c.name="Wheel housing visibility · linear RGBA",c.wrapS=i.RepeatWrapping,c.magFilter=c.minFilter=i.LinearFilter,c.generateMipmaps=!1,c.needsUpdate=!0,c}export function finishSurface(a,c){V(a,c);const e=a.name,s=a.isMeshPhysicalMaterial;if(e==="Seats"||e==="Cabin"||e==="Dash"){const t=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-leather-r9-"+e,a.onBeforeCompile=n=>{t(n),n.uniforms.cabTone=c.cabTone,e==="Dash"&&(n.vertexShader=`varying float doorY;
+   `)},a.customProgramCacheKey=()=>l&&a.userData.originalAO?"satin-compare-3":l?"satin-black-3":p?"clearcoat-3":"diecast-3",a.needsUpdate=!0}function T(a,c,e,l,d,s){const p=s.subarray(l,l+d*2);if(c){const v=new i.InterleavedBuffer(c.subarray(4*l,4*l+d*8),8);a.setAttribute("accessA",new i.InterleavedBufferAttribute(v,4,0,!0)),a.setAttribute("accessB",new i.InterleavedBufferAttribute(v,4,4,!0))}else{const v=new Uint8Array(d*4);for(let h=0;h<d;h++)v.fill(Math.round(.74*p[h*2]+.26*p[h*2+1]),4*h,4*h+4);const r=new i.BufferAttribute(v,4,!0);a.setAttribute("accessA",r),a.setAttribute("accessB",r)}}function _(){const c=new Uint16Array(16384),e=(r,h)=>Math.exp(-((r/h)**2)),l=(r,h,g)=>.028+(1.75*g(h+.27*r-.34,.29)+7.6*g(h+.31*r-.19,.073)+2.35*g(h-.21*r+.45,.098))*g(r,.64)+5.4*g(r-.86,.32)*g(h-.08*r-.195,.067);for(let r=0;r<128;r++)for(let h=0;h<128;h++)c[r*128+h]=i.DataUtils.toHalfFloat(l((h+.5)/128*2-1,(r+.5)/128*2-1,e));const d=new i.DataTexture(c,128,128,i.RedFormat,i.HalfFloatType);d.name="Black alloy · linear HDR",d.magFilter=i.LinearFilter,d.minFilter=i.LinearMipmapLinearFilter,d.generateMipmaps=!1;let s=c;const{fromHalfFloat:p,toHalfFloat:v}=i.DataUtils;for(let r=128;r>=1&&(d.mipmaps.push({data:s,width:r,height:r}),r!==1);r>>=1){const h=new Uint16Array(r*r/4);let g=0;for(let t=0;t<r;t+=2)for(let n=0;n<r;n+=2){const u=t*r+n;h[g++]=v((p(s[u])+p(s[u+1])+p(s[u+r])+p(s[u+r+1]))*.25)}s=h}return d.needsUpdate=!0,d}function F(a){if(a.length!==3584*36*4)throw Error("Wrong wheel visibility atlas");const c=new i.DataTexture(a,128,1008,i.RGBAFormat);return c.name="Wheel housing visibility · linear RGBA",c.wrapS=i.RepeatWrapping,c.magFilter=c.minFilter=i.LinearFilter,c.generateMipmaps=!1,c.needsUpdate=!0,c}export function finishSurface(a,c){E(a,c);const e=a.name,l=a.isMeshPhysicalMaterial;if(e==="Seats"||e==="Cabin"||e==="Dash"){const t=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-leather-r9-"+e,a.onBeforeCompile=n=>{t(n),n.uniforms.cabTone=c.cabTone,e==="Dash"&&(n.vertexShader=`varying float doorY;
 `+n.vertexShader.replace("#include <project_vertex>",`doorY=abs((modelMatrix*vec4(transformed,1.)).y);
 #include <project_vertex>`),n.fragmentShader=`varying float doorY;
 `+n.fragmentShader),n.fragmentShader=`uniform float cabTone;
@@ -211,7 +211,7 @@ contact10=pin10;guardP=position;`),n.fragmentShader=`varying vec3 guardP; varyin
       float ledge=smoothstep(2.205,2.255,guardP.x)*(.38+.62*max(0.,guardN.z));
       baffle+=vec3(.0034,.004,.0047)*(.21+ledge)*(.6+.4*ambientAccess);
       outgoingLight=mix(outgoingLight,baffle,inlet);
-      // Soft highlight shoulder`)};return}const l=["Windshield","SideGlass","RearGlass","RoofGlass"].includes(e),r=["RedCover","Tail_Lamp","Cover","Optic","LampShell","LampFin","GuideEdge","High_Beam","Head_Lamp"].includes(e),d=["Rim","Insert","HubMark","Rotor","Tire1Mtl","Caliper"].includes(e),h=["Crest","Lettering"].includes(e),p=["Liner","Diffuser","TailBed"].includes(e);if(!(e==="MirrorGlass"||l||s||r||d||h||p))return;e==="Cover"&&(a.userData.guide={value:new i.Vector2});const v=a.onBeforeCompile,b=a.customProgramCacheKey;a.customProgramCacheKey=()=>b.call(a)+"-r12-"+(h?"silver21":s?"base":e),a.onBeforeCompile=t=>{if(v(t),!t.fragmentShader.includes("radianceAt("))throw Error("Missing reflection path "+e);(l||r||d||h)&&(t.vertexShader=`varying vec3 opticP;
+      // Soft highlight shoulder`)};return}const d=["Windshield","SideGlass","RearGlass","RoofGlass"].includes(e),s=["RedCover","Tail_Lamp","Cover","Optic","LampShell","LampFin","GuideEdge","High_Beam","Head_Lamp"].includes(e),p=["Rim","Insert","HubMark","Rotor","Tire1Mtl","Caliper"].includes(e),v=["Crest","Lettering"].includes(e),r=["Liner","Diffuser","TailBed"].includes(e);if(!(e==="MirrorGlass"||d||l||s||p||v||r))return;e==="Cover"&&(a.userData.guide={value:new i.Vector2});const h=a.onBeforeCompile,g=a.customProgramCacheKey;a.customProgramCacheKey=()=>g.call(a)+"-r12-"+(v?"silver21":l?"base":e),a.onBeforeCompile=t=>{if(h(t),!t.fragmentShader.includes("radianceAt("))throw Error("Missing reflection path "+e);(d||s||p||v)&&(t.vertexShader=`varying vec3 opticP;
 `+t.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 opticP=position;`),t.fragmentShader=`varying vec3 opticP;
 `+t.fragmentShader),e==="SideGlass"&&(t.vertexShader=`attribute float belt10; varying float reveal10;
@@ -240,7 +240,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
        parallaxR=normalize(mix(R,normalize(groundRay),.74*smoothstep(.025,.42,-R.z)));
      }
      float aa9=min(.219,length(fwidth(R))*.42);
-  `;if(s)t.fragmentShader=`uniform vec4 zebra;uniform float stripeContrast;
+  `;if(l)t.fragmentShader=`uniform vec4 zebra;uniform float stripeContrast;
 `+t.fragmentShader,n+=`
      // A pigmented metallic layer and neutral clearcoat lit exclusively by the IBL.
      vec3 env=radianceAt(parallaxR,max(.025,finish10.w*.56)+aa9).rgb*env10;
@@ -387,7 +387,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
    `;else if(e==="MirrorGlass")n+=`
     vec3 mirror=radianceAt(parallaxR,.032+aa9).rgb;
     outgoingLight=(vec3(.003,.006,.009)+vec3(.59,.65,.69)*mirror/(1.+.44*dot(mirror,vec3(.24,.67,.09))))*studioEV;
-   `;else if(l)n+=`
+   `;else if(d)n+=`
     // All the panes see the same direction, diffusion and ceiling as the paint.
     vec3 energy=radianceAt(parallaxR,pane10.y+aa9).rgb;
     float nearCover=0.;if(sceneKind==6.)energy=roadsideReturn(energy,vVehicle,R,aa9,1.,nearCover);
@@ -438,7 +438,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
     outgoingLight=mix(outgoingLight,.0017+outgoingLight*.977,frit);
     `}
 
-   `;else if(d){const g=e==="Rim"||e==="Insert";g&&(t.fragmentShader=`uniform sampler2D discHDR;
+   `;else if(p){const m=e==="Rim"||e==="Insert";m&&(t.fragmentShader=`uniform sampler2D discHDR;
 `+t.fragmentShader),t.vertexShader=`varying vec2 archRadial;
 `+t.vertexShader.replace("#include <begin_vertex>",`
      #include <begin_vertex>
@@ -496,10 +496,10 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
     float glossW=mix(1.,.10+.90*transmissionW,maskW);
     float contactW=mix(1.,.29+.71*groundW,atlasWeight);
     float blurW=${e==="Tire1Mtl"?".215":e==="Rim"?".335":".105"};
-    vec3 spec=radianceBlend(parallaxR,min(.96,${g?"mix(max(.208,widthW),widthW,silverStyle)":"widthW"}+blurW*maskW+aa9),worldKey).rgb;
+    vec3 spec=radianceBlend(parallaxR,min(.96,${m?"mix(max(.208,widthW),widthW,silverStyle)":"widthW"}+blurW*maskW+aa9),worldKey).rgb;
     float spread=dot(spec,vec3(.24,.68,.08));
     vec3 steel=spec/(1.+.33*spread);
-    ${g?`
+    ${m?`
     // Keep the backdrop colour and its moving highlights, low-pass the smaller
     // details. The studio strip uses the unwarped world ray, never mesh UVs.
     float discWeight=0.;
@@ -625,7 +625,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
       vec3 prism=vec3(.244,.002,.005)*(.52+.42*(.5+.5*N.z)+.069*grooves);
       outgoingLight=(prism+clean*(.019+.15*stepEdge))*studioEV+totalEmissiveRadiance*vec3(2.73,.64,.55)*(1.+.106*grooves);
      `}
-   `:h?n+=`// R13. Shared brushed silver, measured in the face of each stamped mark.
+   `:v?n+=`// R13. Shared brushed silver, measured in the face of each stamped mark.
     // The hood T is 80 mm wide, the two trunk rows 397 and 161 mm. Orient
     // the reflection card into each local frame before the common polish.
     vec3 cardRay=parallaxR;
@@ -673,7 +673,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
     glint*=mix(1.,(.44+.46*smoothstep(.018,.74,daylight))*(1.-.65*(sceneKind==6.?lakeWeather.y:0.)),grazing);
     alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;
     outgoingLight=alloy*studioEV;
-`:r&&(e==="Cover"||e==="Optic"?n+=`
+`:s&&(e==="Cover"||e==="Optic"?n+=`
     // Fresnel, PMREM and directional HDR follow the same camera ray as glazing.
     vec3 h=radianceAt(parallaxR,lens10.z+${e==="Cover"?"0.":".094"}+aa9).rgb;
     float intensity=dot(h,vec3(.255,.67,.075));
@@ -722,7 +722,7 @@ if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.re
    `:n+=`
     vec3 h=radianceAt(parallaxR,.23).rgb;
     outgoingLight=(vec3(.003,.004,.008)+h*${e==="LampShell"?".0025":e==="GuideEdge"?".013":".011"}+fresnel*h*.008)*studioEV;
-   `);if(s||l){t.fragmentShader=`// Water lives in the vehicle frame. An offset seed on every cell keeps the
+   `);if(l||d){t.fragmentShader=`// Water lives in the vehicle frame. An offset seed on every cell keeps the
 // fine beads still as the eye passes. The larger beads move down the panes.
 uniform vec2 rainFilm;
 vec3 beadKey(vec2 q){
@@ -872,17 +872,17 @@ vec3 roadsideReturn(vec3 base,vec3 p,vec3 r,float aa,float pane,out float cover)
    if(sightWeight.w>1.5)return 5.*vec3(a.a,b.a,c.a);
    return film;
 }
-`+t.fragmentShader;const g=l&&e!=="RoofGlass";n+=`
-if(sceneKind==6.&&rainFilm.x>.001)outgoingLight=wetFinish(outgoingLight,V,N,vVehicle,`+(e==="SideGlass"?"vec2(vVehicle.x,vVehicle.z)":e==="Windshield"?"vec2(vVehicle.y,.47*vVehicle.z-.887*vVehicle.x)":e==="RearGlass"?"vec2(vVehicle.y,.486*vVehicle.z+.874*vVehicle.x)":e==="RoofGlass"?"vVehicle.xy":"(abs(N.z)>.53?vVehicle.xy:abs(N.y)>.63?vVehicle.xz:vVehicle.yz)")+","+(l?"1.":"0.")+","+(g?"1.":"0.")+`,1.-lakeWeather.y,rainFilm.y);
-`}const x=`
+`+t.fragmentShader;const m=d&&e!=="RoofGlass";n+=`
+if(sceneKind==6.&&rainFilm.x>.001)outgoingLight=wetFinish(outgoingLight,V,N,vVehicle,`+(e==="SideGlass"?"vec2(vVehicle.x,vVehicle.z)":e==="Windshield"?"vec2(vVehicle.y,.47*vVehicle.z-.887*vVehicle.x)":e==="RearGlass"?"vec2(vVehicle.y,.486*vVehicle.z+.874*vVehicle.x)":e==="RoofGlass"?"vVehicle.xy":"(abs(N.z)>.53?vVehicle.xy:abs(N.y)>.63?vVehicle.xz:vVehicle.yz)")+","+(d?"1.":"0.")+","+(m?"1.":"0.")+`,1.-lakeWeather.y,rainFilm.y);
+`}const u=`
     vec3 excess=max(outgoingLight-.56,vec3(0.));
     outgoingLight=min(outgoingLight,vec3(.56))+.44*(1.-exp(-excess/.51));
   `;t.fragmentShader=`uniform vec4 finish10,pane10,lens10;uniform vec3 depth10,tint10;uniform float env10,studioEV,paneDensity,privacyPane;
-`+t.fragmentShader.replace(/\/\/ Soft highlight shoulder[\s\S]*?#include <opaque_fragment>/,n+(s?"if(zebra.x<.5){"+x+"}":x)+`
-#include <opaque_fragment>`)}}function F(a,c,e,s){A(a,c);const l=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-car-inlet-r11",a.onBeforeCompile=r=>{l(r),r.uniforms.portFinish=e,r.uniforms.portState=s,r.vertexShader=`attribute vec2 inletFinish;varying vec2 pFinish;varying vec3 pLocal;
-`+r.vertexShader.replaceAll("bakedAccess","inletAccess").replace("#include <begin_vertex>",`#include <begin_vertex>
-pFinish=inletFinish;pLocal=position;`),r.fragmentShader=`varying vec2 pFinish;varying vec3 pLocal;uniform vec4 portFinish;uniform vec2 portState;uniform float studioEV;
-`+r.fragmentShader.replace("// Soft highlight shoulder",`
+`+t.fragmentShader.replace(/\/\/ Soft highlight shoulder[\s\S]*?#include <opaque_fragment>/,n+(l?"if(zebra.x<.5){"+u+"}":u)+`
+#include <opaque_fragment>`)}}function M(a,c,e,l){A(a,c);const d=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-car-inlet-r11",a.onBeforeCompile=s=>{d(s),s.uniforms.portFinish=e,s.uniforms.portState=l,s.vertexShader=`attribute vec2 inletFinish;varying vec2 pFinish;varying vec3 pLocal;
+`+s.vertexShader.replaceAll("bakedAccess","inletAccess").replace("#include <begin_vertex>",`#include <begin_vertex>
+pFinish=inletFinish;pLocal=position;`),s.fragmentShader=`varying vec2 pFinish;varying vec3 pLocal;uniform vec4 portFinish;uniform vec2 portState;uniform float studioEV;
+`+s.fragmentShader.replace("// Soft highlight shoulder",`
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     vec3 eye11=normalize(cameraPosition-vVehicle);
     float grazing11=pow(1.-abs(clamp(dot(eye11,n),-1.,1.)),3.);
