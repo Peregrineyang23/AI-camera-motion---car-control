@@ -1,49 +1,7 @@
-import * as T from './vendor.mjs?v=r13a';
-
-
-// Z-up photographic cyclorama. Radiance is linear and deliberately exceeds
-// display white. The cards exist only in the HDR probe, never in the viewport.
-function cyclorama(bytes){
- let raw='';
- for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
- let i=raw.indexOf('-Y '),end=raw.indexOf('\n',i);
- const [,height,,width]=raw.slice(i,end).split(' ').map(Number);
- if(width!==2048||height!==1024)throw Error('Unexpected studio dimensions');
- i=end+1;const next=()=>raw.charCodeAt(i++);
- const rgba=new Uint16Array(width*height*4),line=new Uint8Array(width*4);
- for(let y=0;y<height;y++){
-   if(next()!==2||next()!==2||next()*256+next()!==width)throw Error('Bad RGBE scanline');
-   for(let c=0;c<4;c++){
-    let x=c*width;
-    while(x<(c+1)*width){
-     const n=next();
-     if(!n)throw Error('Truncated studio');
-     if(n>128){line.fill(next(),x,x+n-128);x+=n-128}
-     else for(let k=0;k<n;k++)line[x++]=next()
-    }
-   }
-   for(let x=0;x<width;x++){
-    const mul=2**(line[width*3+x]-136),o=(y*width+x)*4;
-    for(let c=0;c<3;c++)rgba[o+c]=T.DataUtils.toHalfFloat(line[c*width+x]*mul);
-    rgba[o+3]=15360;
-   }
- }
- const lat=new T.DataTexture(rgba,width,height,T.RGBAFormat,T.HalfFloatType);
- lat.wrapS=T.RepeatWrapping;lat.minFilter=lat.magFilter=T.LinearFilter;lat.needsUpdate=true;
- const scene=new T.Scene(),mat=new T.ShaderMaterial({
-   side:T.BackSide,toneMapped:false,uniforms:{lat:{value:lat}},
-   vertexShader:'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`uniform sampler2D lat;varying vec3 direction;
+import*as i from"./vendor.mjs?v=trailsB50cc88";function L(a){const c=new TextDecoder().decode(a.subarray(0,256));let e=c.indexOf("-Y "),s=c.indexOf(`
+`,e);const[,l,,r]=c.slice(e,s).split(" ").map(Number);if(r!==512||l!==256)throw Error("Unexpected studio dimensions");e=s+1;const d=()=>a[e++],h=new Uint16Array(r*l*4),p=new Uint8Array(r*4);for(let n=0;n<l;n++){if(d()!==2||d()!==2||d()*256+d()!==r)throw Error("Bad RGBE scanline");for(let x=0;x<4;x++){let g=x*r;for(;g<(x+1)*r;){const y=d();if(!y)throw Error("Truncated studio");if(y>128)p.fill(d(),g,g+y-128),g+=y-128;else for(let w=0;w<y;w++)p[g++]=d()}}for(let x=0;x<r;x++){const g=2**(p[r*3+x]-136),y=(n*r+x)*4;for(let w=0;w<3;w++)h[y+w]=i.DataUtils.toHalfFloat(p[w*r+x]*g);h[y+3]=15360}}const v=new i.DataTexture(h,r,l,i.RGBAFormat,i.HalfFloatType);v.wrapS=i.RepeatWrapping,v.minFilter=v.magFilter=i.LinearFilter,v.needsUpdate=!0;const b=new i.Scene,t=new i.ShaderMaterial({side:i.BackSide,toneMapped:!1,uniforms:{lat:{value:v}},vertexShader:"varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`uniform sampler2D lat;varying vec3 direction;
     void main(){vec3 d=normalize(direction);vec2 uv=vec2(.5+atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886);
-    gl_FragColor=texture2D(lat,uv);}`
- });
- scene.userData.radiance=lat;
- scene.add(new T.Mesh(new T.SphereGeometry(32,48,24),mat));return scene;
-}
-
-// The vertex bake is in GLTF primitive order. Rotating parts keep their local
-// AO and look up the stationary body occluder in vehicle space instead.
-const occlusion=`
+    gl_FragColor=texture2D(lat,uv);}`});return b.userData.radiance=v,b.add(new i.Mesh(new i.SphereGeometry(32,48,24),t)),b}const S=`
  varying vec2 vAccess;varying vec3 vVehicle;
  uniform sampler2D bodyHeight;
  uniform float rideDelta;
@@ -64,8 +22,7 @@ const occlusion=`
    overhead=mix(.065,1.,sqrt(max(.0,vAccess.y)))*(1.-.965*roof);
    ambientAccess*=1.-.36*roof;
  }
-`;
-const imageLight=`
+`,D=`
  uniform sampler2D roadHDR;
  uniform float blendHDR,sceneKind,travel;
    uniform vec4 lakeWeather; uniform float landExposure; uniform vec4 ventGrade;
@@ -164,26 +121,15 @@ const imageLight=`
  }
  vec4 radianceAt(vec3 r,float roughness){return radianceBlend(r,roughness,blendHDR);
  }
-`;
-function shade(material,uniforms){
- const glassPass=['Windshield','RearGlass','SideGlass','RoofGlass','MirrorGlass','Cover','RedCover','Optic'].includes(material.name);
- material.onBeforeCompile=program=>{
-   Object.assign(program.uniforms,uniforms);
-   program.vertexShader='attribute vec2 bakedAccess; varying vec2 vAccess; varying vec3 vVehicle;\n'+program.vertexShader.replace('#include <project_vertex>',`
+`;function A(a,c){const e=["Windshield","RearGlass","SideGlass","RoofGlass","MirrorGlass","Cover","RedCover","Optic"].includes(a.name);a.onBeforeCompile=s=>{Object.assign(s.uniforms,c),s.vertexShader=`attribute vec2 bakedAccess; varying vec2 vAccess; varying vec3 vVehicle;
+`+s.vertexShader.replace("#include <project_vertex>",`
      vAccess=bakedAccess;vVehicle=(modelMatrix*vec4(transformed,1.)).xyz;
      #include <project_vertex>
-   `);
-   const ibl=T.ShaderChunk.envmap_physical_pars_fragment
-     .replace('textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 )','radianceAt(worldNormal,1.)')
-     .replace('textureCubeUV( envMap, envMapRotation * reflectVec, roughness )','radianceAt(reflectVec,roughness)');
-   const lamps=T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,',`
+   `);const l=i.ShaderChunk.envmap_physical_pars_fragment.replace("textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 )","radianceAt(worldNormal,1.)").replace("textureCubeUV( envMap, envMapRotation * reflectVec, roughness )","radianceAt(reflectVec,roughness)"),r=i.ShaderChunk.lights_fragment_begin.replaceAll("RE_Direct( directLight,",`
      directLight.color*=mix(.44+.56*overhead,overhead,smoothstep(.04,.55,inverseTransformDirection(directLight.direction,viewMatrix).z));
-     RE_Direct( directLight,`);
-   const access=glassPass&&!material.userData.showOld? occlusion.replace(/void readAccess\(\)[\s\S]*$/, 'void readAccess(){ambientAccess=.97;overhead=.985;}\n'):occlusion;
-   program.fragmentShader=access+program.fragmentShader
-     .replace('#include <envmap_physical_pars_fragment>',imageLight+ibl)
-     .replace('#include <lights_fragment_begin>','readAccess();\n'+lamps)
-     .replace('#include <aomap_fragment>',`
+     RE_Direct( directLight,`),d=e&&!a.userData.showOld?S.replace(/void readAccess\(\)[\s\S]*$/,`void readAccess(){ambientAccess=.97;overhead=.985;}
+`):S;s.fragmentShader=d+s.fragmentShader.replace("#include <envmap_physical_pars_fragment>",D+l).replace("#include <lights_fragment_begin>",`readAccess();
+`+r).replace("#include <aomap_fragment>",`
        #include <aomap_fragment>
        float openSky=ambientAccess*(.6+.4*overhead);
        float cavity=.065+.935*openSky;
@@ -195,127 +141,25 @@ function shade(material,uniforms){
          clearcoatSpecularIndirect*=cavity;
          clearcoatSpecularDirect*=cavity*.17;
        #endif
-     `).replace('#include <opaque_fragment>',`
+     `).replace("#include <opaque_fragment>",`
        // Soft highlight shoulder without changing the UI or lamp emission.
        vec3 excess=max(outgoingLight-.62,vec3(0.));
        outgoingLight=min(outgoingLight,vec3(.62))+.38*(1.-exp(-excess/.38));
        #include <opaque_fragment>
-     `);
- };
- material.customProgramCacheKey=()=>glassPass&&!material.userData.showOld?'pharos-glazing-2':'pharos-hdr-visibility-1';
- material.needsUpdate=true;
-}
-export function lightVehicle(renderer,scene,model,bytes,assets,opened=null){
- const count=191111;
- if(bytes.length!==count*2+1024*512)throw Error('Unexpected occlusion data');
- const height=new T.DataTexture(bytes.subarray(count*2),1024,512,T.RedFormat);
- height.minFilter=height.magFilter=T.LinearFilter;height.needsUpdate=true;
- const pmrem=new T.PMREMGenerator(renderer);
- const room=cyclorama(assets.hdr);
- const studio=pmrem.fromScene(room,0,.1,60,{size:256});
- studio.texture.name='Pharos Arc Studio · RGBE';
- room.children[0].geometry.dispose();room.children[0].material.dispose();
- scene.environment=studio.texture;scene.environmentIntensity=.88;
- const uniforms={discHDR:{value:alloyProbe()},wheelHousing:{value:wheelAtlas12(assets.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new T.Color()},finish10:{value:new T.Vector4()},pane10:{value:new T.Vector4()},depth10:{value:new T.Vector3()},lens10:{value:new T.Vector4()},env10:{value:1},studioSharp:{value:room.userData.radiance},roomTint:{value:new T.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new T.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new T.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new T.Vector3()},partB:{value:new T.Vector3()},bodyHeight:{value:height},roadHDR:{value:studio.texture},
-   sightColor:{value:null},sightDepth:{value:null},
-    sightOrigin:{value:Array.from({length:3},()=>new T.Vector4())},sightFrame:{value:Array.from({length:3},()=>new T.Vector4())},
-    sightWeight:{value:new T.Vector4(0,0,0,0)},rainFilm:{value:new T.Vector2()},landExposure:{value:0},ventGrade:{value:new T.Vector4(0,0,0,0)},lakeWeather:{value:new T.Vector4()},lakeSun:{value:new T.Vector3()},keyTint:{value:new T.Color()},
-   skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};
- let cursor=0;
- const mats=new Set();
- let hoodFinish;
- model.traverse(o=>{if(o.material?.name==='Crest')hoodFinish=o.material});
- model.traverse(o=>{
-   if(!o.isMesh)return;
-   const g=o.geometry,end=cursor+2*g.attributes.position.count;
-   g.setAttribute('bakedAccess',new T.BufferAttribute(bytes.subarray(cursor,end),2,true));
-   if(['Seats','Cabin','Dash','Compartments'].includes(o.material.name))addSamples(g,opened,null,cursor,g.attributes.position.count,bytes);
-   cursor=end;
-   for(const m of [o.material].flat())if(!mats.has(m)&&m.isMeshStandardMaterial){
-     mats.add(m);
-     if(m.name==='Lettering'&&hoodFinish){
-       m.color.copy(hoodFinish.color);
-       m.metalness=hoodFinish.metalness;m.roughness=hoodFinish.roughness;
-       m.envMapIntensity=hoodFinish.envMapIntensity;
-     }
-     finishSurface(m,uniforms);
-   }
- });
- if(cursor!==count*2)throw Error('Visibility bake needs the original mesh order');
- const probes=new Map(),names=['Dawn HDR','City HDR','Tunnel HDR','Coast HDR','Night HDR','Charging HDR'];
- const origin=new T.Vector3(0,0,.95);
- return {
-   incident(color,depth,origin,frame,weight){
-     uniforms.sightColor.value=color;uniforms.sightDepth.value=depth;
-     uniforms.sightOrigin.value=origin;uniforms.sightFrame.value=frame;uniforms.sightWeight.value=weight;
-   },
-   rainFrame:(amount,t)=>uniforms.rainFilm.value.set(amount,t),rainShelter:uniforms.bodyHeight,
-   prepare(exterior,world){for(let i=0;i<6;i++)this.set(exterior,world,i,0,0);this.reset()},
-   tune(v){
-    uniforms.tint10.value.setHex(v.tint);uniforms.finish10.value.set(v.metal,v.rough,v.coat,v.gloss);uniforms.env10.value=v.env;
-    uniforms.pane10.value.set(v.pane,v.blur,v.wind,0);uniforms.depth10.value.set(v.sides,v.roof,v.back);
-    uniforms.lens10.value.set(v.lamp,v.tail,v.haze,v.smoke);
-   },
-   inlet:(material,tone,status)=>finishInlet(material,uniforms,tone,status),
-   trim:(cabin,privacy)=>{uniforms.cabTone.value=cabin;uniforms.privacyPane.value=privacy},
-   backdrop:color=>{uniforms.roomTint.value.set(0xffffff).lerp(new T.Color(color),.14)},
-   archMask:on=>uniforms.wheelAtlasEnabled.value=+on,
-   alloy:(style,mix)=>uniforms.wheelResponse.value.set(style,mix),
-   studio:(ev,density)=>{uniforms.studioEV.value=ev;uniforms.paneDensity.value=density},
-   stripes:(enabled,freq,dir,phase,contrast=1)=>{uniforms.zebra.value.set(+enabled,freq,dir,phase);uniforms.stripeContrast.value=contrast},
-   sweep:a=>uniforms.studioAngle.value=a,openings:q=>{uniforms.partA.value.fromArray(q);uniforms.partB.value.fromArray(q,3)},
-   ride:z=>uniforms.rideDelta.value=z,
-   conditions(tex,direction,tint,blend,weather,exposure=0,vent=null){uniforms.landExposure.value=exposure;if(vent)uniforms.ventGrade.value.copy(vent);else uniforms.ventGrade.value.set(0,0,0,0);
-    uniforms.skyEmission.value=tex;uniforms.lakeSun.value.copy(direction)
-    uniforms.keyTint.value.copy(tint);uniforms.blendHDR.value=blend
-    uniforms.lakeWeather.value.copy(weather)
-   },
-   lagoon(env){
-     return pmrem.fromScene(env,0,.055,820,{size:256,position:new T.Vector3(0,0,1)})
-   },
-   lake(probe,d){
-     uniforms.roadHDR.value=probe.texture;uniforms.sceneKind.value=6;uniforms.travel.value=d
-   },
-   reset:()=>{uniforms.blendHDR.value=0;uniforms.roadHDR.value=studio.texture;uniforms.sceneKind.value=-1;uniforms.travel.value=0},
-   set(exterior,world,id,amount,distance){
-     const key=Math.min(id,5);
-     if(!probes.has(key)){
-       // Capture only the environment. No vehicle, overlays, or helper meshes.
-       world(0,id,0,{position:origin});
-       world.capture(true);
-       let probe;
-       try{probe=pmrem.fromScene(exterior,0,.055,440,{size:256,position:origin})}
-       finally{world.capture(false)}
-       probe.texture.name=names[key];probes.set(key,probe);
-     }
-     uniforms.roadHDR.value=probes.get(key).texture;
-     uniforms.blendHDR.value=amount;uniforms.sceneKind.value=key;uniforms.travel.value=distance;
-   },
-   info:()=>({room:studio.texture.name,hdr:uniforms.roadHDR.value.name,blend:uniforms.blendHDR.value,
-     cabin:uniforms.cabTone.value,privacy:uniforms.privacyPane.value,style:uniforms.wheelResponse.value.x,weight:uniforms.wheelResponse.value.y,travel:uniforms.travel.value,kind:uniforms.sceneKind.value,vertices:cursor/2,ride:uniforms.rideDelta.value,probes:probes.size,halfFloat:studio.texture.type===T.HalfFloatType})
- };
-}
-
-// Dynamic cavity occlusion. Access samples are in the original mesh traversal order.
-function openingLight(m,weights){
- m.envMapIntensity=m.name==='Dash'?.21:.12;
- m.onBeforeCompile=s=>{
-  s.uniforms.partA=weights.partA;s.uniforms.partB=weights.partB;
-  s.vertexShader='attribute vec4 accessA,accessB;uniform vec3 partA,partB;varying float localAccess;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     `)},a.customProgramCacheKey=()=>e&&!a.userData.showOld?"pharos-glazing-2":"pharos-hdr-visibility-1",a.needsUpdate=!0}export function lightVehicle(a,c,e,s,l,r=null){if(s.length!==191111*2+1024*512)throw Error("Unexpected occlusion data");const h=new i.DataTexture(s.subarray(191111*2),1024,512,i.RedFormat);h.minFilter=h.magFilter=i.LinearFilter,h.needsUpdate=!0;const p=new i.PMREMGenerator(a),v=L(l.hdr),b=p.fromScene(v,0,.1,60,{size:256});b.texture.name="Pharos Arc Studio · RGBE",v.children[0].geometry.dispose(),v.children[0].material.dispose(),c.environment=b.texture,c.environmentIntensity=.88;const t={discHDR:{value:E()},wheelHousing:{value:T(l.wheels)},wheelAtlasEnabled:{value:1},tint10:{value:new i.Color},finish10:{value:new i.Vector4},pane10:{value:new i.Vector4},depth10:{value:new i.Vector3},lens10:{value:new i.Vector4},env10:{value:1},studioSharp:{value:v.userData.radiance},roomTint:{value:new i.Color(1,1,1)},cabTone:{value:0},privacyPane:{value:1},wheelResponse:{value:new i.Vector2(0,.88)},studioEV:{value:.72},paneDensity:{value:1},zebra:{value:new i.Vector4(0,8,0,0)},stripeContrast:{value:1},studioAngle:{value:0},partA:{value:new i.Vector3},partB:{value:new i.Vector3},bodyHeight:{value:h},roadHDR:{value:b.texture},sightColor:{value:null},sightDepth:{value:null},sightOrigin:{value:Array.from({length:3},()=>new i.Vector4)},sightFrame:{value:Array.from({length:3},()=>new i.Vector4)},sightWeight:{value:new i.Vector4(0,0,0,0)},rainFilm:{value:new i.Vector2},landExposure:{value:0},ventGrade:{value:new i.Vector4(0,0,0,0)},lakeWeather:{value:new i.Vector4},lakeSun:{value:new i.Vector3},keyTint:{value:new i.Color},skyEmission:{value:null},blendHDR:{value:0},sceneKind:{value:0},travel:{value:0},rideDelta:{value:0}};let n=0;const x=new Set;let g;if(e.traverse(o=>{o.material?.name==="Crest"&&(g=o.material)}),e.traverse(o=>{if(!o.isMesh)return;const f=o.geometry,u=n+2*f.attributes.position.count;f.setAttribute("bakedAccess",new i.BufferAttribute(s.subarray(n,u),2,!0)),["Seats","Cabin","Dash","Compartments"].includes(o.material.name)&&P(f,r,null,n,f.attributes.position.count,s),n=u;for(const m of[o.material].flat())!x.has(m)&&m.isMeshStandardMaterial&&(x.add(m),m.name==="Lettering"&&g&&(m.color.copy(g.color),m.metalness=g.metalness,m.roughness=g.roughness,m.envMapIntensity=g.envMapIntensity),finishSurface(m,t))}),n!==191111*2)throw Error("Visibility bake needs the original mesh order");const y=new Map,w=["Dawn HDR","City HDR","Tunnel HDR","Coast HDR","Night HDR","Charging HDR"],R=new i.Vector3(0,0,.95);return{incident(o,f,u,m,k){t.sightColor.value=o,t.sightDepth.value=f,t.sightOrigin.value=u,t.sightFrame.value=m,t.sightWeight.value=k},rainFrame:(o,f)=>t.rainFilm.value.set(o,f),rainShelter:t.bodyHeight,prepare(o,f){for(let u=0;u<6;u++)this.set(o,f,u,0,0);this.reset()},tune(o){t.tint10.value.setHex(o.tint),t.finish10.value.set(o.metal,o.rough,o.coat,o.gloss),t.env10.value=o.env,t.pane10.value.set(o.pane,o.blur,o.wind,0),t.depth10.value.set(o.sides,o.roof,o.back),t.lens10.value.set(o.lamp,o.tail,o.haze,o.smoke)},inlet:(o,f,u)=>F(o,t,f,u),trim:(o,f)=>{t.cabTone.value=o,t.privacyPane.value=f},backdrop:o=>{t.roomTint.value.set(16777215).lerp(new i.Color(o),.14)},archMask:o=>t.wheelAtlasEnabled.value=+o,alloy:(o,f)=>t.wheelResponse.value.set(o,f),studio:(o,f)=>{t.studioEV.value=o,t.paneDensity.value=f},stripes:(o,f,u,m,k=1)=>{t.zebra.value.set(+o,f,u,m),t.stripeContrast.value=k},sweep:o=>t.studioAngle.value=o,openings:o=>{t.partA.value.fromArray(o),t.partB.value.fromArray(o,3)},ride:o=>t.rideDelta.value=o,conditions(o,f,u,m,k,z=0,W=null){t.landExposure.value=z,W?t.ventGrade.value.copy(W):t.ventGrade.value.set(0,0,0,0),t.skyEmission.value=o,t.lakeSun.value.copy(f),t.keyTint.value.copy(u),t.blendHDR.value=m,t.lakeWeather.value.copy(k)},lagoon(o){return p.fromScene(o,0,.055,820,{size:256,position:new i.Vector3(0,0,1)})},lake(o,f){t.roadHDR.value=o.texture,t.sceneKind.value=6,t.travel.value=f},reset:()=>{t.blendHDR.value=0,t.roadHDR.value=b.texture,t.sceneKind.value=-1,t.travel.value=0},set(o,f,u,m,k){const z=Math.min(u,5);if(!y.has(z)){f(0,u,0,{position:R}),f.capture(!0);let W;try{W=p.fromScene(o,0,.055,440,{size:256,position:R})}finally{f.capture(!1)}W.texture.name=w[z],y.set(z,W)}t.roadHDR.value=y.get(z).texture,t.blendHDR.value=m,t.sceneKind.value=z,t.travel.value=k},info:()=>({room:b.texture.name,hdr:t.roadHDR.value.name,blend:t.blendHDR.value,cabin:t.cabTone.value,privacy:t.privacyPane.value,style:t.wheelResponse.value.x,weight:t.wheelResponse.value.y,travel:t.travel.value,kind:t.sceneKind.value,vertices:n/2,ride:t.rideDelta.value,probes:y.size,halfFloat:b.texture.type===i.HalfFloatType})}}function C(a,c){a.envMapIntensity=a.name==="Dash"?.21:.12,a.onBeforeCompile=e=>{e.uniforms.partA=c.partA,e.uniforms.partB=c.partB,e.vertexShader=`attribute vec4 accessA,accessB;uniform vec3 partA,partB;varying float localAccess;
+`+e.vertexShader.replace("#include <begin_vertex>",`
    #include <begin_vertex>
    float rest=accessA.x;
    float moving=rest+dot(accessA.yzw-vec3(rest),partA)+dot(accessB.xyz-vec3(rest),partB);
    vec3 sharedOpen=min(partA,partB);
    localAccess=clamp(mix(moving,accessB.w,min(sharedOpen.x,min(sharedOpen.y,sharedOpen.z))),.0,1.);
-  `);
-  s.fragmentShader='varying float localAccess;\n'+s.fragmentShader
-  .replace('#include <map_fragment>',`
+  `),e.fragmentShader=`varying float localAccess;
+`+e.fragmentShader.replace("#include <map_fragment>",`
     #include <map_fragment>
     // Preserve white leather and screen markings while keeping the carpet and door pockets black.
     float albedo=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
     diffuseColor.rgb*=mix(.29,1.,smoothstep(.042,.31,albedo));
-  `)
-  .replace('#include <aomap_fragment>',`
+  `).replace("#include <aomap_fragment>",`
     #include <aomap_fragment>
     float sky=smoothstep(.025,.82,localAccess);
     float localAO=1.;
@@ -326,119 +170,29 @@ function openingLight(m,weights){
     reflectedLight.indirectDiffuse*=mix(.32,1.,sky);
     reflectedLight.directSpecular*=mix(.035,.31,sky)*localAO;
     reflectedLight.indirectSpecular*=mix(.1,.63,sky);
-  `);
- };
- m.customProgramCacheKey=()=>'pharos-open-3';m.needsUpdate=true;
-}
-function materialResponse(m,uniforms){
- const inner=['Seats','Cabin','Dash','Compartments'].includes(m.name);
- if(inner){openingLight(m,uniforms);return}
- shade(m,uniforms);
- const trim=m.name==='Window_Satin',alloy=m.name==='Rim',cover=m.name==='Insert';
- const paint=m.isMeshPhysicalMaterial&&m.clearcoat>.1;
- if(!trim&&!alloy&&!cover&&!paint)return;
- const compile=m.onBeforeCompile;
- if(trim)m.envMapIntensity=.29;
- if(alloy||cover)m.envMapIntensity=alloy?1.09:.89;
- m.onBeforeCompile=s=>{
-  compile(s);
-  if(paint){
-   s.fragmentShader=s.fragmentShader.replace('ambientAccess=smoothstep',`
+  `)},a.customProgramCacheKey=()=>"pharos-open-3",a.needsUpdate=!0}function V(a,c){if(["Seats","Cabin","Dash","Compartments"].includes(a.name)){C(a,c);return}A(a,c);const s=a.name==="Window_Satin",l=a.name==="Rim",r=a.name==="Insert",d=a.isMeshPhysicalMaterial&&a.clearcoat>.1;if(!s&&!l&&!r&&!d)return;const h=a.onBeforeCompile;s&&(a.envMapIntensity=.29),(l||r)&&(a.envMapIntensity=l?1.09:.89),a.onBeforeCompile=p=>{if(h(p),d)p.fragmentShader=p.fragmentShader.replace("ambientAccess=smoothstep",`
      roof*=1.-smoothstep(2.13,2.28,abs(vVehicle.x))*smoothstep(.19,.29,z);
-     ambientAccess=smoothstep`);
-  }else if(trim&&m.userData.originalAO)return; if(trim){
-   s.fragmentShader=s.fragmentShader.replace(/void readAccess\(\)\s*\{[^}]*\}/,'void readAccess(){ambientAccess=.935;overhead=.965;}');
-  }else{
-   s.fragmentShader=s.fragmentShader.replace('readAccess();',`
+     ambientAccess=smoothstep`);else if(s&&a.userData.originalAO)return;s?p.fragmentShader=p.fragmentShader.replace(/void readAccess\(\)\s*\{[^}]*\}/,"void readAccess(){ambientAccess=.935;overhead=.965;}"):p.fragmentShader=p.fragmentShader.replace("readAccess();",`
      readAccess();
      float outsideFace=smoothstep(.806,.89,abs(vVehicle.y));
      // Outboard faces see the bright side of the studio, even under a fender.
      ambientAccess=mix(ambientAccess,max(ambientAccess,.85),outsideFace*.9);
      overhead=mix(overhead,max(overhead,.94),outsideFace*.87);
-   `);
-  }
- };
- m.customProgramCacheKey=()=>trim&&m.userData.originalAO?'satin-compare-3':trim?'satin-black-3':paint?'clearcoat-3':'diecast-3';
- m.needsUpdate=true;
-}
-function addSamples(g,a,b,offset,vertices,visibility){
- const values=visibility.subarray(offset,offset+vertices*2);
- if(a){
-   const stride=new T.InterleavedBuffer(a.subarray(4*offset,4*offset+vertices*8),8);
-   g.setAttribute('accessA',new T.InterleavedBufferAttribute(stride,4,0,true));
-   g.setAttribute('accessB',new T.InterleavedBufferAttribute(stride,4,4,true));
- }else{
-   const res=new Uint8Array(vertices*4);
-   for(let i=0;i<vertices;i++)res.fill(Math.round(.74*values[i*2]+.26*values[i*2+1]),4*i,4*i+4);
-   const packed=new T.BufferAttribute(res,4,true);
-   g.setAttribute('accessA',packed);g.setAttribute('accessB',packed);
- }
-}
-
-// 128 angular samples by 28 points across the wheel width. For each
-// wheel, each of three annuli has low, standard and raised suspension slices.
-function alloyProbe(){
- const size=128, pixels=new Uint16Array(size*size)
- const soft=(offset,width)=>Math.exp(-((offset/width)**2))
- const radiance=(x,z,soft)=>{
- const strip=1.75*soft(z+.27*x-.34,.29)+7.6*soft(z+.31*x-.19,.073)+2.35*soft(z-.21*x+.45,.098)
- return .028+strip*soft(x,.64)+5.4*soft(x-.86,.32)*soft(z-.08*x-.195,.067)
-}
- for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-   pixels[j*size+i]=T.DataUtils.toHalfFloat(radiance((i+.5)/size*2-1,(j+.5)/size*2-1,soft))
- }
- const map=new T.DataTexture(pixels,size,size,T.RedFormat,T.HalfFloatType)
- map.name='Black alloy · linear HDR'
- map.magFilter=T.LinearFilter
- map.minFilter=T.LinearMipmapLinearFilter
- map.generateMipmaps=true
- map.needsUpdate=true
- return map
-}
-
-function wheelAtlas12(raw){
- if(raw.length!==128*28*36*4)throw Error('Wrong wheel visibility atlas');
- const tex=new T.DataTexture(raw,128,28*36,T.RGBAFormat);
- tex.name='Wheel housing visibility · linear RGBA';
- tex.wrapS=T.RepeatWrapping;tex.magFilter=tex.minFilter=T.LinearFilter;
- tex.generateMipmaps=false;tex.needsUpdate=true;
- return tex;
-}
-
-export function finishSurface(m,uniforms){
- materialResponse(m,uniforms);
- const n=m.name,paint=m.isMeshPhysicalMaterial;
- if(n==='Seats'||n==='Cabin'||n==='Dash'){
-   const bake=m.onBeforeCompile;
-   m.customProgramCacheKey=()=> 'pharos-leather-r9-'+n;
-   m.onBeforeCompile=s=>{
-    bake(s);
-    s.uniforms.cabTone=uniforms.cabTone;
-    // Only the speaker grilles of the shared dashboard atlas belong to the doors.
-    if(n==='Dash'){
-     s.vertexShader='varying float doorY;\n'+s.vertexShader.replace('#include <project_vertex>', 'doorY=abs((modelMatrix*vec4(transformed,1.)).y);\n#include <project_vertex>');
-     s.fragmentShader='varying float doorY;\n'+s.fragmentShader;
-    }
-    s.fragmentShader='uniform float cabTone;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   `)},a.customProgramCacheKey=()=>s&&a.userData.originalAO?"satin-compare-3":s?"satin-black-3":d?"clearcoat-3":"diecast-3",a.needsUpdate=!0}function P(a,c,e,s,l,r){const d=r.subarray(s,s+l*2);if(c){const h=new i.InterleavedBuffer(c.subarray(4*s,4*s+l*8),8);a.setAttribute("accessA",new i.InterleavedBufferAttribute(h,4,0,!0)),a.setAttribute("accessB",new i.InterleavedBufferAttribute(h,4,4,!0))}else{const h=new Uint8Array(l*4);for(let v=0;v<l;v++)h.fill(Math.round(.74*d[v*2]+.26*d[v*2+1]),4*v,4*v+4);const p=new i.BufferAttribute(h,4,!0);a.setAttribute("accessA",p),a.setAttribute("accessB",p)}}function E(){const c=new Uint16Array(16384),e=(r,d)=>Math.exp(-((r/d)**2)),s=(r,d,h)=>.028+(1.75*h(d+.27*r-.34,.29)+7.6*h(d+.31*r-.19,.073)+2.35*h(d-.21*r+.45,.098))*h(r,.64)+5.4*h(r-.86,.32)*h(d-.08*r-.195,.067);for(let r=0;r<128;r++)for(let d=0;d<128;d++)c[r*128+d]=i.DataUtils.toHalfFloat(s((d+.5)/128*2-1,(r+.5)/128*2-1,e));const l=new i.DataTexture(c,128,128,i.RedFormat,i.HalfFloatType);return l.name="Black alloy · linear HDR",l.magFilter=i.LinearFilter,l.minFilter=i.LinearMipmapLinearFilter,l.generateMipmaps=!0,l.needsUpdate=!0,l}function T(a){if(a.length!==3584*36*4)throw Error("Wrong wheel visibility atlas");const c=new i.DataTexture(a,128,1008,i.RGBAFormat);return c.name="Wheel housing visibility · linear RGBA",c.wrapS=i.RepeatWrapping,c.magFilter=c.minFilter=i.LinearFilter,c.generateMipmaps=!1,c.needsUpdate=!0,c}export function finishSurface(a,c){V(a,c);const e=a.name,s=a.isMeshPhysicalMaterial;if(e==="Seats"||e==="Cabin"||e==="Dash"){const t=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-leather-r9-"+e,a.onBeforeCompile=n=>{t(n),n.uniforms.cabTone=c.cabTone,e==="Dash"&&(n.vertexShader=`varying float doorY;
+`+n.vertexShader.replace("#include <project_vertex>",`doorY=abs((modelMatrix*vec4(transformed,1.)).y);
+#include <project_vertex>`),n.fragmentShader=`varying float doorY;
+`+n.fragmentShader),n.fragmentShader=`uniform float cabTone;
+`+n.fragmentShader.replace("#include <map_fragment>",`
      #include <map_fragment>
      // The same leather atlas supplies stitching, highlights and AO in both trims.
      float leatherY=dot(diffuseColor.rgb,vec3(.23,.69,.08));
-     float leatherMask=smoothstep(.06,.203,leatherY)${n==='Dash'?'*smoothstep(.58,.655,doorY)':''};
+     float leatherMask=smoothstep(.06,.203,leatherY)${e==="Dash"?"*smoothstep(.58,.655,doorY)":""};
      vec3 blackLeather=vec3(.039,.044,.051)*pow(max(leatherY,.001),.75);
      diffuseColor.rgb=mix(diffuseColor.rgb,blackLeather,leatherMask*cabTone);
-    `);
-   };
-   return;
- }
- if(n==='Trim'){
-   // Contact pins share one atlas material with black trim. Separate with a
-   // vertex mask so the trim outside the port stays untouched.
-   const bake=m.onBeforeCompile;
-   m.customProgramCacheKey=()=> 'pharos-r10-socket';
-   m.onBeforeCompile=s=>{
-    bake(s);
-    s.vertexShader='attribute float pin10; varying float contact10; varying vec3 guardP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncontact10=pin10;guardP=position;');
-    s.fragmentShader='varying vec3 guardP; varying float contact10;\n'+s.fragmentShader.replace('// Soft highlight shoulder',`
+    `)};return}if(e==="Trim"){const t=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-r10-socket",a.onBeforeCompile=n=>{t(n),n.vertexShader=`attribute float pin10; varying float contact10; varying vec3 guardP;
+`+n.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+contact10=pin10;guardP=position;`),n.fragmentShader=`varying vec3 guardP; varying float contact10;
+`+n.fragmentShader.replace("// Soft highlight shoulder",`
       if(contact10>.1)discard;
       // Object coordinates on the original rigid shell track suspension and
       // framing. Keep the socket hardware, window trim and painted chin intact.
@@ -457,45 +211,21 @@ export function finishSurface(m,uniforms){
       float ledge=smoothstep(2.205,2.255,guardP.x)*(.38+.62*max(0.,guardN.z));
       baffle+=vec3(.0034,.004,.0047)*(.21+ledge)*(.6+.4*ambientAccess);
       outgoingLight=mix(outgoingLight,baffle,inlet);
-      // Soft highlight shoulder`);
-   };
-   return;
- }
- const glass=['Windshield','SideGlass','RearGlass','RoofGlass'].includes(n);
- const lamp=['RedCover','Tail_Lamp','Cover','Optic','LampShell','LampFin','GuideEdge','High_Beam','Head_Lamp'].includes(n);
- const wheel=['Rim','Insert','HubMark','Rotor','Tire1Mtl','Caliper'].includes(n);
- const badge=['Crest','Lettering'].includes(n);
- const moulding=['Liner','Diffuser','TailBed'].includes(n);
- if(!(n==='MirrorGlass'||glass||paint||lamp||wheel||badge||moulding))return;
- if(n==='Cover')m.userData.guide={value:new T.Vector2()};
- const compile=m.onBeforeCompile,key=m.customProgramCacheKey;
- m.customProgramCacheKey=()=>key.call(m)+'-r12-'+(badge?'silver21':paint?'base':n);
- m.onBeforeCompile=s=>{
-  compile(s);
-  if(!s.fragmentShader.includes('radianceAt('))throw Error('Missing reflection path '+n);
-  if(glass||lamp||wheel||badge){
-    s.vertexShader='varying vec3 opticP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nopticP=position;');
-    s.fragmentShader='varying vec3 opticP;\n'+s.fragmentShader;
-  }
-  if(n==='SideGlass'){
-   s.vertexShader='attribute float belt10; varying float reveal10;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nreveal10=belt10;');
-   s.fragmentShader='varying float reveal10;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(reveal10<0.)discard;');
-  }
-  // The apron is rigid. Its top light is traced on the mesh itself. The moving
-  // wheel shadow lookup steps across the body's silhouette when sampled here.
-  if(n==='Diffuser')s.fragmentShader=s.fragmentShader.replace(/float roof=covered[\s\S]*?roof\*=1\.-smoothstep\(\.49,\.81,z\);/,'float roof=0.;');
-  if(n==='Cover'){
-   s.uniforms.guide=m.userData.guide;
-   s.fragmentShader=`uniform vec2 guide;
+      // Soft highlight shoulder`)};return}const l=["Windshield","SideGlass","RearGlass","RoofGlass"].includes(e),r=["RedCover","Tail_Lamp","Cover","Optic","LampShell","LampFin","GuideEdge","High_Beam","Head_Lamp"].includes(e),d=["Rim","Insert","HubMark","Rotor","Tire1Mtl","Caliper"].includes(e),h=["Crest","Lettering"].includes(e),p=["Liner","Diffuser","TailBed"].includes(e);if(!(e==="MirrorGlass"||l||s||r||d||h||p))return;e==="Cover"&&(a.userData.guide={value:new i.Vector2});const v=a.onBeforeCompile,b=a.customProgramCacheKey;a.customProgramCacheKey=()=>b.call(a)+"-r12-"+(h?"silver21":s?"base":e),a.onBeforeCompile=t=>{if(v(t),!t.fragmentShader.includes("radianceAt("))throw Error("Missing reflection path "+e);(l||r||d||h)&&(t.vertexShader=`varying vec3 opticP;
+`+t.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+opticP=position;`),t.fragmentShader=`varying vec3 opticP;
+`+t.fragmentShader),e==="SideGlass"&&(t.vertexShader=`attribute float belt10; varying float reveal10;
+`+t.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+reveal10=belt10;`),t.fragmentShader=`varying float reveal10;
+`+t.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+if(reveal10<0.)discard;`)),e==="Diffuser"&&(t.fragmentShader=t.fragmentShader.replace(/float roof=covered[\s\S]*?roof\*=1\.-smoothstep\(\.49,\.81,z\);/,"float roof=0.;")),e==="Cover"&&(t.uniforms.guide=a.userData.guide,t.fragmentShader=`uniform vec2 guide;
    float traceGuide(vec3 p, vec3 ray,vec3 a,vec3 b){
      vec3 ortho=cross(a-p,ray);
      vec3 span=cross(b-a,ray);
      vec3 v=ortho+span*clamp(-dot(ortho,span)/max(1.e-8,dot(span,span)),0.,1.);
      return dot(v,v);
    }
-   `+s.fragmentShader;
-  }
-  let code=`
+   `+t.fragmentShader);let n=`
      vec3 N=inverseTransformDirection(normal,viewMatrix);
      vec3 V=normalize(cameraPosition-vVehicle);
      vec3 R=reflect(-V,N);
@@ -510,10 +240,8 @@ export function finishSurface(m,uniforms){
        parallaxR=normalize(mix(R,normalize(groundRay),.74*smoothstep(.025,.42,-R.z)));
      }
      float aa9=min(.219,length(fwidth(R))*.42);
-  `;
-  if(paint){
-   s.fragmentShader='uniform vec4 zebra;uniform float stripeContrast;\n'+s.fragmentShader;
-   code+=`
+  `;if(s)t.fragmentShader=`uniform vec4 zebra;uniform float stripeContrast;
+`+t.fragmentShader,n+=`
      // A pigmented metallic layer and neutral clearcoat lit exclusively by the IBL.
      vec3 env=radianceAt(parallaxR,max(.025,finish10.w*.56)+aa9).rgb*env10;
      vec3 cleanEnv=env;float nearCover=0.;
@@ -656,14 +384,10 @@ export function finishSurface(m,uniforms){
        vec3 stripes=mix(vec3(.003,.006,.011),vec3(.98,.99,1.),line);
        outgoingLight=mix(outgoingLight,stripes,stripeContrast);
      }
-   `;
-  }else if(n==='MirrorGlass'){
-   code+=`
+   `;else if(e==="MirrorGlass")n+=`
     vec3 mirror=radianceAt(parallaxR,.032+aa9).rgb;
     outgoingLight=(vec3(.003,.006,.009)+vec3(.59,.65,.69)*mirror/(1.+.44*dot(mirror,vec3(.24,.67,.09))))*studioEV;
-   `;
-  }else if(glass){
-   code+=`
+   `;else if(l)n+=`
     // All the panes see the same direction, diffusion and ceiling as the paint.
     vec3 energy=radianceAt(parallaxR,pane10.y+aa9).rgb;
     float nearCover=0.;if(sceneKind==6.)energy=roadsideReturn(energy,vVehicle,R,aa9,1.,nearCover);
@@ -684,10 +408,10 @@ export function finishSurface(m,uniforms){
       }
     }
     vec3 ink=tint10;
-    float alpha=${n==='Windshield'?'pane10.z':n==='SideGlass'?'mix(.54,.913,privacyPane)*depth10.x':n==='RoofGlass'?'mix(.79,.973,privacyPane)*depth10.y':'mix(.63,.855,privacyPane)*depth10.z'};
+    float alpha=${e==="Windshield"?"pane10.z":e==="SideGlass"?"mix(.54,.913,privacyPane)*depth10.x":e==="RoofGlass"?"mix(.79,.973,privacyPane)*depth10.y":"mix(.63,.855,privacyPane)*depth10.z"};
     diffuseColor.a=clamp((alpha+(1.-alpha)*grazing)*paneDensity,.04,.999);
     // Alpha compositing changes transmission, not the energy of the specular lobe.
-    vec3 reflected=film*strength*${n==='Windshield'?'.79':'1.'}/max(.27,diffuseColor.a);
+    vec3 reflected=film*strength*${e==="Windshield"?".79":"1."}/max(.27,diffuseColor.a);
     outgoingLight=(ink+reflected)*studioEV;
     if(sceneKind==6.){
        outgoingLight+=.73*trimLight(N,V,nv,vVehicle.z);
@@ -700,31 +424,28 @@ export function finishSurface(m,uniforms){
        }
     }
     // Ceramic band along the upper windshield and the two roof glass joints.
-    ${n==='SideGlass'?'':`
+    ${e==="SideGlass"?"":`
     float seam=.2255-.158*opticP.y*opticP.y;
     float joint=abs(opticP.x+.58);
-    float border=${n==='Windshield'?'min(opticP.x-seam,1.247-.272*opticP.y*opticP.y-opticP.x)':n==='RoofGlass'?'min(seam-opticP.x,joint)':'joint'};
-    float frit=1.-smoothstep(${n==='Windshield'?'.043,.074':'.022,.034'},border);
-     ${n==='RearGlass'||n==='RoofGlass'?`float rail=1.-smoothstep(.115,.13,joint);
+    float border=${e==="Windshield"?"min(opticP.x-seam,1.247-.272*opticP.y*opticP.y-opticP.x)":e==="RoofGlass"?"min(seam-opticP.x,joint)":"joint"};
+    float frit=1.-smoothstep(${e==="Windshield"?".043,.074":".022,.034"},border);
+     ${e==="RearGlass"||e==="RoofGlass"?`float rail=1.-smoothstep(.115,.13,joint);
     frit=max(frit,rail);
-    frit=max(frit,smoothstep(.507,.558,abs(opticP.y))); `:''}
-    ${n==='Windshield'||n==='RoofGlass'?`float bandRail=.6173+.080*opticP.x+.039*opticP.x*opticP.x;
-    frit=max(frit,smoothstep(bandRail-.046,bandRail-.025,abs(opticP.y)));`:''}
+    frit=max(frit,smoothstep(.507,.558,abs(opticP.y))); `:""}
+    ${e==="Windshield"||e==="RoofGlass"?`float bandRail=.6173+.080*opticP.x+.039*opticP.x*opticP.x;
+    frit=max(frit,smoothstep(bandRail-.046,bandRail-.025,abs(opticP.y)));`:""}
     diffuseColor.a=mix(diffuseColor.a,.999,frit);
     outgoingLight=mix(outgoingLight,.0017+outgoingLight*.977,frit);
     `}
 
-   `;
-  }else if(wheel){
-   const glossDisc=n==='Rim'||n==='Insert';
-   if(glossDisc)s.fragmentShader='uniform sampler2D discHDR;\n'+s.fragmentShader;
-   s.vertexShader='varying vec2 archRadial;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   `;else if(d){const g=e==="Rim"||e==="Insert";g&&(t.fragmentShader=`uniform sampler2D discHDR;
+`+t.fragmentShader),t.vertexShader=`varying vec2 archRadial;
+`+t.vertexShader.replace("#include <begin_vertex>",`
      #include <begin_vertex>
      vec2 turn12=position.xz-vec2(position.x>0.?1.4808:-1.3914,.3361);
      archRadial=(mat3(modelMatrix)*vec3(turn12.x,0.,turn12.y)).xz;
-   `);
-   s.fragmentShader='uniform vec2 wheelResponse;uniform sampler2D wheelHousing;uniform float wheelAtlasEnabled;varying vec2 archRadial;\n'+s.fragmentShader;
-   code+=`
+   `),t.fragmentShader=`uniform vec2 wheelResponse;uniform sampler2D wheelHousing;uniform float wheelAtlasEnabled;varying vec2 archRadial;
+`+t.fragmentShader,n+=`
 // World-space angular lookup stays on the arch as the wheel turns.
     // Axial position and radius stay in the original pre-rotation mesh frame.
     vec2 axle=vec2(opticP.x>0.?1.4808:-1.3914,.3361);
@@ -737,7 +458,7 @@ export function finishSurface(m,uniforms){
     float angleW=atan(archRadial.y,archRadial.x+.0000001)*.1591549431;
     float travelW=clamp(rideDelta* (rideDelta<0.?50.:25.)+1.,0.,2.);
     float sliceW=min(1.,floor(travelW));
-    float ringW=${n==='Tire1Mtl'?'1.':n==='Caliper'||n==='Rotor'||n==='HubMark'?'2.':'0.'};
+    float ringW=${e==="Tire1Mtl"?"1.":e==="Caliper"||e==="Rotor"||e==="HubMark"?"2.":"0."};
     float tileW=wheelIndex*9.+ringW*3.+sliceW;
     vec2 stW=vec2(angleW,(tileW*28.+.5+27.*clamp((yW-.68)/.23,0.,1.))/1008.);
     vec4 accessW=mix(texture2D(wheelHousing,stW),texture2D(wheelHousing,stW+vec2(0.,1./36.)),travelW-sliceW);
@@ -749,13 +470,13 @@ export function finishSurface(m,uniforms){
     float worldKey=sceneKind==6.?wheelResponse.y:blendHDR*wheelResponse.y;
     float deepW=1.-smoothstep(.774,.895,yW);
     float sleeveW=(1.-smoothstep(.839,.896,yW))*smoothstep(.195,.237,radius);
-    float recessedW=${n==='Tire1Mtl'?'deepW':n==='Rim'?'max(sleeveW,.54*(1.-smoothstep(.829,.878,yW)))':n==='Rotor'||n==='Caliper'?'1.':n==='Insert'?'1.-outerW':'0.'};
+    float recessedW=${e==="Tire1Mtl"?"deepW":e==="Rim"?"max(sleeveW,.54*(1.-smoothstep(.829,.878,yW)))":e==="Rotor"||e==="Caliper"?"1.":e==="Insert"?"1.-outerW":"0."};
     float shelteredW=clamp(max(recessedW,inboardW),0.,1.);
     float shadeW=.36+.64*diffuseAO;
     float tiltW=.5+.5*N.z;
     float evW=studioEV*(1.+worldKey*.27);
     float edge=pow(1.-nv,3.2);
-    float widthW=${n==='Rim'?'.069+.048*silverStyle':n==='HubMark'?'.155':n==='Rotor'?'.412':n==='Tire1Mtl'?'.238':n==='Insert'?'.213':'.29'};
+    float widthW=${e==="Rim"?".069+.048*silverStyle":e==="HubMark"?".155":e==="Rotor"?".412":e==="Tire1Mtl"?".238":e==="Insert"?".213":".29"};
     float sideRay=sideW*R.y;
     float sideLightW=mix(accessW.b,accessW.g,smoothstep(-.52,.64,sideRay));
     float skyRayW=mix(sideLightW,accessW.r,smoothstep(.04,.91,R.z));
@@ -774,11 +495,11 @@ export function finishSurface(m,uniforms){
     ambientAccess*=diffuseW;
     float glossW=mix(1.,.10+.90*transmissionW,maskW);
     float contactW=mix(1.,.29+.71*groundW,atlasWeight);
-    float blurW=${n==='Tire1Mtl'?'.215':n==='Rim'?'.335':'.105'};
-    vec3 spec=radianceBlend(parallaxR,min(.96,${glossDisc?'mix(max(.208,widthW),widthW,silverStyle)':'widthW'}+blurW*maskW+aa9),worldKey).rgb;
+    float blurW=${e==="Tire1Mtl"?".215":e==="Rim"?".335":".105"};
+    vec3 spec=radianceBlend(parallaxR,min(.96,${g?"mix(max(.208,widthW),widthW,silverStyle)":"widthW"}+blurW*maskW+aa9),worldKey).rgb;
     float spread=dot(spec,vec3(.24,.68,.08));
     vec3 steel=spec/(1.+.33*spread);
-    ${glossDisc?`
+    ${g?`
     // Keep the backdrop colour and its moving highlights, low-pass the smaller
     // details. The studio strip uses the unwarped world ray, never mesh UVs.
     float discWeight=0.;
@@ -808,8 +529,8 @@ export function finishSurface(m,uniforms){
       vec3 softbox=flux*mix(vec3(1.),tint,.78*wheelResponse.y);
       discSpec=mix(softbox,spec/(1.+.28*spread),share);
       discSpec=mix(discSpec,.12*power+.23*discSpec,cap);
-    }`:''}
-    ${n==='Tire1Mtl'?`
+    }`:""}
+    ${e==="Tire1Mtl"?`
      // Keep the source sidewall lettering and normal map. Tread blocks use
      // a wider, lower-energy reflection with a soft return at the contact patch.
      vec3 skyLight9=radianceBlend(N,.88,worldKey).rgb;
@@ -820,23 +541,23 @@ export function finishSurface(m,uniforms){
      gloss*=mix(glossW,.36,.53*shoulderW)*mix(1.,.46,shoulderW);
      vec3 scatterW=rubber*(.057+.077*roomW)*shoulderW;
      outgoingLight=(tread+gloss+scatterW)*evW*shadeW*contactW*mix(1.,.68,backW);
-    `:n==='Caliper'?`
+    `:e==="Caliper"?`
      vec3 enamel=vec3(.74,.006,.009)*(.42+.44*tiltW+.22*spread);
      float shankW=smoothstep(.125,.14,radius)*(1.-smoothstep(.171,.19,radius));
      float boltW=1.-smoothstep(.0051,.0065,length(abs(uvW)-vec2(.1418,.065)));
      enamel*=.51+.48*shankW;
      enamel=mix(enamel,vec3(.037,.032,.03)+steel*.16,boltW);
      outgoingLight=(enamel*diffuseW+steel*(.034+.27*edge)*glossW)*evW*(.45+.55*diffuseAO)*mix(1.,.76,maskW);
-    `:n==='Rotor'?`
+    `:e==="Rotor"?`
      float sweep=abs(dot(radial,normalize(V.xz+vec2(.00001))));
      float grooves=.90+.10*cos(radius*3520.)*(1.-smoothstep(.0005,.0017,fwidth(radius)));
      float brake=smoothstep(.107,.111,radius);
      outgoingLight=(vec3(.008,.008,.009)*diffuseW+steel*.021*glossW)*(.54+.76*sweep)*mix(.29,1.,brake)*grooves*evW*(.56+.44*diffuseAO);
-    `:n==='Insert'?`
+    `:e==="Insert"?`
      outgoingLight=(vec3(.003,.0036,.0046)*diffuseW+steel*(.023+.18*edge+.055*silverStyle)*glossW)*shadeW*evW;
      vec3 enamelDisc=vec3(.003,.0036,.0046)*diffuseW+discSpec*(.024+.05*edge)*glossW;
      outgoingLight=mix(outgoingLight,enamelDisc*shadeW*evW,discWeight*.83);
-    `:n==='HubMark'?`
+    `:e==="HubMark"?`
      outgoingLight=(.037+steel*(.18+.26*edge))*evW;
     `:`
      vec3 F0=mix(vec3(.091,.094,.103),vec3(.49,.53,.58),silverStyle);
@@ -858,26 +579,22 @@ export function finishSurface(m,uniforms){
      outgoingLight=mix(face,inner,wellW);
      ambientAccess*=1.-.76*wellW;
     `}
-    ${n!=='Rim'&&n!=='Tire1Mtl'?'outgoingLight=mix(outgoingLight,vec3(.0038,.004,.0045)*evW*(.61+.39*diffuseW),backW);':''}
+    ${e!=="Rim"&&e!=="Tire1Mtl"?"outgoingLight=mix(outgoingLight,vec3(.0038,.004,.0045)*evW*(.61+.39*diffuseW),backW);":""}
 
-   `;
-  }else if(n==='Liner'){
-   code+=`
+   `}else e==="Liner"?n+=`
      // A rough felt lining gets broad sky bounce. No polished clearcoat in the wheel well.
      vec3 bounce=radianceAt(N,.91).rgb;
      float sideLight=.5+.5*N.z;
      float air=.14+.69*diffuseAO+.17*overhead;
      vec3 felt=vec3(.0078,.0087,.0102)*(.48+.43*sideLight)+bounce*.0035;
      outgoingLight=(felt+vec3(.0018)*fresnel)*air*studioEV;
-   `;
-  }else if(n==='Diffuser'||n==='TailBed'){
-   code+=`
+   `:e==="Diffuser"||e==="TailBed"?n+=`
      // Satin injection moulding and the smooth black bezel behind a separate smoke lens.
-     vec3 bank=radianceAt(parallaxR,${n==='TailBed'?'.255':'.424'}).rgb;
+     vec3 bank=radianceAt(parallaxR,${e==="TailBed"?".255":".424"}).rgb;
      bank/=1.+.31*dot(bank,vec3(.23,.68,.09));
      float turnUp=.5+.5*N.z;
      float air=.22+.57*diffuseAO+.21*overhead;
-     ${n==='TailBed'?`
+     ${e==="TailBed"?`
        vec3 bezel=vec3(.010,.0095,.012)*(.68+.48*turnUp);
        outgoingLight=(bezel+bank*(.008+.068*fresnel))*air*studioEV;
      `:`
@@ -891,16 +608,14 @@ export function finishSurface(m,uniforms){
          outgoingLight*=mix(.418,.293,lakeWeather.y)+.266*edgeSheen;
        }
      `}
-   `;
-  }else if(n==='RedCover'||n==='Tail_Lamp'){
-   code+=`
-     vec3 h=radianceAt(parallaxR,${n==='RedCover'?'lens10.z+aa9':'.246'}).rgb;
+   `:e==="RedCover"||e==="Tail_Lamp"?n+=`
+     vec3 h=radianceAt(parallaxR,${e==="RedCover"?"lens10.z+aa9":".246"}).rgb;
      float lum=dot(h,vec3(.21,.72,.07));
      vec3 clean=h/(1.+.28*lum);
      float stepEdge=pow(1.-nv,2.7);
      float line=opticP.z*1160.+abs(opticP.y)*54.;
      float grooves=cos(line)*(1.-smoothstep(1.4,3.1,fwidth(line)));
-     ${n==='RedCover'?`
+     ${e==="RedCover"?`
       float grazing=.012+.21*stepEdge;
       vec3 coat=h/(1.+.133*lum)*(.051+.147*stepEdge)*lens10.y;
       vec3 resin=vec3(.125,.0029,.0061)*(.28+.54*(.5+.5*N.z)+.042*grooves);
@@ -910,21 +625,65 @@ export function finishSurface(m,uniforms){
       vec3 prism=vec3(.244,.002,.005)*(.52+.42*(.5+.5*N.z)+.069*grooves);
       outgoingLight=(prism+clean*(.019+.15*stepEdge))*studioEV+totalEmissiveRadiance*vec3(2.73,.64,.55)*(1.+.106*grooves);
      `}
-   `;
-  }else if(badge){
-   code+="// R13. Shared brushed silver, measured in the face of each stamped mark.\n    // The hood T is 80 mm wide, the two trunk rows 397 and 161 mm. Orient\n    // the reflection card into each local frame before the common polish.\n    vec3 cardRay=parallaxR;\n    vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);\n    float plateHeight=.89;\n    bool rear=opticP.x<0.;\n    if(rear){\n       // The compact body uses the original GLB frame. The parts-ready\n       // geometry in the inspector is relative to the R13 trunk hinge\n       // (-1.668, 0, 1.121). Restore its stamped Z before fitting the face.\n       // Neither mount changes Y, so spacing identifies the row even open.\n       float stampZ=opticP.z+(opticP.z<0.?1.121:0.);\n       bool lower=opticP.y<-.266;\n       float u=lower?(opticP.y+.41228)/.0807:(opticP.y+.00104)/.19832;\n       float v=lower?(stampZ-.6942+.0012*u)/.0046:(stampZ-.90551)/.00903;\n       // The decklid is bowed laterally. The lower letters also wrap\n       // around the corner. Separate the fitted carrier from the little\n       // bevels, which should keep their own glints and dark edges.\n       vec2 yz=lower?vec2(.586*opticP.y,.169):vec2(.628*opticP.y,.259+.038*u*u);\n       plateHeight=yz.y;\n       vec3 plate=vec3(-sqrt(max(.01,1.-dot(yz,yz))),yz);\n       vec3 onAxis=reflect(vec3(1.,0.,0.),plate);\n       vec3 delta=R-onAxis;\n       float bevel=1.-smoothstep(.51,.956,dot(N,plate));\n       cardRay=vec3(-.16+.46*delta.z,.108-.139*delta.y,.998+.070*delta.z);\n       cardRay=mix(cardRay,vec3(-parallaxR.x,-parallaxR.y,parallaxR.z),bevel);\n       face=vec2(-.355*u+.265*v,27.475+.73*v);\n    }\n    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);\n    vec3 polished=normalize(cardRay+curve);\n    vec3 probeRay=rear?normalize(parallaxR+vec3(0.,-curve.y,-.032*(face.y-27.475))):polished;\n    vec3 faceEnv=radianceAt(probeRay,.208).rgb;\n    vec3 ingot=faceEnv*faceEnv/(.78+faceEnv);\n    float edge=pow(1.-nv,3.);\n    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*ingot*(.415+.42*edge);\n    alloy+=vec3(.012,.015,.02)*(.5+.5*N.z);\n    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*.27;\n    alloy+=vec3(.02,.023,.028);\n    float crown=dot(polished,normalize(vec3(.25,.82,.516)));\n    float glint=exp(-pow(abs((crown-.427)*10.4),2.));\n    // A vertical mounting sees a narrower slice of the sky. Let the\n    // reflected radiance colour the key, without painting a white decal.\n    float grazing=1.-smoothstep(.13,.86,plateHeight);\n    float daylight=dot(faceEnv,vec3(.21,.72,.07));\n    glint*=mix(1.,(.44+.46*smoothstep(.018,.74,daylight))*(1.-.65*(sceneKind==6.?lakeWeather.y:0.)),grazing);\n    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;\n    outgoingLight=alloy*studioEV;\n";
-  }else if(lamp){
-   if(n==='Cover'||n==='Optic')code+=`
+   `:h?n+=`// R13. Shared brushed silver, measured in the face of each stamped mark.
+    // The hood T is 80 mm wide, the two trunk rows 397 and 161 mm. Orient
+    // the reflection card into each local frame before the common polish.
+    vec3 cardRay=parallaxR;
+    vec2 face=vec2(opticP.y/.04,(opticP.x-1.096)/.04);
+    float plateHeight=.89;
+    bool rear=opticP.x<0.;
+    if(rear){
+       // The compact body uses the original GLB frame. The parts-ready
+       // geometry in the inspector is relative to the R13 trunk hinge
+       // (-1.668, 0, 1.121). Restore its stamped Z before fitting the face.
+       // Neither mount changes Y, so spacing identifies the row even open.
+       float stampZ=opticP.z+(opticP.z<0.?1.121:0.);
+       bool lower=opticP.y<-.266;
+       float u=lower?(opticP.y+.41228)/.0807:(opticP.y+.00104)/.19832;
+       float v=lower?(stampZ-.6942+.0012*u)/.0046:(stampZ-.90551)/.00903;
+       // The decklid is bowed laterally. The lower letters also wrap
+       // around the corner. Separate the fitted carrier from the little
+       // bevels, which should keep their own glints and dark edges.
+       vec2 yz=lower?vec2(.586*opticP.y,.169):vec2(.628*opticP.y,.259+.038*u*u);
+       plateHeight=yz.y;
+       vec3 plate=vec3(-sqrt(max(.01,1.-dot(yz,yz))),yz);
+       vec3 onAxis=reflect(vec3(1.,0.,0.),plate);
+       vec3 delta=R-onAxis;
+       float bevel=1.-smoothstep(.51,.956,dot(N,plate));
+       cardRay=vec3(-.16+.46*delta.z,.108-.139*delta.y,.998+.070*delta.z);
+       cardRay=mix(cardRay,vec3(-parallaxR.x,-parallaxR.y,parallaxR.z),bevel);
+       face=vec2(-.355*u+.265*v,27.475+.73*v);
+    }
+    vec3 curve=vec3(.065*face.y,.155*face.x,-.032*face.y);
+    vec3 polished=normalize(cardRay+curve);
+    vec3 probeRay=rear?normalize(parallaxR+vec3(0.,-curve.y,-.032*(face.y-27.475))):polished;
+    vec3 faceEnv=radianceAt(probeRay,.208).rgb;
+    vec3 ingot=faceEnv*faceEnv/(.78+faceEnv);
+    float edge=pow(1.-nv,3.);
+    vec3 alloy=vec3(.008,.009,.013)+vec3(.72,.76,.83)*ingot*(.415+.42*edge);
+    alloy+=vec3(.012,.015,.02)*(.5+.5*N.z);
+    alloy+=vec3(.26,.29,.34)*pow(max(0.,N.z),3.)*.27;
+    alloy+=vec3(.02,.023,.028);
+    float crown=dot(polished,normalize(vec3(.25,.82,.516)));
+    float glint=exp(-pow(abs((crown-.427)*10.4),2.));
+    // A vertical mounting sees a narrower slice of the sky. Let the
+    // reflected radiance colour the key, without painting a white decal.
+    float grazing=1.-smoothstep(.13,.86,plateHeight);
+    float daylight=dot(faceEnv,vec3(.21,.72,.07));
+    glint*=mix(1.,(.44+.46*smoothstep(.018,.74,daylight))*(1.-.65*(sceneKind==6.?lakeWeather.y:0.)),grazing);
+    alloy=alloy*.49+vec3(1.33,1.42,1.58)*glint;
+    outgoingLight=alloy*studioEV;
+`:r&&(e==="Cover"||e==="Optic"?n+=`
     // Fresnel, PMREM and directional HDR follow the same camera ray as glazing.
-    vec3 h=radianceAt(parallaxR,lens10.z+${n==='Cover'?'0.':'.094'}+aa9).rgb;
+    vec3 h=radianceAt(parallaxR,lens10.z+${e==="Cover"?"0.":".094"}+aa9).rgb;
     float intensity=dot(h,vec3(.255,.67,.075));
     vec3 clearFilm=h/(1.+.133*intensity);
     float stretch=pow(1.-nv,2.);
-    float spec10=(.086+.172*stretch)*lens10.x*${n==='Cover'?'1.':'.275'};
+    float spec10=(.086+.172*stretch)*lens10.x*${e==="Cover"?"1.":".275"};
     diffuseColor.a=clamp((diffuseColor.a*(.93+stretch)+.028*intensity)*lens10.w,.075,.68);
     vec3 hue=mix(vec3(.80,.93,1.06),vec3(1.,.98,1.),nv);
     outgoingLight=(vec3(.004,.008,.016)+hue*clearFilm*spec10/max(.218,diffuseColor.a))*studioEV;
-    ${n==='Cover'?`
+    ${e==="Cover"?`
     float side=sign(opticP.y);
     vec3 mir=vec3(1.,side,1.);
     vec3 sampleP=opticP*mir;
@@ -940,14 +699,13 @@ export function finishSurface(m,uniforms){
      float alpha=diffuseColor.a;
      diffuseColor.a+=scatter*(1.-alpha);
      outgoingLight=mix(outgoingLight,tint,scatter/diffuseColor.a);
-    }`:''}
-   `;
-   else if(n==='Head_Lamp'||n==='High_Beam')code+=`
+    }`:""}
+   `:e==="Head_Lamp"||e==="High_Beam"?n+=`
     vec3 h=radianceAt(parallaxR,.18).rgb;
     vec2 p=vec2(abs(opticP.y),opticP.z);
     // Separate projector cells and their dark baffles beneath the cover.
-    float along=${n==='Head_Lamp'?'(p.x-.766)*23.5':'(p.x-.623)*20.8'};
-    float v=(p.y-${n==='Head_Lamp'?'.663':'.652'}-(p.x-${n==='Head_Lamp'?'.766':'.623'})*.16)/.022;
+    float along=${e==="Head_Lamp"?"(p.x-.766)*23.5":"(p.x-.623)*20.8"};
+    float v=(p.y-${e==="Head_Lamp"?".663":".652"}-(p.x-${e==="Head_Lamp"?".766":".623"})*.16)/.022;
     vec2 circle=vec2((fract(along+.5)-.5)*2.48,v);
     float r=length(circle);
     float ring=exp(-abs(r-.82)*11.);
@@ -961,37 +719,170 @@ export function finishSurface(m,uniforms){
     projector+=vec3(.68,.83,1.)*(arc+.64*glint)*(.33+h*.37);
     projector*=.44+.56*smoothstep(-.7,.48,circle.y);
     outgoingLight=projector*studioEV+totalEmissiveRadiance*(.012+.82*cell+.115*ring)*mix(.62,1.,lamp);
-   `;
-   else code+=`
+   `:n+=`
     vec3 h=radianceAt(parallaxR,.23).rgb;
-    outgoingLight=(vec3(.003,.004,.008)+h*${n==='LampShell'?'.0025':n==='GuideEdge'?'.013':'.011'}+fresnel*h*.008)*studioEV;
-   `;
-  }
-  if(paint||glass){
-     s.fragmentShader="// Water lives in the vehicle frame. An offset seed on every cell keeps the\n// fine beads still as the eye passes. The larger beads move down the panes.\nuniform vec2 rainFilm;\nvec3 beadKey(vec2 q){\n  vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));\n  a+=dot(a,a.yzx+33.33);\n  return fract((a.xxy+a.yzz)*a.zyx);\n}\nvec4 beadAt(vec2 p,float size,float px,float seed,float t,float splash){\n  vec2 local=p/size;\n  vec2 cell=floor(local);\n  vec3 key=beadKey(cell+seed);\n  // Thin out individual drops inside drier patches. Coarser bands run\n  // downhill with the local pane, independent of the view direction.\n  vec2 group=cell*size*vec2(7.7,4.3);\n  vec3 wet=beadKey(floor(group)+seed*.57);\n  float keep=smoothstep(.035,.40,fract(key.x*6.7+key.y*14.)+.52*(wet.z-.5));\n  vec2 v=fract(local)-.5-(key.xy-.5)*.593;\n  float life=fract(t*(.54+.83*key.y)+key.x*1.7+key.z*.35);\n  float on=1.-splash*(1.-smoothstep(.012,.066,life)+smoothstep(.61,1.,life));\n  float r=(.041+.144*key.z*key.z)*(.61+.39*on)*(.71+.33*wet.z);\n  float aa=clamp(px/size*.58,.005,.295);\n  v.y*=1.-.127*key.y;\n  float d=length(v);\n  float m=(1.-smoothstep(max(.0,r-aa),r+aa,d))*min(1.,r/(aa+.001))*on;\n  return vec4(v/max(d,r),m*keep,key.y);\n}\nvec4 glassRun(vec2 p,float px,float t){\n  float col=floor(p.x*10.3);\n  vec3 q=beadKey(vec2(col,2.476));\n  float drift=.087*sin(p.y*18.+q.y*117.)+.067*sin(p.y*62.+q.z*52.);\n  float x=fract(p.x*10.3)-.5-(q.x-.5)*.7-.19*drift;\n  float clock=t*(.32+.69*q.z)+q.y*17.;\n  float head=p.y+.226*clock+.028*sin(5.72*clock)+.023*sin(3.11*clock);\n  float y=(fract(head*2.37)-.305)*4.35;\n  float r=.028+.033*q.y;\n  float soft=clamp(px*7.5,.003,.11);\n  float d=length(vec2(x,y*.68));\n  float ball=(1.-smoothstep(max(.0,r-soft),r+soft,d))*min(1.,r/(soft+.003));\n  float tail=(1.-smoothstep(.001,.017+.53*soft,abs(x)))*smoothstep(.0,.097,y)*(1.-smoothstep(.072,1.46+.56*q.z,y));\n  return vec4(vec2(x,y*.67)/max(d,r),(.72*tail+ball)*smoothstep(.19,.62,q.z),q.x);\n}\nvec3 wetFinish(vec3 color,vec3 view,vec3 north,vec3 point,vec2 st,float pane,float vertical,float light,float t){\n   vec2 stepSize=fwidth(st);\n   float px=max(.00021,.5*(stepSize.x+stepSize.y));\n   float face=abs(dot(north,view));\n   float top=smoothstep(.25,.92,north.z);\n   float openSky=smoothstep(-.23,.36,north.z+.24);\n   float see=rainFilm.x*openSky*smoothstep(.09,.53,face)*(1.-smoothstep(.0022,.0107,px));\n   float settled=smoothstep(.08,.7,point.z);\n   see*=mix((.66-.29*smoothstep(.002,.007,px))*(.73+.27*settled+.16*top),1.,pane);\n   if(see<.006)return color;\n   vec2 wind=.0039*sin(st.yx*vec2(36.1,43.7)+st.xy*vec2(13.4,8.3));\n   vec4 bead=beadAt(st+wind,.034+pane*.009,px,21.53,t,.21+top*.76);\n   vec4 fine=beadAt(mat2(.79,.613,-.613,.79)*st,.0153,px,3.89,t,.17);\n   fine.z*=.88*(1.-smoothstep(.0021,.0056,px));\n   if(fine.z>bead.z)bead=fine;\n   if(pane>.5&&vertical>.5){\n      vec4 track=glassRun(st,px,t);\n      if(track.z>bead.z)bead=track;\n   }\n   // Shaded upper rim, bright lower caustic and small sky return. The\n   // highlights change with the eye but do not move across the paint.\n   vec2 dir=vec2(sin(dot(view.xy,vec2(1.62,1.29))+.72)*.56,.86);\n   vec2 spark=bead.xy-.57*dir;\n   float sparkle=exp2(-23.*dot(spark,spark));\n   float rim=dot(bead.xy,bead.xy);\n   float meniscus=smoothstep(.37,1.01,rim);\n   float kick=smoothstep(.31,.91,-dot(dir,bead.xy));\n   float spec=(.012+sparkle*.68+kick*(.036+.063*meniscus)+.016*meniscus)*\n              (.65+.65*bead.w)*(.37+.63*light)*(.77+.35*pane);\n   vec3 tint=mix(vec3(.79,.875,1.),vec3(1.,.723,.44),smoothstep(-.31,.87,dot(view.xy,vec2(-.76,.55)))*.41);\n   vec3 drop=color*(.57+.21*rim+.56*kick)+spec*tint;\n   return mix(color,drop,clamp(see*bead.z*.92,0.,1.));\n}\n// The long facade, the return wall and the live person have individual\n// projection planes. Reproject the actual reflected ray through their\n// orthographic depth, in vehicle space. Beyond the atlas, retain the IBL.\nuniform sampler2D sightColor,sightDepth;\nuniform vec4 sightOrigin[3],sightFrame[3],sightWeight;\n\nvec4 nearReturn(vec3 p,vec3 ray,float aa,vec4 o,vec4 f,vec4 tile,float actor,float pane,float mixIn,out float hitAt){\n    hitAt=1e4;\n    float forward=dot(ray.xy,f.xy);\n    if(forward<.065||mixIn<.0001)return vec4(0.);\n    vec3 q=p-o.xyz;\n    float along=-dot(q.xy,f.xy);\n    if(along<-.03)return vec4(0.);\n    float dist=along/forward;\n    vec2 crossAxis=vec2(f.y,-f.x);\n    vec2 speed=vec2(dot(ray.xy,crossAxis),ray.z)*f.zw;\n    vec2 foot=vec2(dot(q.xy,crossAxis),q.z)*f.zw;\n    vec2 uv=.5+foot+dist*speed;\n    if(any(greaterThan(abs(uv-.5),vec2(.496))))return vec4(0.);\n    // Nearest-depth correction only where the estimate actually strikes\n    // the object. Cap the lateral shift at grazing incidence.\n    float d=textureLod(sightDepth,tile.xy+tile.zw*uv,0.).r;\n    float bias=(d*2.-1.)*o.w;\n    float amp=step(.0001,1.-d)*smoothstep(.067,.35,forward);\n    vec2 warp=speed*clamp(bias/forward,-.71,1.14);\n    // The moving tile is already aimed along the reflected sightline.\n    // Limit the residual correction to a few texels so a hand or an\n    // umbrella edge cannot open a hole over the face behind it.\n    float width=mix(.066,.018,actor);\n    warp*=mix(1.,.24,actor);\n    warp*=width*inversesqrt(width*width+dot(warp,warp));\n    float pixels=float(textureSize(sightColor,0).y)*.5;\n    float spread=mix(.016,.0072,pane)+min(.076,aa)*.86;\n    float blur=clamp(log2(max(1.,dist*spread*pixels*f.w)),.93*actor,mix(3.7,4.1,actor));\n    // Keep the entire trilinear footprint on its own tile. The inactive\n    // actor tile can still hold pixels from another stop. In particular\n    // on the 256px atlas a fixed base-level inset lets those pixels leak.\n    vec2 margin=.51*exp2(ceil(blur))/(2.*pixels*tile.zw);\n    vec2 resolved=clamp(uv+warp*amp,margin,1.-margin);\n    vec4 hit=textureLod(sightColor,tile.xy+tile.zw*resolved,blur);\n    // At disocclusions the frontal layer is more reliable than an\n    // unrelated texel. Alpha is coverage, not additive light.\n    if(amp>.0&&hit.a<.86){\n       vec4 edge=textureLod(sightColor,tile.xy+tile.zw*clamp(uv,margin,1.-margin),blur);\n       hit=mix(hit,edge,(.73+.21*actor)*(1.-hit.a));\n    }\n    vec3 surface=hit.rgb/max(.015,hit.a);\n    float limit=smoothstep(.071,.268,forward)*(1.-smoothstep(.437,.498,max(abs(uv.x-.5),abs(uv.y-.5))));\n    float opacity=hit.a*mixIn*limit*smoothstep(.01,.19,dist);\n    hitAt=dist+amp*clamp(bias/forward,-.9*dist,12.);\n    vec3 incident=pow(max(vec3(0.),surface),vec3(2.12))*mix(1.81,2.18,actor);\n    return vec4(incident,opacity);\n}\nvec3 roadsideReturn(vec3 base,vec3 p,vec3 r,float aa,float pane,out float cover){\n   cover=0.;\n   if(sightWeight.w<.5)return base;\n   float nearD,sideD,endD;\n   vec4 a=nearReturn(p,r,aa,sightOrigin[0],sightFrame[0],vec4(0.,0.,.5,.5),1.,pane,sightWeight.x,nearD);\n   vec4 b=nearReturn(p,r,aa,sightOrigin[1],sightFrame[1],vec4(0.,.5,1.,.5),0.,pane,sightWeight.y,sideD);\n   vec4 c=nearReturn(p,r,aa,sightOrigin[2],sightFrame[2],vec4(.5,0.,.5,.5),0.,pane,sightWeight.z,endD);\n   // The end and the long wall meet in projected depth. The farther\n   // tile remains visible through holes and out-of-focus coverage.\n   float sideFirst=smoothstep(-.22,.22,endD-sideD);\n   float side=b.a*(1.-c.a*(1.-sideFirst));\n   float end=c.a*(1.-b.a*sideFirst);\n   float loss=(side+end)*(.84+.115*pane);\n   vec3 wall=b.rgb*side+c.rgb*end;\n   vec3 film=base*(1.-loss)+wall*(.84+.115*pane);\n   a.a*=1.-b.a*smoothstep(.02,.09,nearD-sideD);\n   a.a*=1.-c.a*smoothstep(.02,.09,nearD-endD);\n   cover=max(loss*.64,a.a);\n   film=mix(film,a.rgb,a.a*(.925+.065*pane));\n   if(sightWeight.w>1.5)return 5.*vec3(a.a,b.a,c.a);\n   return film;\n}\n"+s.fragmentShader;
-     const glaze=glass&&n!=='RoofGlass';
-     const st=n==='SideGlass'?'vec2(vVehicle.x,vVehicle.z)':n==='Windshield'?'vec2(vVehicle.y,.47*vVehicle.z-.887*vVehicle.x)':n==='RearGlass'?'vec2(vVehicle.y,.486*vVehicle.z+.874*vVehicle.x)':n==='RoofGlass'?'vVehicle.xy':'(abs(N.z)>.53?vVehicle.xy:abs(N.y)>.63?vVehicle.xz:vVehicle.yz)';
-     code+='\nif(sceneKind==6.&&rainFilm.x>.001)outgoingLight=wetFinish(outgoingLight,V,N,vVehicle,'+st+','+(glass?'1.':'0.')+','+(glaze?'1.':'0.')+',1.-lakeWeather.y,rainFilm.y);\n';
+    outgoingLight=(vec3(.003,.004,.008)+h*${e==="LampShell"?".0025":e==="GuideEdge"?".013":".011"}+fresnel*h*.008)*studioEV;
+   `);if(s||l){t.fragmentShader=`// Water lives in the vehicle frame. An offset seed on every cell keeps the
+// fine beads still as the eye passes. The larger beads move down the panes.
+uniform vec2 rainFilm;
+vec3 beadKey(vec2 q){
+  vec3 a=fract(q.xyx*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33);
+  return fract((a.xxy+a.yzz)*a.zyx);
+}
+vec4 beadAt(vec2 p,float size,float px,float seed,float t,float splash){
+  vec2 local=p/size;
+  vec2 cell=floor(local);
+  vec3 key=beadKey(cell+seed);
+  // Thin out individual drops inside drier patches. Coarser bands run
+  // downhill with the local pane, independent of the view direction.
+  vec2 group=cell*size*vec2(7.7,4.3);
+  vec3 wet=beadKey(floor(group)+seed*.57);
+  float keep=smoothstep(.035,.40,fract(key.x*6.7+key.y*14.)+.52*(wet.z-.5));
+  vec2 v=fract(local)-.5-(key.xy-.5)*.593;
+  float life=fract(t*(.54+.83*key.y)+key.x*1.7+key.z*.35);
+  float on=1.-splash*(1.-smoothstep(.012,.066,life)+smoothstep(.61,1.,life));
+  float r=(.041+.144*key.z*key.z)*(.61+.39*on)*(.71+.33*wet.z);
+  float aa=clamp(px/size*.58,.005,.295);
+  v.y*=1.-.127*key.y;
+  float d=length(v);
+  float m=(1.-smoothstep(max(.0,r-aa),r+aa,d))*min(1.,r/(aa+.001))*on;
+  return vec4(v/max(d,r),m*keep,key.y);
+}
+vec4 glassRun(vec2 p,float px,float t){
+  float col=floor(p.x*10.3);
+  vec3 q=beadKey(vec2(col,2.476));
+  float drift=.087*sin(p.y*18.+q.y*117.)+.067*sin(p.y*62.+q.z*52.);
+  float x=fract(p.x*10.3)-.5-(q.x-.5)*.7-.19*drift;
+  float clock=t*(.32+.69*q.z)+q.y*17.;
+  float head=p.y+.226*clock+.028*sin(5.72*clock)+.023*sin(3.11*clock);
+  float y=(fract(head*2.37)-.305)*4.35;
+  float r=.028+.033*q.y;
+  float soft=clamp(px*7.5,.003,.11);
+  float d=length(vec2(x,y*.68));
+  float ball=(1.-smoothstep(max(.0,r-soft),r+soft,d))*min(1.,r/(soft+.003));
+  float tail=(1.-smoothstep(.001,.017+.53*soft,abs(x)))*smoothstep(.0,.097,y)*(1.-smoothstep(.072,1.46+.56*q.z,y));
+  return vec4(vec2(x,y*.67)/max(d,r),(.72*tail+ball)*smoothstep(.19,.62,q.z),q.x);
+}
+vec3 wetFinish(vec3 color,vec3 view,vec3 north,vec3 point,vec2 st,float pane,float vertical,float light,float t){
+   vec2 stepSize=fwidth(st);
+   float px=max(.00021,.5*(stepSize.x+stepSize.y));
+   float face=abs(dot(north,view));
+   float top=smoothstep(.25,.92,north.z);
+   float openSky=smoothstep(-.23,.36,north.z+.24);
+   float see=rainFilm.x*openSky*smoothstep(.09,.53,face)*(1.-smoothstep(.0022,.0107,px));
+   float settled=smoothstep(.08,.7,point.z);
+   see*=mix((.66-.29*smoothstep(.002,.007,px))*(.73+.27*settled+.16*top),1.,pane);
+   if(see<.006)return color;
+   vec2 wind=.0039*sin(st.yx*vec2(36.1,43.7)+st.xy*vec2(13.4,8.3));
+   vec4 bead=beadAt(st+wind,.034+pane*.009,px,21.53,t,.21+top*.76);
+   vec4 fine=beadAt(mat2(.79,.613,-.613,.79)*st,.0153,px,3.89,t,.17);
+   fine.z*=.88*(1.-smoothstep(.0021,.0056,px));
+   if(fine.z>bead.z)bead=fine;
+   if(pane>.5&&vertical>.5){
+      vec4 track=glassRun(st,px,t);
+      if(track.z>bead.z)bead=track;
    }
-   const rolloff=`
+   // Shaded upper rim, bright lower caustic and small sky return. The
+   // highlights change with the eye but do not move across the paint.
+   vec2 dir=vec2(sin(dot(view.xy,vec2(1.62,1.29))+.72)*.56,.86);
+   vec2 spark=bead.xy-.57*dir;
+   float sparkle=exp2(-23.*dot(spark,spark));
+   float rim=dot(bead.xy,bead.xy);
+   float meniscus=smoothstep(.37,1.01,rim);
+   float kick=smoothstep(.31,.91,-dot(dir,bead.xy));
+   float spec=(.012+sparkle*.68+kick*(.036+.063*meniscus)+.016*meniscus)*
+              (.65+.65*bead.w)*(.37+.63*light)*(.77+.35*pane);
+   vec3 tint=mix(vec3(.79,.875,1.),vec3(1.,.723,.44),smoothstep(-.31,.87,dot(view.xy,vec2(-.76,.55)))*.41);
+   vec3 drop=color*(.57+.21*rim+.56*kick)+spec*tint;
+   return mix(color,drop,clamp(see*bead.z*.92,0.,1.));
+}
+// The long facade, the return wall and the live person have individual
+// projection planes. Reproject the actual reflected ray through their
+// orthographic depth, in vehicle space. Beyond the atlas, retain the IBL.
+uniform sampler2D sightColor,sightDepth;
+uniform vec4 sightOrigin[3],sightFrame[3],sightWeight;
+
+vec4 nearReturn(vec3 p,vec3 ray,float aa,vec4 o,vec4 f,vec4 tile,float actor,float pane,float mixIn,out float hitAt){
+    hitAt=1e4;
+    float forward=dot(ray.xy,f.xy);
+    if(forward<.065||mixIn<.0001)return vec4(0.);
+    vec3 q=p-o.xyz;
+    float along=-dot(q.xy,f.xy);
+    if(along<-.03)return vec4(0.);
+    float dist=along/forward;
+    vec2 crossAxis=vec2(f.y,-f.x);
+    vec2 speed=vec2(dot(ray.xy,crossAxis),ray.z)*f.zw;
+    vec2 foot=vec2(dot(q.xy,crossAxis),q.z)*f.zw;
+    vec2 uv=.5+foot+dist*speed;
+    if(any(greaterThan(abs(uv-.5),vec2(.496))))return vec4(0.);
+    // Nearest-depth correction only where the estimate actually strikes
+    // the object. Cap the lateral shift at grazing incidence.
+    float d=textureLod(sightDepth,tile.xy+tile.zw*uv,0.).r;
+    float bias=(d*2.-1.)*o.w;
+    float amp=step(.0001,1.-d)*smoothstep(.067,.35,forward);
+    vec2 warp=speed*clamp(bias/forward,-.71,1.14);
+    // The moving tile is already aimed along the reflected sightline.
+    // Limit the residual correction to a few texels so a hand or an
+    // umbrella edge cannot open a hole over the face behind it.
+    float width=mix(.066,.018,actor);
+    warp*=mix(1.,.24,actor);
+    warp*=width*inversesqrt(width*width+dot(warp,warp));
+    float pixels=float(textureSize(sightColor,0).y)*.5;
+    float spread=mix(.016,.0072,pane)+min(.076,aa)*.86;
+    float blur=clamp(log2(max(1.,dist*spread*pixels*f.w)),.93*actor,mix(3.7,4.1,actor));
+    // Keep the entire trilinear footprint on its own tile. The inactive
+    // actor tile can still hold pixels from another stop. In particular
+    // on the 256px atlas a fixed base-level inset lets those pixels leak.
+    vec2 margin=.51*exp2(ceil(blur))/(2.*pixels*tile.zw);
+    vec2 resolved=clamp(uv+warp*amp,margin,1.-margin);
+    vec4 hit=textureLod(sightColor,tile.xy+tile.zw*resolved,blur);
+    // At disocclusions the frontal layer is more reliable than an
+    // unrelated texel. Alpha is coverage, not additive light.
+    if(amp>.0&&hit.a<.86){
+       vec4 edge=textureLod(sightColor,tile.xy+tile.zw*clamp(uv,margin,1.-margin),blur);
+       hit=mix(hit,edge,(.73+.21*actor)*(1.-hit.a));
+    }
+    vec3 surface=hit.rgb/max(.015,hit.a);
+    float limit=smoothstep(.071,.268,forward)*(1.-smoothstep(.437,.498,max(abs(uv.x-.5),abs(uv.y-.5))));
+    float opacity=hit.a*mixIn*limit*smoothstep(.01,.19,dist);
+    hitAt=dist+amp*clamp(bias/forward,-.9*dist,12.);
+    vec3 incident=pow(max(vec3(0.),surface),vec3(2.12))*mix(1.81,2.18,actor);
+    return vec4(incident,opacity);
+}
+vec3 roadsideReturn(vec3 base,vec3 p,vec3 r,float aa,float pane,out float cover){
+   cover=0.;
+   if(sightWeight.w<.5)return base;
+   float nearD,sideD,endD;
+   vec4 a=nearReturn(p,r,aa,sightOrigin[0],sightFrame[0],vec4(0.,0.,.5,.5),1.,pane,sightWeight.x,nearD);
+   vec4 b=nearReturn(p,r,aa,sightOrigin[1],sightFrame[1],vec4(0.,.5,1.,.5),0.,pane,sightWeight.y,sideD);
+   vec4 c=nearReturn(p,r,aa,sightOrigin[2],sightFrame[2],vec4(.5,0.,.5,.5),0.,pane,sightWeight.z,endD);
+   // The end and the long wall meet in projected depth. The farther
+   // tile remains visible through holes and out-of-focus coverage.
+   float sideFirst=smoothstep(-.22,.22,endD-sideD);
+   float side=b.a*(1.-c.a*(1.-sideFirst));
+   float end=c.a*(1.-b.a*sideFirst);
+   float loss=(side+end)*(.84+.115*pane);
+   vec3 wall=b.rgb*side+c.rgb*end;
+   vec3 film=base*(1.-loss)+wall*(.84+.115*pane);
+   a.a*=1.-b.a*smoothstep(.02,.09,nearD-sideD);
+   a.a*=1.-c.a*smoothstep(.02,.09,nearD-endD);
+   cover=max(loss*.64,a.a);
+   film=mix(film,a.rgb,a.a*(.925+.065*pane));
+   if(sightWeight.w>1.5)return 5.*vec3(a.a,b.a,c.a);
+   return film;
+}
+`+t.fragmentShader;const g=l&&e!=="RoofGlass";n+=`
+if(sceneKind==6.&&rainFilm.x>.001)outgoingLight=wetFinish(outgoingLight,V,N,vVehicle,`+(e==="SideGlass"?"vec2(vVehicle.x,vVehicle.z)":e==="Windshield"?"vec2(vVehicle.y,.47*vVehicle.z-.887*vVehicle.x)":e==="RearGlass"?"vec2(vVehicle.y,.486*vVehicle.z+.874*vVehicle.x)":e==="RoofGlass"?"vVehicle.xy":"(abs(N.z)>.53?vVehicle.xy:abs(N.y)>.63?vVehicle.xz:vVehicle.yz)")+","+(l?"1.":"0.")+","+(g?"1.":"0.")+`,1.-lakeWeather.y,rainFilm.y);
+`}const x=`
     vec3 excess=max(outgoingLight-.56,vec3(0.));
     outgoingLight=min(outgoingLight,vec3(.56))+.44*(1.-exp(-excess/.51));
-  `;
-  s.fragmentShader='uniform vec4 finish10,pane10,lens10;uniform vec3 depth10,tint10;uniform float env10,studioEV,paneDensity,privacyPane;\n'+s.fragmentShader
-   .replace(/\/\/ Soft highlight shoulder[\s\S]*?#include <opaque_fragment>/,code+(paint?'if(zebra.x<.5){'+rolloff+'}':rolloff)+'\n#include <opaque_fragment>');
- };
-}
-
-function finishInlet(m,uniforms,tone,status){
- shade(m,uniforms);
- const ibl=m.onBeforeCompile;
- m.customProgramCacheKey=()=> 'pharos-car-inlet-r11';
- m.onBeforeCompile=program=>{
-  ibl(program);
-  program.uniforms.portFinish=tone;
-  program.uniforms.portState=status;
-  program.vertexShader='attribute vec2 inletFinish;varying vec2 pFinish;varying vec3 pLocal;\n'+program.vertexShader.replaceAll('bakedAccess','inletAccess').replace('#include <begin_vertex>','#include <begin_vertex>\npFinish=inletFinish;pLocal=position;');
-  program.fragmentShader='varying vec2 pFinish;varying vec3 pLocal;uniform vec4 portFinish;uniform vec2 portState;uniform float studioEV;\n'+program.fragmentShader.replace('// Soft highlight shoulder',`
+  `;t.fragmentShader=`uniform vec4 finish10,pane10,lens10;uniform vec3 depth10,tint10;uniform float env10,studioEV,paneDensity,privacyPane;
+`+t.fragmentShader.replace(/\/\/ Soft highlight shoulder[\s\S]*?#include <opaque_fragment>/,n+(s?"if(zebra.x<.5){"+x+"}":x)+`
+#include <opaque_fragment>`)}}function F(a,c,e,s){A(a,c);const l=a.onBeforeCompile;a.customProgramCacheKey=()=>"pharos-car-inlet-r11",a.onBeforeCompile=r=>{l(r),r.uniforms.portFinish=e,r.uniforms.portState=s,r.vertexShader=`attribute vec2 inletFinish;varying vec2 pFinish;varying vec3 pLocal;
+`+r.vertexShader.replaceAll("bakedAccess","inletAccess").replace("#include <begin_vertex>",`#include <begin_vertex>
+pFinish=inletFinish;pLocal=position;`),r.fragmentShader=`varying vec2 pFinish;varying vec3 pLocal;uniform vec4 portFinish;uniform vec2 portState;uniform float studioEV;
+`+r.fragmentShader.replace("// Soft highlight shoulder",`
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     vec3 eye11=normalize(cameraPosition-vVehicle);
     float grazing11=pow(1.-abs(clamp(dot(eye11,n),-1.,1.)),3.);
@@ -1019,6 +910,4 @@ function finishInlet(m,uniforms,tone,status){
     }else if(section>4.5)surface11=vec3(.003,.003,.004);
     outgoingLight=surface11*shade11;
     if(abs(section-4.)<.5)outgoingLight=portFinish.w*mix(vec3(.045,.59,.98),vec3(.048,.88,.39),portState.y);
-    // Soft highlight shoulder`);
- };
-}
+    // Soft highlight shoulder`)}}

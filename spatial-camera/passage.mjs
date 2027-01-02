@@ -1,184 +1,4 @@
-// Endpoint lenses come from the two real viewports. The effective focal
-// length includes the crop made by setViewOffset in the control layout.
-export function passage({T,renderer:r,scene,cam}){
- const mix=T.MathUtils.lerp,cl=x=>T.MathUtils.clamp(x,0,1)
- const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
- const samplePoint=new T.Vector3(),size=new T.Vector2(),aim=new T.Vector3()
- const v4=()=>new T.Vector4()
- const clock={},tau=Math.PI*2
- let saved,W,H,effect,lake,control,arc,technique
- function focus(pt){
-   samplePoint.fromArray(pt).project(cam)
-   return [(1+samplePoint.x)*W*.5,(1-samplePoint.y)*H*.5]
- }
- function measure(camera){
-   camera.updateMatrixWorld(true)
-   const m=camera.projectionMatrix.elements
-   const {x,y,z}=camera.position,axis=camera.getWorldDirection(new T.Vector3())
-   const radius=Math.hypot(x,y,z-.8)
-   const q=camera.position.clone().addScaledVector(axis,radius)
-   // The camera can be released during a banked in-app move.
-   const base=camera.clone();base.lookAt(q)
-   const roll=base.quaternion.invert().multiply(camera.quaternion)
-   return {source:camera.clone(),yaw:Math.atan2(y,x),pitch:Math.asin((z-.8)/radius),radius,
-     q,bank:Math.atan2(2*roll.z*roll.w,1-2*roll.z*roll.z),slope:1/m[5],cx:.5-.5*m[8],cy:.5+.5*m[9]}
- }
- function start(out,style,endpoint,choice=0){
-   if(saved)stop()
-   saved=cam.clone()
-   Object.assign(clock,{out,style,f:0,energy:0,flash:0,focusBlur:0})
-   r.getDrawingBufferSize(size);W=Math.max(1,size.x);H=Math.max(1,size.y)
-   lake=measure(saved);control=measure(endpoint)
-   technique=choice
-   const delta=control.yaw-lake.yaw
-   arc=Math.atan2(Math.sin(delta),Math.cos(delta))
-   // Let framing, not an extra revolution, distinguish two nearly aligned shots.
-   clock.front=Math.cos(lake.yaw+arc*.5)>0
-   buildTiming()
-   cam.copy(saved)
- }
- // Estimate apparent motion in screen heights along the actual camera path.
- // Calculate this once per cut. No GPU readbacks, scene traversal or new renders.
- const N=80,travel=new Float64Array(N+1)
- const markers=[[0,0,.79],[0,0,1.42],[0,0,.22]]
- for(const side of [-1,1])for(const x of [-1,1]){
-   markers.push([x*1.44,side*.83,.35],[x*2.07,side*.69,.79],[x*.8,side*.64,1.26])
- }
- const last=markers.map(()=>new T.Vector3())
- function buildTiming(){
-   const aspect=W/H
-   for(let i=0;i<=N;i++){
-     compose(i/N)
-     let peak=0,mean=0
-     for(let j=0;j<markers.length;j++){
-       const a=samplePoint.fromArray(markers[j]).project(cam),b=last[j]
-       const distance=Math.hypot((a.x-b.x)*aspect,a.y-b.y)*.5
-       // Points leaving the frame should fade out of the speed estimate.
-       const edge=Math.min(Math.max(Math.abs(a.x),Math.abs(a.y)),Math.max(Math.abs(b.x),Math.abs(b.y)))
-       const cost=distance*(1-smooth(edge,1,1.55))
-       peak=Math.max(peak,cost);mean+=cost
-       b.copy(a)
-     }
-     if(i)travel[i]=.002+peak*.68+mean/markers.length
-   }
-   // Frames near a head-on view can have very little parallax. Reserve
-   // time for yaw as well, so the orbit never whips through those frames.
-   for(let first=0;first<N;first+=N/2){
-     const last=first+N/2
-     for(let pass=0;pass<4;pass++){
-       let total=0
-       for(let i=first+1;i<=last;i++)total+=travel[i]
-       const floor=total*1.32*Math.abs(arc)/Math.PI
-       for(let i=first+1;i<=last;i++){
-         const du=smooth(i/N,0,1)-smooth((i-1)/N,0,1)
-         travel[i]=Math.max(travel[i],floor*du)
-       }
-     }
-   }
-   for(let i=1;i<=N;i++)travel[i]+=travel[i-1]
- }
- function paced(t){
-   if(t<=0||t>=1)return t
-   // Two Hermite segments keep the lamp insert on the scene change while
-   // sharing the same speed at the join. A close-up gets more braking room.
-   const a=travel[N/2],b=travel[N]-a,tangent=2*a*b/(a+b)
-   const left=t<.5,raw=left?2*t:2*(1-t),span=left?a:b
-   const x=raw<.15?raw*(1-(1-raw/.15)**2):raw
-   const progress=x*x*((3-2*x)*span+(x-1)*tangent)
-   const wanted=left?progress:travel[N]-progress
-   let l=0,h=N
-   while(h-l>1){
-     const mid=(l+h)>>1
-     if(travel[mid]<wanted)l=mid
-     else h=mid
-   }
-   return (l+(wanted-travel[l])/(travel[h]-travel[l]))/N
- }
- function place(out,f){
-   compose(paced(cl(out?1-f/66:f/66)))
- }
- function compose(t){
-   if(t===0||t===1){
-     const end=t===0?lake:control
-     cam.copy(end.source);cam.updateMatrixWorld(true);aim.copy(end.q)
-     return
-   }
-   const u=t*t*(3-2*t)
-   const mid=Math.pow(Math.sin(t*Math.PI),2)
-   const detail=technique===1,high=technique===2
-   const yaw=lake.yaw+u*arc
-   const hold=detail?smooth(t,.08,.466)*(1-smooth(t,.564,.924)):mid
-   const sweep=smooth(Math.abs(arc),.28,Math.PI)
-   const pitch=mix(mix(lake.pitch,control.pitch,u),high?1.318:detail?.10:.29+.07*sweep,hold)
-   // Interpolate the projected size in log space. A 2× change takes the
-   // same time at the wide and tight ends of a shot.
-   const blend=(a,b,t)=>a*Math.pow(b/a,t)
-   const radius=blend(blend(lake.radius,control.radius,u),high?10.6:detail?6.45:9.2,hold)
-   const fit=detail?mix(.216,.166,smooth(Math.abs(Math.cos(yaw)),.39,.99)):high?.302:.235
-   const span=blend(lake.radius*lake.slope,control.radius*control.slope,u)
-   const wide=high?3.12:detail?1.38:2.56
-   const target=Math.max(wide*H/W,fit*(high?10.6:detail?6.45:9.2)*(1+sweep*.09))
-   const slope=blend(span,target,hold)/radius
-   const xy=radius*Math.cos(pitch)
-   cam.position.set(xy*Math.cos(yaw),xy*Math.sin(yaw),.8+radius*Math.sin(pitch))
-   aim.lerpVectors(lake.q,control.q,u)
-   const sign=Math.sin(lake.yaw+.5*arc)>=0?1:-1
-   const match=detail?smooth(t,.14,.475)*(1-smooth(t,.54,.861)):mid
-   samplePoint.set(detail?(clock.front?1.71:-1.64):0,detail?.43*sign:0,detail?(clock.front?.715:.89):.77)
-   aim.lerp(samplePoint,match)
-   cam.up.set(0,0,1);cam.lookAt(aim)
-   cam.rotateZ(mix(lake.bank,control.bank,u))
-   cam.near=saved.near;cam.far=saved.far;cam.fov=2*Math.atan(slope)*180/Math.PI
-   const x=mix(mix(lake.cx,control.cx,u),.5,hold)
-   const y=mix(mix(lake.cy,control.cy,u),.512,hold)
-   cam.setViewOffset(W,H,W*(.5-x),H*(.5-y),W,H)
-   cam.updateMatrixWorld(true)
- }
-function sample(t){
- if(!saved)throw new Error("Start camera passage before sampling")
- const {out}=clock
- const p=cl(t/2.2),f=66*p,b=18,hit=out?32:34,c=out?47:48
- const studio=(f>=hit-1e-6)!==out
- const fill=smooth(f,1,b+3)*(1-smooth(f,c-2,64))
- const spanIn=21,spanOut=20
- const bloom=smooth(f,hit-spanIn,hit+1)*(1-smooth(f,hit+1,hit+spanOut))
- const energy=smooth(f,6,hit-5)*(1-smooth(f,hit+6,61))
- const flash=Math.exp(-(((f-hit)/5.6)**2))
- const focusBlur=bloom*(.78+.22*flash)*[.48,.84,.71][technique]
- const burst=energy*(.44+.92*bloom+flash*.47)
- place(out,f)
- Object.assign(clock,{f,flash,energy,focusBlur,studio})
- const L=tau*.336,ramp=L*(2*p**3-p**4)
- const d=out?2*L*p-ramp-L:ramp
- return {studio,energy,d,aim,pulse:burst,front:clock.front,light:studio?(out?-.38:.44)*fill:0}
-}
-function render(){
- r.render(scene,cam)
- if(!saved||clock.energy<=.0001)return
- r.getDrawingBufferSize(size)
- if(size.x!==W||size.y!==H||!W||!H)return
- effect??=optics()
- effect.expose()
-}
-function stop(){
- if(saved)cam.copy(saved)
- saved=null
- effect?.release();effect=null
-}
-return {start,sample,render,stop}
-function optics(){
-// One colour resolve. The untouched main buffer remains the source for sharp
-// detail. Only the lens image and its low-pass pyramid use smaller targets.
-const filmCamera=new T.OrthographicCamera(-1,1,1,-1,0,1)
-const cleanFrame=new T.FramebufferTexture(W,H)
-cleanFrame.minFilter=cleanFrame.magFilter=T.LinearFilter
-const filmTex=(mips=false)=>new T.WebGLRenderTarget(Math.ceil(W/2),Math.ceil(H/2),{
- depthBuffer:false,generateMipmaps:mips,minFilter:mips?T.LinearMipmapLinearFilter:T.LinearFilter})
-const gate=filmTex(true),soft=filmTex()
-const reduced=W*H>1550000||(navigator.hardwareConcurrency||8)<=4
-const knobs={raw:{value:cleanFrame},image:{value:gate.texture},aura:{value:soft.texture},
- tone:{value:v4()},params:{value:v4()},lampsXY:{value:v4()},lampGain:{value:v4()},center:{value:v4()},view:{value:v4()}}
-const fsHead=`
+export function passage({T:n,renderer:F,scene:ue,cam:f}){const D=n.MathUtils.lerp,le=t=>n.MathUtils.clamp(t,0,1),p=(t,e,c)=>n.MathUtils.smoothstep(t,e,c),N=new n.Vector3,Z=new n.Vector2,$=new n.Vector3,J=()=>new n.Vector4,x={},he=Math.PI*2;let C,d,i,se,b,P,O,R;function K(t){return N.fromArray(t).project(f),[(1+N.x)*d*.5,(1-N.y)*i*.5]}function ve(t){t.updateMatrixWorld(!0);const e=t.projectionMatrix.elements,{x:c,y:a,z:r}=t.position,s=t.getWorldDirection(new n.Vector3),o=Math.hypot(c,a,r-.8),v=t.position.clone().addScaledVector(s,o),g=t.clone();g.lookAt(v);const u=g.quaternion.invert().multiply(t.quaternion);return{source:t.clone(),yaw:Math.atan2(a,c),pitch:Math.asin((r-.8)/o),radius:o,q:v,bank:Math.atan2(2*u.z*u.w,1-2*u.z*u.z),slope:1/e[5],cx:.5-.5*e[8],cy:.5+.5*e[9]}}function me(t,e,c,a=0){C&&pe(),C=f.clone(),Object.assign(x,{out:t,style:e,f:0,energy:0,flash:0,focusBlur:0}),F.getDrawingBufferSize(Z),d=Math.max(1,Z.x),i=Math.max(1,Z.y),b=ve(C),P=ve(c),R=a;const r=P.yaw-b.yaw;O=Math.atan2(Math.sin(r),Math.cos(r)),x.front=Math.cos(b.yaw+O*.5)>0,ge(),f.copy(C)}const M=80,k=new Float64Array(M+1),T=[[0,0,.79],[0,0,1.42],[0,0,.22]];for(const t of[-1,1])for(const e of[-1,1])T.push([e*1.44,t*.83,.35],[e*2.07,t*.69,.79],[e*.8,t*.64,1.26]);const xe=T.map(()=>new n.Vector3);function ge(){const t=d/i;for(let e=0;e<=M;e++){fe(e/M);let c=0,a=0;for(let r=0;r<T.length;r++){const s=N.fromArray(T[r]).project(f),o=xe[r],v=Math.hypot((s.x-o.x)*t,s.y-o.y)*.5,g=Math.min(Math.max(Math.abs(s.x),Math.abs(s.y)),Math.max(Math.abs(o.x),Math.abs(o.y))),u=v*(1-p(g,1,1.55));c=Math.max(c,u),a+=u,o.copy(s)}e&&(k[e]=.002+c*.68+a/T.length)}for(let e=0;e<M;e+=M/2){const c=e+M/2;for(let a=0;a<4;a++){let r=0;for(let o=e+1;o<=c;o++)r+=k[o];const s=r*1.32*Math.abs(O)/Math.PI;for(let o=e+1;o<=c;o++){const v=p(o/M,0,1)-p((o-1)/M,0,1);k[o]=Math.max(k[o],s*v)}}}for(let e=1;e<=M;e++)k[e]+=k[e-1]}function ye(t){if(t<=0||t>=1)return t;const e=k[M/2],c=k[M]-e,a=2*e*c/(e+c),r=t<.5,s=r?2*t:2*(1-t),o=r?e:c,v=s<.15?s*(1-(1-s/.15)**2):s,g=v*v*((3-2*v)*o+(v-1)*a),u=r?g:k[M]-g;let m=0,l=M;for(;l-m>1;){const z=m+l>>1;k[z]<u?m=z:l=z}return(m+(u-k[m])/(k[l]-k[m]))/M}function ce(t,e){fe(ye(le(t?1-e/66:e/66)))}function fe(t){if(t===0||t===1){const H=t===0?b:P;f.copy(H.source),f.updateMatrixWorld(!0),$.copy(H.q);return}const e=t*t*(3-2*t),c=Math.pow(Math.sin(t*Math.PI),2),a=R===1,r=R===2,s=b.yaw+e*O,o=a?p(t,.08,.466)*(1-p(t,.564,.924)):c,v=p(Math.abs(O),.28,Math.PI),g=D(D(b.pitch,P.pitch,e),r?1.318:a?.1:.29+.07*v,o),u=(H,ie,h)=>H*Math.pow(ie/H,h),m=u(u(b.radius,P.radius,e),r?10.6:a?6.45:9.2,o),l=a?D(.216,.166,p(Math.abs(Math.cos(s)),.39,.99)):r?.302:.235,z=u(b.radius*b.slope,P.radius*P.slope,e),Q=Math.max((r?3.12:a?1.38:2.56)*i/d,l*(r?10.6:a?6.45:9.2)*(1+v*.09)),V=u(z,Q,o)/m,A=m*Math.cos(g);f.position.set(A*Math.cos(s),A*Math.sin(s),.8+m*Math.sin(g)),$.lerpVectors(b.q,P.q,e);const U=Math.sin(b.yaw+.5*O)>=0?1:-1,ee=a?p(t,.14,.475)*(1-p(t,.54,.861)):c;N.set(a?x.front?1.71:-1.64:0,a?.43*U:0,a?x.front?.715:.89:.77),$.lerp(N,ee),f.up.set(0,0,1),f.lookAt($),f.rotateZ(D(b.bank,P.bank,e)),f.near=C.near,f.far=C.far,f.fov=2*Math.atan(V)*180/Math.PI;const re=D(D(b.cx,P.cx,e),.5,o),te=D(D(b.cy,P.cy,e),.512,o);f.setViewOffset(d,i,d*(.5-re),i*(.5-te),d,i),f.updateMatrixWorld(!0)}function we(t){if(!C)throw new Error("Start camera passage before sampling");const{out:e}=x,c=le(t/2.2),a=66*c,r=18,s=e?32:34,o=e?47:48,v=a>=s-1e-6!==e,g=p(a,1,r+3)*(1-p(a,o-2,64)),l=p(a,s-21,s+1)*(1-p(a,s+1,s+20)),z=p(a,6,s-5)*(1-p(a,s+6,61)),E=Math.exp(-(((a-s)/5.6)**2)),Q=l*(.78+.22*E)*[.48,.84,.71][R],V=z*(.44+.92*l+E*.47);ce(e,a),Object.assign(x,{f:a,flash:E,energy:z,focusBlur:Q,studio:v});const A=he*.336,U=A*(2*c**3-c**4),ee=e?2*A*c-U-A:U;return{studio:v,energy:z,d:ee,aim:$,pulse:V,front:x.front,light:v?(e?-.38:.44)*g:0}}function be(){F.render(ue,f),!(!C||x.energy<=1e-4)&&(F.getDrawingBufferSize(Z),!(Z.x!==d||Z.y!==i||!d||!i)&&(se??=Me(),se.expose()))}function pe(){C&&f.copy(C),C=null,se?.release(),se=null}return{start:me,sample:we,render:be,stop:pe};function Me(){const t=new n.OrthographicCamera(-1,1,1,-1,0,1),e=new n.FramebufferTexture(d,i);e.minFilter=e.magFilter=n.LinearFilter;const c=(h=!1)=>new n.WebGLRenderTarget(Math.ceil(d/2),Math.ceil(i/2),{depthBuffer:!1,generateMipmaps:h,minFilter:h?n.LinearMipmapLinearFilter:n.LinearFilter}),a=c(!0),r=c(),s=d*i>155e4||(navigator.hardwareConcurrency||8)<=4,o={raw:{value:e},image:{value:a.texture},aura:{value:r.texture},tone:{value:J()},params:{value:J()},lampsXY:{value:J()},lampGain:{value:J()},center:{value:J()},view:{value:J()}},v=`
  varying vec2 st;
  uniform vec4 tone,params,lampsXY,lampGain,center,view;
  uniform sampler2D raw,image,aura;
@@ -201,16 +21,7 @@ const fsHead=`
    return exp(-dot(uv*uv,uv*uv)*.8);
  }
  float hash12(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
-`
-function layer(src){
- const s=new T.Scene()
- const m=new T.ShaderMaterial({uniforms:knobs,depthWrite:false,depthTest:false,
-  vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:fsHead+src})
- const mesh=new T.Mesh(new T.PlaneGeometry(2,2),m);mesh.frustumCulled=false;s.add(mesh)
- return s
-}
-const baseLayer=layer(`
+`;function g(h){const y=new n.Scene,q=new n.ShaderMaterial({uniforms:o,depthWrite:!1,depthTest:!1,vertexShader:"varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}",fragmentShader:v+h}),G=new n.Mesh(new n.PlaneGeometry(2,2),q);return G.frustumCulled=!1,y.add(G),y}const u=g(`
  void main(){
    vec3 src=getRaw(st);
    float shake=params.z;
@@ -224,24 +35,7 @@ const baseLayer=layer(`
    c*=1.-shake*.47*(1.-fog);
    c=mix(c,air*(.35+.63*st.y),shake*(.085+.74*fog));
    gl_FragColor=vec4(c,1.);
- }`)
-// Long exposure follows a fixed history of the real camera, independent of
-// frame rate. Pair each light with a narrow hot core and a broad diffused rim.
-const trailCount=18,steps=20,pt=new Float32Array(trailCount*(steps+1)*2*3)
-const attrs=new Float32Array(pt.length),idx=[]
-for(let i=0;i<trailCount;i++)for(let j=0;j<=steps;j++){
- const k=2*(i*(steps+1)+j)
- for(let e=0;e<2;e++)attrs.set([e*2-1,j/steps,i],(k+e)*3)
- if(j<steps)idx.push(k,k+1,k+2,k+1,k+3,k+2)
-}
-const geometry=new T.BufferGeometry()
-geometry.setAttribute('position',new T.BufferAttribute(pt,3).setUsage(T.DynamicDrawUsage))
-geometry.setAttribute('data',new T.BufferAttribute(attrs,3))
-geometry.setIndex(idx)
-const streaks=new T.Mesh(geometry,new T.ShaderMaterial({uniforms:knobs,depthTest:false,depthWrite:false,
- transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
- vertexShader:`attribute vec3 data;varying vec3 val;void main(){val=data;gl_Position=vec4(position.xy,0.,1.);}`,
- fragmentShader:`uniform vec4 tone,params,lampGain; varying vec3 val;
+ }`),m=18,l=20,z=new Float32Array(m*(l+1)*2*3),E=new Float32Array(z.length),Q=[];for(let h=0;h<m;h++)for(let y=0;y<=l;y++){const q=2*(h*(l+1)+y);for(let G=0;G<2;G++)E.set([G*2-1,y/l,h],(q+G)*3);y<l&&Q.push(q,q+1,q+2,q+1,q+3,q+2)}const V=new n.BufferGeometry;V.setAttribute("position",new n.BufferAttribute(z,3).setUsage(n.DynamicDrawUsage)),V.setAttribute("data",new n.BufferAttribute(E,3)),V.setIndex(Q);const A=new n.Mesh(V,new n.ShaderMaterial({uniforms:o,depthTest:!1,depthWrite:!1,transparent:!0,blending:n.AdditiveBlending,side:n.DoubleSide,forceSinglePass:!0,vertexShader:"attribute vec3 data;varying vec3 val;void main(){val=data;gl_Position=vec4(position.xy,0.,1.);}",fragmentShader:`uniform vec4 tone,params,lampGain; varying vec3 val;
  void main(){
   float i=mod(val.z,9.),t=val.y,q=val.x;
   float ramp=(1.-smoothstep(.06,.99,t))*smoothstep(.0,.046,t);
@@ -252,37 +46,7 @@ const streaks=new T.Mesh(geometry,new T.ShaderMaterial({uniforms:knobs,depthTest
   float drive=(.16+tone.y*1.03+tone.z*.17)*(.46+params.y*.64);
   float gain=i<.5?.14:i<1.5?.74:.49;
   gl_FragColor=vec4(mix(light,vec3(.56,.78,1.),lampGain.z),a*drive*gain*(1.-.44*b)*(val.z<9.?lampGain.x:lampGain.y));
- }`}))
-streaks.frustumCulled=false;streaks.renderOrder=10
-const paths=Array.from({length:trailCount},()=>new Float32Array((steps+1)*2))
-function exposePath(){
- const {out,f,style,energy}=clock
- const shutter=6.8*(.25+.75*energy)
- for(let j=0;j<=steps;j++){
-    const t=j/steps,age=t*shutter
-    place(out,Math.max(0,f-age))
-    for(let i=0;i<trailCount;i++){
-      const lane=i%9,side=i<9?1:-1,offset=lane<=1?0:(lane-5.35)
-      // Spread the persistent image a little in the path left behind the car.
-      const fall=age*(out?.027:.041)
-      const [x,y]=focus([(clock.front?2.02:-2.106)-fall,.684*side+offset*(.014+.045*t),(clock.front?.715:.902)+offset*(.006+.050*t)-fall*.113])
-      paths[i][2*j]=x;paths[i][2*j+1]=y
-    }
- }
- place(out,f)
- for(let i=0;i<trailCount;i++)for(let j=0;j<=steps;j++){
-   const a=paths[i],k=2*j,s=Math.max(0,k-2),b=Math.min(2*steps,k+2)
-   const dx=a[b]-a[s],dy=a[b+1]-a[s+1],lane=i%9
-   const thickness=(lane===0?.061:lane===1?.008:.0034)*H*(out?.82:1)*(.5+.5*energy)*(1-.45*j/steps)
-   const mag=thickness/Math.max(.01,Math.hypot(dx,dy))
-   for(let e=0;e<2;e++){
-      const n=(2*e-1)*mag
-      pt.set([(a[k]+dy*n)/W*2-1,1-(a[k+1]-dx*n)/H*2,0],(i*(steps+1)*2+k+e)*3)
-   }
- }
- geometry.attributes.position.needsUpdate=true
-}
-const bloomLayer=layer(`
+ }`}));A.frustumCulled=!1,A.renderOrder=10;const U=Array.from({length:m},()=>new Float32Array((l+1)*2));function ee(){const{out:h,f:y,style:q,energy:G}=x,ae=6.8*(.25+.75*G);for(let j=0;j<=l;j++){const S=j/l,B=S*ae;ce(h,Math.max(0,y-B));for(let w=0;w<m;w++){const W=w%9,L=w<9?1:-1,X=W<=1?0:W-5.35,Y=B*(h?.027:.041),[_,oe]=K([(x.front?2.02:-2.106)-Y,.684*L+X*(.014+.045*S),(x.front?.715:.902)+X*(.006+.05*S)-Y*.113]);U[w][2*j]=_,U[w][2*j+1]=oe}}ce(h,y);for(let j=0;j<m;j++)for(let S=0;S<=l;S++){const B=U[j],w=2*S,W=Math.max(0,w-2),L=Math.min(2*l,w+2),X=B[L]-B[W],Y=B[L+1]-B[W+1],_=j%9,ne=(_===0?.061:_===1?.008:.0034)*i*(h?.82:1)*(.5+.5*G)*(1-.45*S/l)/Math.max(.01,Math.hypot(X,Y));for(let I=0;I<2;I++){const de=(2*I-1)*ne;z.set([(B[w]+Y*de)/d*2-1,1-(B[w+1]-X*de)/i*2,0],(j*(l+1)*2+w+I)*3)}}V.attributes.position.needsUpdate=!0}const re=g(`
  vec3 flare(vec2 p,float spread){
    vec2 d=p/spread;
    float gold=tone.x,lines=tone.y,ice=tone.z;
@@ -360,8 +124,7 @@ const bloomLayer=layer(`
     col=1.-(1.-min(col,.996))*exp(-light*1.5);
     col+=.012*amt*(seed-.5);
     gl_FragColor=vec4(col,1.);
- }`)
-const finish=layer(`
+ }`),te=g(`
  void main(){
    float amt=params.x,b=params.y,peak=params.z;
    vec2 q=(st-center.xy)*vec2(view.x,1.);
@@ -379,43 +142,4 @@ const finish=layer(`
    col+=tone.x*amt*.023*(hash12(gl_FragCoord.xy+vec2(view.z,0.))-.5);
    vec4 rawPixel=texture2D(raw,st);
    gl_FragColor=mix(rawPixel,vec4(col,1.),smoothstep(.0,.84,amt));
- }`)
-finish.add(streaks)
-function expose(){
- const {style,out,energy,f,focusBlur,flash}=clock
- if(reduced)for(const q of [gate,soft])q.setSize(Math.ceil(W/4),Math.ceil(H/4))
- // Select the destination unit explicitly. A preceding pass may have left
- // another sampler active while unit zero still caches the frame texture.
- r.state.activeTexture(r.getContext().TEXTURE0)
- r.copyFramebufferToTexture(cleanFrame)
- const lx=clock.front?2.02:-2.106,lz=clock.front?.715:.902
- const a=focus([lx,.684,lz]),b=focus([lx,-.684,lz]),p=focus([0,0,.71])
- // Keep the clear area on the visible shoulder in the insert.
- if(technique===1){
-   const shoulder=focus([lx*.67,1.4*smooth(cam.position.y,-2.5,2.5)-.7,.82])
-   p[0]=mix(p[0],shoulder[0],focusBlur)
-   p[1]=mix(p[1],shoulder[1],focusBlur)
- }
- const {x,y}=cam.position,len=Math.max(.001,Math.hypot(x,y))
- const visibility=smooth(x/len*(clock.front?1:-1),-.38,.04)
- knobs.lampGain.value.set(visibility*(1-smooth(-y/len,.42,.72)),visibility*(1-smooth(y/len,.42,.72)),+clock.front,0)
- knobs.lampsXY.value.set(a[0]/W,1-a[1]/H,b[0]/W,1-b[1]/H)
- const nose=focus([2.32,0,.63]);knobs.center.value.set(p[0]/W,1-p[1]/H,nose[0]/W,1-nose[1]/H)
- knobs.params.value.set(energy,focusBlur,flash*[.51,.61,.68][technique],+(technique===2))
- knobs.tone.value.set(...[[.32,.24,.44,0],[.99,.01,0,0],[.05,.15,.8,0]][technique])
- knobs.view.value.set(W/H,reduced?H/2:H,Math.floor(f),T.MathUtils.clamp(arc/.38,-1,1)*(out?-1:1))
- streaks.visible=energy>.035&&!reduced
- if(streaks.visible)exposePath()
- r.setRenderTarget(gate);r.render(baseLayer,filmCamera)
- r.setRenderTarget(soft);r.render(bloomLayer,filmCamera)
- r.setRenderTarget(null);r.render(finish,filmCamera)
-}
-function release(){
- cleanFrame.dispose();gate.dispose();soft.dispose()
- for(const pass of [baseLayer,bloomLayer,finish])for(const m of pass.children){
-   m.geometry.dispose();m.material.dispose()
- }
-}
-return {expose,release}
-}
-}
+ }`);te.add(A);function H(){const{style:h,out:y,energy:q,f:G,focusBlur:ae,flash:j}=x;if(s)for(const I of[a,r])I.setSize(Math.ceil(d/4),Math.ceil(i/4));F.state.activeTexture(F.getContext().TEXTURE0),F.copyFramebufferToTexture(e);const S=x.front?2.02:-2.106,B=x.front?.715:.902,w=K([S,.684,B]),W=K([S,-.684,B]),L=K([0,0,.71]);if(R===1){const I=K([S*.67,1.4*p(f.position.y,-2.5,2.5)-.7,.82]);L[0]=D(L[0],I[0],ae),L[1]=D(L[1],I[1],ae)}const{x:X,y:Y}=f.position,_=Math.max(.001,Math.hypot(X,Y)),oe=p(X/_*(x.front?1:-1),-.38,.04);o.lampGain.value.set(oe*(1-p(-Y/_,.42,.72)),oe*(1-p(Y/_,.42,.72)),+x.front,0),o.lampsXY.value.set(w[0]/d,1-w[1]/i,W[0]/d,1-W[1]/i);const ne=K([2.32,0,.63]);o.center.value.set(L[0]/d,1-L[1]/i,ne[0]/d,1-ne[1]/i),o.params.value.set(q,ae,j*[.51,.61,.68][R],+(R===2)),o.tone.value.set(...[[.32,.24,.44,0],[.99,.01,0,0],[.05,.15,.8,0]][R]),o.view.value.set(d/i,s?i/2:i,Math.floor(G),n.MathUtils.clamp(O/.38,-1,1)*(y?-1:1)),A.visible=q>.035&&!s,A.visible&&ee(),F.setRenderTarget(a),F.render(u,t),F.setRenderTarget(r),F.render(re,t),F.setRenderTarget(null),F.render(te,t)}function ie(){e.dispose(),a.dispose(),r.dispose();for(const h of[u,re,te])for(const y of h.children)y.geometry.dispose(),y.material.dispose()}return{expose:H,release:ie}}}
